@@ -476,15 +476,16 @@ def plot_prior_predictive(
         if has_band:
             ax.fill_between(grid, q_arrays[lo], q_arrays[hi], color="#1f5aa6",
                             alpha=0.2, label=f"prior {int(lo * 100)}-{int(hi * 100)}%")
-        multi = len(group_list) > 1
-        for i, grp in enumerate(group_list):
-            f_arr = np.asarray(grp.features[feature], dtype=float)
-            y_obs = model.observation_for_display(grp, plot_scale=plot_scale)
-            if multi:
-                ax.scatter(f_arr, y_obs, color=cmap(i % 10), s=35, edgecolor="black",
-                           label=grp.group_label)
-            else:
-                ax.scatter(f_arr, y_obs, color="black", s=40, marker="o", label="observed")
+        # All groups share one band, so collapse every group's observed points into
+        # a single "observed" legend entry rather than one row per group.
+        obs_f = np.concatenate(
+            [np.asarray(g.features[feature], dtype=float) for g in group_list]
+        )
+        obs_y = np.concatenate(
+            [np.asarray(model.observation_for_display(g, plot_scale=plot_scale), dtype=float)
+             for g in group_list]
+        )
+        ax.scatter(obs_f, obs_y, color="black", s=35, marker="o", alpha=0.7, label="observed")
 
     ax.set_xlabel(feature, fontsize=13)
     ax.set_ylabel(model.observation_axis_label(plot_scale=plot_scale), fontsize=13)
@@ -493,7 +494,8 @@ def plot_prior_predictive(
     if worst_invalid > 0.03:
         _title += f"\n⚠ {worst_invalid:.0%} of prior draws invalid (prior too wide?)"
     ax.set_title(_title, fontsize=12)
-    ax.legend(loc="best", fontsize=8, ncol=2 if len(group_list) > 6 else 1)
+    _n_entries = len(ax.get_legend_handles_labels()[0])
+    ax.legend(loc="best", fontsize=8, ncol=2 if _n_entries > 8 else 1)
     fig.tight_layout()
     return fig, ax
 
