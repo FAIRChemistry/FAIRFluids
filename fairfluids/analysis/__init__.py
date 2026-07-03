@@ -19,11 +19,8 @@ from fairfluids.core.functionalities import (
 )
 from fairfluids.analysis.regression import (
     ParameterStack,
-    fit_arrhenius,
     fit_documents,
-    fit_extended_arrhenius,
     fit_model,
-    fit_vft,
 )
 
 
@@ -48,9 +45,6 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "extract_property_dataframe",
-    "fit_arrhenius",
-    "fit_extended_arrhenius",
-    "fit_vft",
     "fit_model",
     "fit_documents",
     "ParameterStack",

@@ -16,9 +16,12 @@ the GUM (Guide to the Expression of Uncertainty in Measurement).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    from .spec import RegressionModelSpec
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,9 @@ class FitResult:
     t_max: Optional[float] = None
     measurement_ids: tuple[str, ...] = field(default_factory=tuple)
     meta: dict[str, Any] = field(default_factory=dict)
+    # The spec this result was produced from, so writeback stays self-describing
+    # without a registry lookup. ``None`` for results built before this was set.
+    spec: Optional["RegressionModelSpec"] = None
 
     def value(self, name: str) -> Optional[float]:
         """Convenience accessor for a parameter value (``None`` if absent)."""
@@ -233,15 +239,23 @@ class ParameterStack:
             UncertaintyEvaluation,
             UnitDefinition,
         )
-        from .spec import get_spec
+        # Prefer the spec carried on the result (object-based fits); fall back to
+        # the registry only for results that predate the ``spec`` field.
+        spec = result.spec
+        if spec is None:
+            from .spec import get_spec
 
-        try:
-            spec = get_spec(result.model_name)
+            try:
+                spec = get_spec(result.model_name)
+            except Exception:
+                spec = None
+
+        if spec is not None:
             kind = spec.kind
             n_fitted = spec.n_fitted
             equation = spec.description or None
             observation = spec.observation
-        except Exception:
+        else:
             kind, n_fitted, equation, observation = None, 0, None, None
 
         method = (

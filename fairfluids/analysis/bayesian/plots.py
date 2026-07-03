@@ -133,11 +133,7 @@ def _posterior_predictive_bands(
     from numpyro.infer import Predictive
 
     gfit = fit.get(model.name, group.group_id)
-    from .models import get_model
-
-    run_model = (
-        get_model(model.name, **gfit.model_kwargs) if gfit.model_kwargs else model
-    )
+    run_model = gfit.model
 
     f_arr = group.features[feature]
     f_grid = np.linspace(float(np.min(f_arr)), float(np.max(f_arr)), n_grid)
@@ -610,10 +606,12 @@ def _pareto_k_safe(loo: Any) -> np.ndarray:
 
 
 def _get_model_for(model_name: str, gfit: GroupFit | None = None) -> "BayesianModel":
+    # The fitted, group-bound model lives on the GroupFit; fall back to the
+    # registry only when no fit is available (e.g. name-only callers).
+    if gfit is not None:
+        return gfit.model
     from .models import get_model
 
-    if gfit is not None and gfit.model_kwargs:
-        return get_model(model_name, **gfit.model_kwargs)
     return get_model(model_name)
 
 
@@ -789,11 +787,8 @@ def _figure_from_axes(ax_obj: Any) -> "Figure":
     return plt.gcf()
 
 
-def _default_var_names(model_name: str, include_sigma: bool = True) -> list[str]:
-    from .models import ModelRegistry
-
-    m_cls = ModelRegistry.get(model_name)
-    names = list(m_cls.param_names)
+def _default_var_names(model: "BayesianModel", include_sigma: bool = True) -> list[str]:
+    names = list(model.param_names)
     if include_sigma:
         names.append("model_sigma")
     return names
@@ -831,7 +826,7 @@ def plot_posterior(
 
     gid = _resolve_group_id(fit, model_name, group_id)
     gfit = fit.get(model_name, gid)
-    var_names = list(parameters) if parameters is not None else _default_var_names(model_name)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
     samples = gfit.samples()
 
     n_cols = min(3, len(var_names))
@@ -888,7 +883,7 @@ def plot_trace(
 
     gid = _resolve_group_id(fit, model_name, group_id)
     gfit = fit.get(model_name, gid)
-    var_names = list(parameters) if parameters is not None else _default_var_names(model_name)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
     raw = gfit.mcmc.get_samples(group_by_chain=True)
 
     n_rows = len(var_names)
@@ -950,7 +945,7 @@ def plot_pair(
     var_names = (
         list(parameters)
         if parameters is not None
-        else _default_var_names(model_name, include_sigma=False)
+        else _default_var_names(gfit.model, include_sigma=False)
     )
     samples = gfit.samples()
     arrs = {n: np.asarray(samples[n]).reshape(-1) for n in var_names if n in samples}

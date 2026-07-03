@@ -21,9 +21,28 @@ import pandas as pd
 
 from fairfluids.core.functionalities import extract_property_dataframe
 from fairfluids.core.lib import FAIRFluidsDocument
+from fairfluids.analysis.models.model import SymbolicModel
 
+from .bridge import build_kernel, build_spec
 from .result import FitResult, FittedParameter, GroupKey, ParameterStack
-from .spec import RegressionModelSpec, get_model
+from .spec import FitKernel, RegressionModelSpec, get_model
+
+# A model may be given by its registered name or as a ``SymbolicModel`` object
+# (fitted ad hoc, without touching the global registry).
+ModelLike = Union[str, SymbolicModel]
+
+
+def _resolve_model(model: ModelLike) -> tuple[RegressionModelSpec, "FitKernel"]:
+    """Resolve a model reference to its ``(spec, kernel)`` pair.
+
+    A string is looked up in the regression registry; a :class:`SymbolicModel`
+    is synthesised on the fly via :mod:`.bridge` — no registration, so ad-hoc
+    models stay out of the global namespace while still fitting through the exact
+    same engine and kernels.
+    """
+    if isinstance(model, SymbolicModel):
+        return build_spec(model), build_kernel(model)
+    return get_model(model)
 
 
 def _normalize_molefractions(mf: Any, *, molefrac_round: int) -> Optional[tuple[float, ...]]:
@@ -82,7 +101,7 @@ def _sigma_on_transformed_scale(
 
 
 def fit_model(
-    model_name: str,
+    model: ModelLike,
     df: pd.DataFrame,
     *,
     value_col: str,
@@ -101,7 +120,9 @@ def fit_model(
     """Fit a registered model per ``(source_doi, mole_fractions)`` group.
 
     Args:
-        model_name: Registered model name (see :func:`spec.list_models`).
+        model: Registered model name (see :func:`spec.list_models`) or a
+            :class:`~fairfluids.analysis.models.SymbolicModel` instance to fit
+            ad hoc (synthesised on the fly, without registering it globally).
         df: Input DataFrame with at least ``value_col``, ``temperature_col``,
             ``doi_col`` and ``molefractions_col``.
         value_col: Column holding the (positive) property values to fit.
@@ -122,7 +143,8 @@ def fit_model(
     Returns:
         A :class:`ParameterStack` with one :class:`FitResult` per fitted group.
     """
-    spec, kernel = get_model(model_name)
+    spec, kernel = _resolve_model(model)
+    model_name = spec.name
     effective_min_points = spec.min_points if min_points is None else min_points
 
     required = [value_col, temperature_col, doi_col, molefractions_col]
@@ -281,11 +303,12 @@ def _build_fit_result(
         t_max=float(np.max(temperatures)),
         measurement_ids=measurement_ids,
         meta=meta,
+        spec=spec,
     )
 
 
 def fit_documents(
-    model_name: str,
+    model: ModelLike,
     documents: Union[
         FAIRFluidsDocument,
         SequenceABC[FAIRFluidsDocument],
@@ -301,17 +324,19 @@ def fit_documents(
 ) -> ParameterStack:
     """Fit a model directly from one or more ``FAIRFluidsDocument`` instances.
 
-    Uses :func:`extract_property_dataframe` to build the working frame, then
-    delegates to :func:`fit_model`. The property defaults to the model's
-    ``observation`` (e.g. ``"viscosity"``).
+    ``model`` is a registered model name or a
+    :class:`~fairfluids.analysis.models.SymbolicModel` instance (fitted ad hoc,
+    without registering it). Uses :func:`extract_property_dataframe` to build the
+    working frame, then delegates to :func:`fit_model`. The property defaults to
+    the model's ``observation`` (e.g. ``"viscosity"``).
     """
-    spec = get_model(model_name)[0]
+    spec = _resolve_model(model)[0]
     prop = property_type or spec.observation
     df = extract_property_dataframe(documents, property_type=prop, **(extract_kwargs or {}))
     if df.empty:
         return ParameterStack(results=[])
     return fit_model(
-        model_name,
+        model,
         df,
         value_col=f"{prop}_value",
         uncertainty_col=f"{prop}_uncertainty",

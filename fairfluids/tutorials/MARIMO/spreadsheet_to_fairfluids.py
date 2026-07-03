@@ -163,12 +163,32 @@ def _(mo):
     **format translator**: it invents nothing, leaves unknowns as `null`, and reports
     ambiguities as *open questions*. Afterwards, correct in the form, edit in the table,
     and save as a template.
+
+    This whole step is **optional** — toggle it off to fill a template by hand instead.
     """)
     return
 
 
 @app.cell
-def _(mo, os):
+def _(mo):
+    llm_enabled_ui = mo.ui.switch(
+        value=False,
+        label="Enable LLM extraction (requires an Anthropic API key)",
+    )
+    mo.vstack(
+        [
+            llm_enabled_ui,
+            mo.md(
+                "_When **off**, this section is inactive and its controls are hidden. "
+                "Turn **on** to translate a pasted/screenshotted table into a template._"
+            ),
+        ]
+    )
+    return (llm_enabled_ui,)
+
+
+@app.cell
+def _(llm_enabled_ui, mo, os):
     # Persistent storage for the extraction result. Without state the result
     # would be lost as soon as the LLM cell re-runs without another button click
     # (run_button.value falls back to False after one cycle), which would collapse
@@ -194,7 +214,9 @@ def _(mo, os):
     extract_button = mo.ui.run_button(label="Extract with LLM")
     llm_save_template_button = mo.ui.run_button(label="Save as template")
 
-    mo.vstack(
+    # UI elements are always defined (downstream cells read their values), but the
+    # controls are only shown when LLM extraction is enabled.
+    _controls = mo.vstack(
         [
             mo.md(
                 "**API key:** "
@@ -209,6 +231,7 @@ def _(mo, os):
             mo.hstack([llm_image_ui, extract_button], justify="start"),
         ]
     )
+    _controls if llm_enabled_ui.value else mo.md("")
     return (
         api_key_ui,
         extract_button,
@@ -225,6 +248,7 @@ def _(
     api_key_ui,
     extract_button,
     fio,
+    llm_enabled_ui,
     llm_image_ui,
     llm_text_ui,
     mo,
@@ -238,7 +262,9 @@ def _(
         "> Paste text or upload a screenshot, then click **Extract with LLM**."
     )
 
-    if extract_button.value:
+    if not llm_enabled_ui.value:
+        _msg = mo.md("")
+    elif extract_button.value:
         _key = api_key_ui.value.strip() or os.environ.get("ANTHROPIC_API_KEY", "")
         _has_text = bool(llm_text_ui.value.strip())
         _has_img = bool(llm_image_ui.value)
@@ -665,33 +691,78 @@ def _(
 def _(mo):
     mo.md(r"""
     ## 2) Select the filled spreadsheet
+
+    You do **not** need to create a template first — if you already have a filled
+    `.xlsx`/`.csv`, just browse to it and click it. Navigate into other folders as
+    needed; templates you generated in section 1 or saved from the LLM step show up
+    here too. Change the starting folder below if your files live elsewhere.
     """)
     return
 
 
 @app.cell
-def _(create_button, llm_saved_path, mo, workflows_dir):
-    # create_button & llm_saved_path referenced so the list refreshes after
-    # template creation or LLM save
-    create_button
-    llm_saved_path
-    sheet_files = sorted(
-        [p for p in workflows_dir.glob("*") if p.suffix.lower() in {".xlsx", ".csv"}],
-        key=lambda p: p.name.lower(),
-    )
+def _(mo, workflows_dir):
+    # The applied start folder is held in state so the file browser only re-roots
+    # when the button below is clicked — typing in the field does not disturb it.
+    get_start_dir, set_start_dir = mo.state(str(workflows_dir))
+    return get_start_dir, set_start_dir
 
+
+@app.cell
+def _(get_start_dir, mo):
+    sheet_dir_ui = mo.ui.text(
+        value=get_start_dir(),
+        label="Start folder for the file browser",
+        full_width=True,
+    )
+    update_dir_button = mo.ui.run_button(label="Update start folder")
+    mo.vstack([sheet_dir_ui, update_dir_button])
+    return sheet_dir_ui, update_dir_button
+
+
+@app.cell
+def _(sheet_dir_ui, set_start_dir, update_dir_button):
+    # Commit the typed folder into state only on button click.
+    if update_dir_button.value:
+        set_start_dir(sheet_dir_ui.value)
+    return
+
+
+@app.cell
+def _(Path, get_start_dir, mo, workflows_dir):
+    _start = Path(get_start_dir())
+    if not _start.is_dir():
+        _start = workflows_dir
+
+    # File browser: navigate the filesystem and click a single .xlsx/.csv.
+    # Re-roots to `_start` whenever the applied start folder changes.
+    sheet_browser = mo.ui.file_browser(
+        initial_path=str(_start),
+        filetypes=[".xlsx", ".csv"],
+        selection_mode="file",
+        multiple=False,
+        label="Browse and select a filled spreadsheet",
+    )
+    mo.vstack(
+        [
+            mo.md(f"_Browsing from_ `{_start}`"),
+            sheet_browser,
+        ]
+    )
+    return (sheet_browser,)
+
+
+@app.cell
+def _(mo, sheet_browser):
+    _selected = sheet_browser.value
     mo.stop(
-        not sheet_files,
-        mo.md(f"> No `.xlsx`/`.csv` files found in `{workflows_dir}`."),
+        not _selected,
+        mo.md("> Browse above and click an `.xlsx`/`.csv` file to select it."),
     )
 
-    sheet_ui = mo.ui.dropdown(
-        options={p.name: str(p) for p in sheet_files},
-        value=sheet_files[0].name,
-        label="Spreadsheet",
-    )
-    sheet_ui
-    return (sheet_ui,)
+    sheet_path = str(_selected[0].path)
+    mo.md(f"**Selected:** `{sheet_path}`")
+    return (sheet_path,)
 
 
 @app.cell
@@ -704,6 +775,25 @@ def _(mo):
 
 @app.cell
 def _(mo):
+    resolve_doi_ui = mo.ui.switch(
+        value=True,
+        label="Resolve citation from DOI (Crossref/OpenAlex/Semantic Scholar)",
+    )
+    mo.vstack(
+        [
+            resolve_doi_ui,
+            mo.md(
+                "_When **on**, every document's full citation block (title, authors, "
+                "journal, year, volume, pages) is resolved online from its `source_doi` — "
+                "the manual form is hidden. Turn **off** to enter citation metadata by hand._"
+            ),
+        ]
+    )
+    return (resolve_doi_ui,)
+
+
+@app.cell
+def _(mo, resolve_doi_ui):
     from fairfluids.core.lib import LitType
 
     cit_littype = mo.ui.dropdown(
@@ -722,7 +812,10 @@ def _(mo):
         full_width=True,
     )
 
-    mo.vstack(
+    # The UI elements are always defined (downstream cells read their values),
+    # but the form is only shown when DOI resolution is off — otherwise the user
+    # never has to touch it.
+    _form = mo.vstack(
         [
             mo.md(
                 "**Citation template** (fields you leave blank are filled per "
@@ -736,6 +829,7 @@ def _(mo):
             cit_authors,
         ]
     )
+    mo.md("") if resolve_doi_ui.value else _form
     return (
         cit_authors,
         cit_doi,
@@ -761,6 +855,7 @@ def _(
     cit_volume,
     cit_year,
     mo,
+    resolve_doi_ui,
 ):
     from fairfluids.core.lib import Citation as _Citation
     from fairfluids.core.lib import FAIRFluidsDocument as _FAIRFluidsDocument
@@ -801,7 +896,7 @@ def _(
         )
         or "—"
     )
-    mo.md(
+    _preview = mo.md(
         f"""
         **Citation preview** {"(active)" if citation_doc else "(empty – not attached)"}
 
@@ -812,12 +907,29 @@ def _(
         - Authors: {_author_str}
         """
     )
+    # Hidden while DOI resolution is on (the form is hidden too).
+    mo.md("") if resolve_doi_ui.value else _preview
     return (citation_doc,)
 
 
 @app.cell
 def _(mo):
-    # Global units at read time (as in the tutorial). Freely editable.
+    # Standard SI units every value is converted to on read. These are FIXED by
+    # the library (fluid_io._PROPERTY_SI_UNIT plus temperature=K, pressure=kPa),
+    # so the imported document is always aligned to these regardless of what the
+    # spreadsheet contains.
+    _standard_si_units = {
+        "temperature": "K",
+        "pressure": "kPa",
+        "viscosity": "Pa*s",
+        "density": "kg/m3",
+        "conductivity": "S/m",
+    }
+
+    # Assumed *input* units — used ONLY as a fallback for a spreadsheet cell that
+    # has no unit of its own. Per-column units in the sheet always take priority
+    # and are converted to the standard SI units above. Freely editable so a
+    # unitless sheet can still be interpreted correctly.
     unit_fields = {
         "temperature": mo.ui.text(value="K", label="temperature"),
         "pressure": mo.ui.text(value="bar", label="pressure"),
@@ -828,19 +940,27 @@ def _(mo):
     units_ui = mo.ui.dictionary(unit_fields)
 
     pubchem_ui = mo.ui.switch(value=True, label="PubChem enrichment")
-    resolve_doi_ui = mo.ui.switch(
-        value=True, label="Resolve citation from DOI (Crossref/OpenAlex/Semantic Scholar)"
-    )
     import_button = mo.ui.run_button(label="Import")
 
+    _si_md = " · ".join(f"**{k}** → `{v}`" for k, v in _standard_si_units.items())
     mo.vstack(
         [
-            mo.md("**Units** (applied globally on read):"),
+            mo.md(
+                "**Standard units on read (SI).** The spreadsheet may use any units "
+                "per column, but every value is converted to these on import — the "
+                "resulting document is always aligned to your standard units:\n\n"
+                + _si_md
+            ),
+            mo.md(
+                "---\n\n**Assumed input units** — applied *only* where a spreadsheet "
+                "cell leaves its unit blank. Units written in the sheet win and are "
+                "converted to the SI standard above:"
+            ),
             mo.hstack(list(units_ui.elements.values()), justify="start", wrap=True),
-            mo.hstack([pubchem_ui, resolve_doi_ui, import_button], justify="start", wrap=True),
+            mo.hstack([pubchem_ui, import_button], justify="start", wrap=True),
         ]
     )
-    return import_button, pubchem_ui, resolve_doi_ui, units_ui
+    return import_button, pubchem_ui, units_ui
 
 
 @app.cell
@@ -851,7 +971,7 @@ def _(
     mo,
     pubchem_ui,
     resolve_doi_ui,
-    sheet_ui,
+    sheet_path,
     units_ui,
 ):
     mo.stop(
@@ -862,7 +982,7 @@ def _(
     units = {k: v for k, v in units_ui.value.items() if v}
 
     docs = fio.data_from_spreadsheet(
-        spreadsheet_path=sheet_ui.value,
+        spreadsheet_path=sheet_path,
         document=citation_doc,
         fetch_from_pubchem=pubchem_ui.value,
         fetch_from_doi=resolve_doi_ui.value,
@@ -923,16 +1043,17 @@ def _(docs, mo):
 
 
 @app.cell
-def _(doc_ui, docs, mo):
+def _(doc_ui, docs, fluid_compound_names, mo):
     selected_doc = docs[doc_ui.value]
 
     fluid_ui = mo.ui.dropdown(
         options={
-            f"Fluid {i}: {', '.join(f.compounds)}": i
+            f"Fluid {i}: {fluid_compound_names(selected_doc, f)}": i
             for i, f in enumerate(selected_doc.fluid)
         },
-        value=f"Fluid 0: {', '.join(selected_doc.fluid[0].compounds)}",
+        value=f"Fluid 0: {fluid_compound_names(selected_doc, selected_doc.fluid[0])}",
         label="Fluid",
+        full_width=True,
     )
     fluid_ui
     return fluid_ui, selected_doc
@@ -940,15 +1061,50 @@ def _(doc_ui, docs, mo):
 
 @app.cell
 def _(pd):
-    def fluid_to_dataframe(fluid) -> "pd.DataFrame":
+    def compound_lookup(doc) -> dict:
+        # Map every id a fluid might reference (compoundID / ld_id / commonName)
+        # to its compound, so fluid.compounds refs resolve to real names.
+        lookup: dict = {}
+        for compound in doc.compound:
+            for key in (compound.compoundID, compound.ld_id, compound.commonName):
+                if key:
+                    lookup[key] = compound
+        return lookup
+
+    def fluid_compound_names(doc, fluid) -> str:
+        lookup = compound_lookup(doc)
+        names = []
+        for ref in fluid.compounds:
+            compound = lookup.get(ref)
+            names.append(
+                compound.commonName if (compound and compound.commonName) else ref
+            )
+        return ", ".join(names)
+
+    def fluid_to_dataframe(doc, fluid) -> "pd.DataFrame":
+        lookup = compound_lookup(doc)
+
         prop_enum_by_id = {
             p.propertyID: (p.properties.value if p.properties is not None else p.propertyID)
             for p in fluid.property
         }
-        param_enum_by_id = {
-            p.parameterID: (p.parameters.value if p.parameters is not None else p.parameterID)
-            for p in fluid.parameter
-        }
+
+        # Parameter column names. A parameter that is tied to a specific compound
+        # (e.g. mole fraction) is suffixed with that compound's name, so a
+        # multi-component fluid yields one column per compound instead of a single
+        # `param_Mole_fraction` that overwrites itself.
+        param_label_by_id = {}
+        for p in fluid.parameter:
+            base = p.parameters.value if p.parameters is not None else p.parameterID
+            assoc_names = []
+            for cid in p.associated_compounds or []:
+                compound = lookup.get(cid)
+                assoc_names.append(
+                    compound.commonName if (compound and compound.commonName) else cid
+                )
+            param_label_by_id[p.parameterID] = (
+                f"{base} ({', '.join(assoc_names)})" if assoc_names else base
+            )
 
         rows = []
         for meas in fluid.sample.measurement:
@@ -963,22 +1119,25 @@ def _(pd):
                 if pv.uncertainty is not None:
                     row[f"prop_{key}_unc"] = pv.uncertainty
             for par in meas.parameterValue:
-                key = param_enum_by_id.get(par.parameterID, par.parameterID)
+                key = param_label_by_id.get(par.parameterID, par.parameterID)
                 row[f"param_{key}"] = par.paramValue
             rows.append(row)
         return pd.DataFrame(rows)
 
-    return (fluid_to_dataframe,)
+    return fluid_compound_names, fluid_to_dataframe
 
 
 @app.cell
-def _(fluid_to_dataframe, fluid_ui, mo, selected_doc):
+def _(fluid_compound_names, fluid_to_dataframe, fluid_ui, mo, selected_doc):
     fluid0 = selected_doc.fluid[fluid_ui.value]
-    df0 = fluid_to_dataframe(fluid0)
+    df0 = fluid_to_dataframe(selected_doc, fluid0)
 
     mo.vstack(
         [
-            mo.md(f"**Components:** {', '.join(fluid0.compounds)} — {len(df0)} measurements"),
+            mo.md(
+                f"**Components:** {fluid_compound_names(selected_doc, fluid0)} "
+                f"— {len(df0)} measurements"
+            ),
             mo.ui.table(df0, selection=None),
         ]
     )
@@ -1019,6 +1178,7 @@ def _(df0, mo):
 def _(
     all_fluids_ui,
     arrhenius_ui,
+    fluid_compound_names,
     fluid_to_dataframe,
     mo,
     np,
@@ -1037,7 +1197,7 @@ def _(
     fig, ax = plt.subplots(figsize=(9, 5.5))
     _plotted = False
     for _i, _f in enumerate(_fluids):
-        _d = fluid_to_dataframe(_f)
+        _d = fluid_to_dataframe(selected_doc, _f)
         if x_ui.value not in _d.columns or y_ui.value not in _d.columns:
             continue
         _x, _y = _d[x_ui.value], _d[y_ui.value]
@@ -1046,7 +1206,11 @@ def _(
             if not _mask.any():
                 continue
             _x, _y = 1.0 / _x[_mask], np.log(_y[_mask])
-        _label = f"Fluid {_i}: {', '.join(_f.compounds)}" if all_fluids_ui.value else None
+        _label = (
+            f"Fluid {_i}: {fluid_compound_names(selected_doc, _f)}"
+            if all_fluids_ui.value
+            else None
+        )
         ax.scatter(_x, _y, alpha=0.7, label=_label)
         _plotted = True
 

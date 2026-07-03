@@ -390,15 +390,7 @@ class BayesianWorkflow:
         requested = list(statistics)
         rows: list[dict[str, Any]] = []
         for (m_name, gid), gfit in fit.fits.items():
-            if any(m.name == m_name for m in self.models):
-                proto = self._model_by_name(m_name)
-                model = (
-                    get_model(m_name, **gfit.model_kwargs)
-                    if gfit.model_kwargs
-                    else proto
-                )
-            else:
-                model = get_model(m_name, **gfit.model_kwargs)
+            model = gfit.model
             features_jax = {
                 f: jnp.asarray(gfit.group.features[f]) for f in gfit.group.features
             }

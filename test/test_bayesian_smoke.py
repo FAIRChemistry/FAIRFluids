@@ -27,10 +27,10 @@ from fairfluids.analysis.bayesian import (  # noqa: E402
     BayesianDataset,
     BayesianGroup,
     BayesianWorkflow,
-    HalfNormalPriorSpec,
-    NormalPriorSpec,
+    HalfNormal,
+    Normal,
     PriorSet,
-    UniformPriorSpec,
+    Uniform,
     get_model,
     list_models,
     sample_prior,
@@ -52,8 +52,8 @@ def _arrhenius_priors(
 ) -> PriorSet:
     return PriorSet(
         parameters={
-            "logA": UniformPriorSpec(low=logA[0], high=logA[1]),
-            "Ea": UniformPriorSpec(low=Ea[0], high=Ea[1]),
+            "logA": Uniform(low=logA[0], high=logA[1]),
+            "Ea": Uniform(low=Ea[0], high=Ea[1]),
         },
         sigma_scale=0.1,
         likelihood=likelihood,
@@ -64,11 +64,31 @@ def _arrhenius_priors(
 def _litovitz_priors() -> PriorSet:
     return PriorSet(
         parameters={
-            "a": UniformPriorSpec(low=-30.0, high=10.0),
-            "b": UniformPriorSpec(low=-1.0e9, high=1.0e9),
+            "a": Uniform(low=-30.0, high=10.0),
+            "b": Uniform(low=-1.0e9, high=1.0e9),
         },
         sigma_scale=0.1,
     )
+
+
+def _make_workflow(
+    dataset: BayesianDataset,
+    models: list,
+    priors: PriorSet | dict[str, PriorSet],
+) -> BayesianWorkflow:
+    """Attach priors to each model (Catalax-style) and build a workflow.
+
+    ``priors`` may be a single :class:`PriorSet` applied to every model or a
+    per-model mapping keyed by model name. Priors now live on the models
+    themselves rather than being passed to ``BayesianWorkflow``.
+    """
+    for model in models:
+        ps = priors if isinstance(priors, PriorSet) else priors[model.name]
+        model.set_priors(**ps.parameters)
+        model.sigma_scale = ps.sigma_scale
+        model.likelihood = ps.likelihood
+        model.student_t_df = ps.student_t_df
+    return BayesianWorkflow(dataset=dataset, models=models)
 
 
 def _synth_arrhenius(
@@ -170,7 +190,7 @@ def test_priorset_is_frozen_and_validates() -> None:
         priors.sigma_scale = 0.5  # frozen
 
     # Missing a required parameter must fail validation.
-    incomplete = PriorSet(parameters={"logA": UniformPriorSpec(low=-30.0, high=10.0)})
+    incomplete = PriorSet(parameters={"logA": Uniform(low=-30.0, high=10.0)})
     with pytest.raises(ValueError, match="missing required parameters"):
         get_model("arrhenius").validate_priors(incomplete)
 
@@ -328,11 +348,11 @@ def test_uncertainty_coverage_property() -> None:
 
 def test_uniform_prior_spec_validation() -> None:
     with pytest.raises(ValueError):
-        UniformPriorSpec(low=1.0, high=0.5)
+        Uniform(low=1.0, high=0.5)
 
 
 def test_sample_prior_returns_finite_array() -> None:
-    spec = NormalPriorSpec(loc=0.0, scale=1.0)
+    spec = Normal(mu=0.0, sigma=1.0)
     samples = sample_prior(spec, n_samples=512, seed=42)
     assert samples.shape == (512,)
     assert np.all(np.isfinite(samples))
@@ -344,16 +364,16 @@ def test_prior_specs_to_numpyro_smoke() -> None:
 
     key = random.PRNGKey(0)
     for spec in (
-        UniformPriorSpec(low=-1.0, high=1.0),
-        NormalPriorSpec(loc=0.0, scale=2.0),
-        HalfNormalPriorSpec(scale=1.5),
+        Uniform(low=-1.0, high=1.0),
+        Normal(mu=0.0, sigma=2.0),
+        HalfNormal(sigma=1.5),
     ):
         d = spec.to_numpyro()
         s = d.sample(key, sample_shape=(8,))
         assert s.shape == (8,)
-    from fairfluids.analysis.bayesian import TruncatedNormalPriorSpec
+    from fairfluids.analysis.bayesian import TruncatedNormal
 
-    tn = TruncatedNormalPriorSpec(loc=10.0, scale=2.0, low=0.0)
+    tn = TruncatedNormal(mu=10.0, sigma=2.0, low=0.0)
     s = tn.to_numpyro().sample(key, sample_shape=(16,))
     assert (np.asarray(s) >= 0.0).all()
 
@@ -370,10 +390,10 @@ def test_workflow_end_to_end() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius"), get_model("litovitz")],
-        priors={"arrhenius": _arrhenius_priors(), "litovitz": _litovitz_priors()},
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius"), get_model("litovitz")],
+        {"arrhenius": _arrhenius_priors(), "litovitz": _litovitz_priors()},
     )
 
     # One row per model.
@@ -404,10 +424,10 @@ def test_workflow_accepts_single_priorset_for_all_models() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     fit = wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
     assert "arrhenius" in fit.model_names
@@ -423,17 +443,17 @@ def test_workflow_with_normal_priors_runs() -> None:
 
     normal_priors = PriorSet(
         parameters={
-            "logA": NormalPriorSpec(loc=-21.0, scale=4.0),
-            "Ea": NormalPriorSpec(loc=30000.0, scale=8000.0),
+            "logA": Normal(mu=-21.0, sigma=4.0),
+            "Ea": Normal(mu=30000.0, sigma=8000.0),
         },
         sigma_scale=0.1,
     )
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=normal_priors,
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        normal_priors,
     )
     fit = wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
     assert "arrhenius" in fit.model_names
@@ -454,10 +474,10 @@ def test_student_t_likelihood_runs() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(likelihood="student_t", student_t_df=4.0),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(likelihood="student_t", student_t_df=4.0),
     )
     fit = wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
     assert "arrhenius" in fit.model_names
@@ -470,10 +490,10 @@ def test_predict_and_predict_averaged() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius"), get_model("litovitz")],
-        priors={"arrhenius": _arrhenius_priors(), "litovitz": _litovitz_priors()},
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius"), get_model("litovitz")],
+        {"arrhenius": _arrhenius_priors(), "litovitz": _litovitz_priors()},
     )
     wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
 
@@ -496,10 +516,10 @@ def test_energy_diagnostics_and_bayesian_p_values() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
 
@@ -519,10 +539,10 @@ def test_refit_without_influential_drop_log_schema() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
     wf.compare()
@@ -546,10 +566,10 @@ def test_prior_sensitivity_runs() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     df = wf.prior_sensitivity(
         scales=(0.75, 1.0, 1.5),
@@ -570,10 +590,10 @@ def test_group_selectors_resolve_to_same_fit() -> None:
     numpyro.set_host_device_count(1)
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     wf.fit(num_warmup=60, num_samples=60, num_chains=1, progress_bar=False)
 
@@ -623,10 +643,10 @@ def test_plot_functions_return_handles(tmp_path) -> None:
     import matplotlib.pyplot as plt
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=_arrhenius_priors(),
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        _arrhenius_priors(),
     )
     wf.fit(num_warmup=100, num_samples=100, num_chains=1, progress_bar=False)
     wf.compare()
@@ -669,17 +689,17 @@ def test_plot_posterior_inspection_helpers(tmp_path) -> None:
 
     mixed_priors = PriorSet(
         parameters={
-            "logA": NormalPriorSpec(loc=-21.0, scale=4.0),
-            "Ea": UniformPriorSpec(low=10000.0, high=50000.0),
+            "logA": Normal(mu=-21.0, sigma=4.0),
+            "Ea": Uniform(low=10000.0, high=50000.0),
         },
         sigma_scale=0.1,
     )
 
     ds = _make_synthetic_dataset()
-    wf = BayesianWorkflow(
-        dataset=ds,
-        models=[get_model("arrhenius")],
-        priors=mixed_priors,
+    wf = _make_workflow(
+        ds,
+        [get_model("arrhenius")],
+        mixed_priors,
     )
     wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
 

@@ -34,12 +34,16 @@ class GroupFit:
     Posterior draws are accessible via ``samples`` (raw dict from NumPyro) or
     via ``inference_data`` (ArviZ wrapper used for diagnostics/comparison).
 
-    ``model_kwargs`` holds any extra arguments needed to reconstruct the exact
-    :class:`~fairfluids.analysis.bayesian.models.BayesianModel` instance used for
-    this fit (e.g. data-anchored reference temperature and density).
+    ``model`` is the exact (group-bound) :class:`BayesianModel` instance used for
+    this fit, so downstream steps (predict, posterior summaries, writeback,
+    plotting) read it straight off the result rather than re-hydrating it from the
+    global registry — the fit is fully self-describing. ``model_kwargs`` retains
+    the group anchors (e.g. data-anchored reference temperature/density) purely as
+    provenance metadata.
     """
 
     model_name: str
+    model: "BayesianModel"
     group: BayesianGroup
     priors: PriorSet
     mcmc: "MCMC"
@@ -48,7 +52,7 @@ class GroupFit:
     ess_bulk: dict[str, float]
     ess_tail: dict[str, float]
     num_divergences: int
-    # Extra kwargs for get_model(...) to rebuild the fitted model (group anchors).
+    # Group anchors kept as provenance only (the fitted model is on ``model``).
     model_kwargs: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -352,6 +356,7 @@ def fit_groups(
 
                 gfit = GroupFit(
                     model_name=model.name,
+                    model=run_model,
                     group=group,
                     priors=run_priors,
                     mcmc=mcmc,
@@ -411,11 +416,9 @@ def predict(
     import jax.random as random
     from numpyro.infer import Predictive
 
-    from .models import get_model
-
     gid = fit.resolve_group(model_name, group_id)
     gfit = fit.get(model_name, gid)
-    model = get_model(model_name, **gfit.model_kwargs)
+    model = gfit.model
 
     n_points: int | None = None
     features_jax: dict[str, Any] = {}

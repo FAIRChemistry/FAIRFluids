@@ -22,6 +22,8 @@ from .inference import BayesianFit
 if TYPE_CHECKING:
     import arviz as az
 
+    from .models import BayesianModel
+
 
 @dataclass
 class ModelComparison:
@@ -169,11 +171,11 @@ def _summarize(samples: np.ndarray) -> dict[str, float]:
 _NON_PARAMETER_SITES = frozenset({"mu", "obs"})
 
 
-def _posterior_parameters(model_name: str, sample_keys: Iterable[str]) -> list[str]:
+def _posterior_parameters(
+    model: "BayesianModel", sample_keys: Iterable[str]
+) -> list[str]:
     """Keep only inferential scalars (``param_names`` + ``model_sigma``)."""
-    from .models import ModelRegistry
-
-    allowed = set(ModelRegistry.get(model_name).param_names) | {"model_sigma"}
+    allowed = set(model.param_names) | {"model_sigma"}
     return [name for name in sample_keys if name in allowed and name not in _NON_PARAMETER_SITES]
 
 
@@ -185,7 +187,7 @@ def posterior_summary(fit: BayesianFit) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for (model_name, group_id), gfit in fit.fits.items():
         samples = gfit.samples()
-        for param in _posterior_parameters(model_name, samples):
+        for param in _posterior_parameters(gfit.model, samples):
             arr = samples[param]
             stats = _summarize(arr)
             row: dict[str, Any] = {
