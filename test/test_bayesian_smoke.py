@@ -36,6 +36,14 @@ from fairfluids.analysis.bayesian import (  # noqa: E402
     sample_prior,
 )
 from fairfluids.analysis.bayesian.bridge import R_GAS  # noqa: E402
+from fairfluids.analysis.bayesian import plots  # noqa: E402
+
+
+def _close_pc(pc) -> None:
+    """Close the matplotlib figure backing an arviz-plots PlotCollection."""
+    import matplotlib.pyplot as plt
+
+    plt.close(plots.figure_of(pc))
 
 
 # ---------------------------------------------------------------------------
@@ -645,12 +653,13 @@ def test_plot_functions_return_handles(tmp_path) -> None:
     ds = _make_synthetic_dataset()
     wf = _make_workflow(
         ds,
-        [get_model("arrhenius")],
-        _arrhenius_priors(),
+        [get_model("arrhenius"), get_model("litovitz")],
+        {"arrhenius": _arrhenius_priors(), "litovitz": _litovitz_priors()},
     )
     wf.fit(num_warmup=100, num_samples=100, num_chains=1, progress_bar=False)
     wf.compare()
 
+    # Domain-specific plots keep the (fig, ax) contract.
     fig, _ = wf.plot_posterior_predictive("arrhenius")
     assert fig is not None
     plt.close(fig)
@@ -670,14 +679,14 @@ def test_plot_functions_return_handles(tmp_path) -> None:
     )
     plt.close(fig)
 
-    fig, _ = wf.plot_model_comparison()
-    plt.close(fig)
-
     fig, _ = wf.plot_residuals_and_pareto_k()
     plt.close(fig)
 
     fig, _ = wf.plot_dataset_overview()
     plt.close(fig)
+
+    # Native ArviZ model comparison returns a PlotCollection (needs >=2 models).
+    _close_pc(wf.plot_model_comparison())
 
 
 @pytest.mark.filterwarnings("ignore::UserWarning")
@@ -703,26 +712,23 @@ def test_plot_posterior_inspection_helpers(tmp_path) -> None:
     )
     wf.fit(num_warmup=80, num_samples=80, num_chains=1, progress_bar=False)
 
-    fig, _ = wf.plot_posterior("arrhenius")
-    assert fig is not None
-    plt.close(fig)
+    # Native ArviZ diagnostics return a PlotCollection / PlotMatrix.
+    _close_pc(wf.plot_posterior("arrhenius", ci_prob=0.95))
+    _close_pc(wf.plot_trace("arrhenius"))
+    _close_pc(wf.plot_pair("arrhenius", ci_prob=0.95))
+    _close_pc(wf.plot_prior_vs_posterior("arrhenius", "logA"))
+    _close_pc(wf.plot_prior_vs_posterior("arrhenius", "Ea"))
+    _close_pc(wf.plot_prior_vs_posterior("arrhenius"))  # all params at once
 
-    fig, _ = wf.plot_trace("arrhenius")
-    assert fig is not None
-    plt.close(fig)
+    # Extra native diagnostics + summary table.
+    _close_pc(wf.plot_energy("arrhenius"))
+    _close_pc(wf.plot_ess("arrhenius"))
+    _close_pc(wf.plot_rank("arrhenius"))
+    summ = wf.summary("arrhenius", ci_prob=0.95)
+    assert set(summ.index) >= {"logA", "Ea"}
+    assert "hdi95_lb" in summ.columns
 
-    fig, _ = wf.plot_pair("arrhenius")
-    assert fig is not None
-    plt.close(fig)
-
+    # Domain-specific prior predictive still returns (fig, ax).
     fig, _ = wf.plot_prior_predictive("arrhenius")
-    assert fig is not None
-    plt.close(fig)
-
-    fig, _ = wf.plot_prior_vs_posterior("arrhenius", "logA")
-    assert fig is not None
-    plt.close(fig)
-
-    fig, _ = wf.plot_prior_vs_posterior("arrhenius", "Ea")
     assert fig is not None
     plt.close(fig)
