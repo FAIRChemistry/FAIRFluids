@@ -732,3 +732,53 @@ def test_plot_posterior_inspection_helpers(tmp_path) -> None:
     fig, _ = wf.plot_prior_predictive("arrhenius")
     assert fig is not None
     plt.close(fig)
+
+
+@pytest.mark.filterwarnings("ignore::UserWarning")
+def test_prior_predictive_survives_invalid_draws() -> None:
+    """A prior that lets a positive magnitude go negative makes ``log(param)``
+    NaN for a log-observation model. The prior predictive band must still render
+    from the valid draws (nan-robust quantiles) instead of collapsing to all-NaN.
+
+    This is purely a plotting concern — the fit itself is unaffected.
+    """
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    model = get_model("density_exp_poly")  # log_observation=True; rho0 is a param
+    T = np.linspace(290.0, 305.0, 5)
+    rho = 900.0 * np.exp(-7e-4 * T)
+    group = BayesianGroup(
+        group_id=("d",),
+        group_label="dens",
+        metadata={},
+        features={"temperature": T.astype(float)},
+        observation=np.log(rho).astype(float),
+        observation_uncertainty=None,
+        raw_observation=rho.astype(float),
+        log_observation=True,
+        dataframe=pd.DataFrame({"temperature": T, "density_value": rho}),
+    )
+    # ~1/3 of rho0 draws are negative -> log(rho0) is NaN for those draws.
+    priors = PriorSet(
+        parameters={
+            "rho0": Normal(mu=1000.0, sigma=3000.0),
+            "A1": Normal(mu=7e-4, sigma=2e-3),
+            "A2": Normal(mu=1e-6, sigma=3e-6),
+        },
+        sigma_scale=0.05,
+    )
+    fig, ax = plots.plot_prior_predictive(
+        model.bind_group(group),
+        group,
+        priors=priors,
+        feature="temperature",
+        n_samples=1000,
+        plot_scale="property",
+    )
+    median_line = next(line for line in ax.lines if line.get_label() == "prior median")
+    ydata = np.asarray(median_line.get_ydata(), dtype=float)
+    assert np.isfinite(ydata).any(), "prior predictive band collapsed to all-NaN"
+    plt.close(fig)

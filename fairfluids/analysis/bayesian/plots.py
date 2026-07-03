@@ -406,10 +406,17 @@ def plot_prior_predictive(
     pred = _predictive_sample_array(samples, model=model)
     if model.resolve_plot_scale(plot_scale) == "property" and model.log_observation:
         pred = model.transform_mean_for_display(pred, plot_scale=plot_scale)
-    q_arrays = {q: np.quantile(pred, q, axis=0) for q in quantiles}
+
+    # Some prior draws can be invalid on the fitted scale — e.g. a prior that lets
+    # a positive-magnitude parameter go negative makes ``log(param)`` NaN for a
+    # log-observation model. Quantiles must ignore those draws (nan-robust) so the
+    # band still renders from the valid draws instead of collapsing to NaN; the
+    # invalid fraction is surfaced in the title so a too-wide prior is obvious.
+    invalid_frac = float(np.mean(~np.isfinite(pred)))
+    q_arrays = {q: np.nanquantile(pred, q, axis=0) for q in quantiles}
 
     fig, ax = plt.subplots(figsize=figsize)
-    median = q_arrays.get(0.5, np.quantile(pred, 0.5, axis=0))
+    median = q_arrays.get(0.5, np.nanquantile(pred, 0.5, axis=0))
     ax.plot(grid, median, color="#1f5aa6", lw=2, label="prior median")
     lo = min(quantiles)
     hi = max(quantiles)
@@ -426,7 +433,10 @@ def plot_prior_predictive(
     ax.scatter(f_arr, y_obs, color="black", s=40, marker="o", label="observed")
     ax.set_xlabel(feature, fontsize=13)
     ax.set_ylabel(model.observation_axis_label(plot_scale=plot_scale), fontsize=13)
-    ax.set_title(f"{model.name} prior predictive — {group.group_label}", fontsize=12)
+    _title = f"{model.name} prior predictive — {group.group_label}"
+    if invalid_frac > 0.03:
+        _title += f"\n⚠ {invalid_frac:.0%} of prior draws invalid (prior too wide?)"
+    ax.set_title(_title, fontsize=12)
     ax.legend(loc="best", fontsize=10)
     fig.tight_layout()
     return fig, ax
