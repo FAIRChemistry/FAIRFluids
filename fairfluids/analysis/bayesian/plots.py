@@ -21,7 +21,7 @@ come from :func:`fairfluids.visualization.core_plots.get_marker_styles`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -372,32 +372,30 @@ def plot_posterior_predictive(
     return fig, ax
 
 
-def plot_prior_predictive(
+def _prior_predictive_band(
     model: "BayesianModel",
     group: BayesianGroup,
+    grid: np.ndarray,
     *,
     priors: "PriorSet",
-    feature: str = "temperature",
-    n_samples: int = 2000,
-    quantiles: tuple[float, ...] = (0.05, 0.5, 0.95),
-    figsize: tuple[float, float] = (8.0, 5.0),
-    plot_scale: str | None = None,
-) -> tuple["Figure", "Axes"]:
-    """Plot prior predictive median + interval bands on the group's feature range."""
-    import jax.numpy as jnp
+    feature: str,
+    n_samples: int,
+    quantiles: tuple[float, ...],
+    plot_scale: str | None,
+    seed: int,
+) -> tuple[dict[float, np.ndarray], float]:
+    """Prior predictive quantile arrays over ``grid`` plus the invalid-draw fraction.
+
+    Uses nan-robust quantiles: a prior that lets a positive-magnitude parameter go
+    negative makes ``log(param)`` NaN for a log-observation model, and those draws
+    must be ignored so the band still renders instead of collapsing to NaN.
+    """
     import jax.random as random
-    import matplotlib.pyplot as plt
     from numpyro.infer import Predictive
 
-    f_arr = group.features[feature]
-    grid = np.linspace(float(np.min(f_arr)), float(np.max(f_arr)), 200)
-
     features_jax = _predictive_feature_arrays(model, group, feature, grid)
-
-    predictive = Predictive(model.numpyro_model, num_samples=n_samples)
-    key = random.PRNGKey(0)
-    samples = predictive(
-        key,
+    samples = Predictive(model.numpyro_model, num_samples=n_samples)(
+        random.PRNGKey(seed),
         features=features_jax,
         observation=None,
         observation_uncertainty=None,
@@ -406,38 +404,96 @@ def plot_prior_predictive(
     pred = _predictive_sample_array(samples, model=model)
     if model.resolve_plot_scale(plot_scale) == "property" and model.log_observation:
         pred = model.transform_mean_for_display(pred, plot_scale=plot_scale)
-
-    # Some prior draws can be invalid on the fitted scale — e.g. a prior that lets
-    # a positive-magnitude parameter go negative makes ``log(param)`` NaN for a
-    # log-observation model. Quantiles must ignore those draws (nan-robust) so the
-    # band still renders from the valid draws instead of collapsing to NaN; the
-    # invalid fraction is surfaced in the title so a too-wide prior is obvious.
-    invalid_frac = float(np.mean(~np.isfinite(pred)))
+    invalid = float(np.mean(~np.isfinite(pred)))
     q_arrays = {q: np.nanquantile(pred, q, axis=0) for q in quantiles}
+    return q_arrays, invalid
+
+
+def plot_prior_predictive(
+    model: "BayesianModel",
+    groups: "BayesianGroup | Sequence[BayesianGroup]",
+    *,
+    priors: "PriorSet",
+    feature: str = "temperature",
+    n_samples: int = 2000,
+    quantiles: tuple[float, ...] = (0.05, 0.5, 0.95),
+    figsize: tuple[float, float] = (8.0, 5.0),
+    plot_scale: str | None = None,
+    seed: int = 0,
+) -> tuple["Figure", "Axes"]:
+    """Prior predictive band(s) with observed points for one, several, or all groups.
+
+    ``groups`` may be a single :class:`BayesianGroup` or a sequence of them. Since
+    the priors are shared across groups, this overlays every selected group's
+    observed points so you can check that they all fall inside the prior band.
+
+    For group-independent models the band is computed once over the union of the
+    groups' feature ranges. For group-dependent (data-anchored) models — where the
+    mean depends on per-group constants — one band is drawn per group instead.
+    ``model`` is the unbound prototype; it is bound per group internally.
+    """
+    import matplotlib.pyplot as plt
+
+    group_list = [groups] if isinstance(groups, BayesianGroup) else list(groups)
+    if not group_list:
+        raise ValueError("plot_prior_predictive needs at least one group.")
+
+    lo, hi = min(quantiles), max(quantiles)
+    has_band = lo != 0.5 and hi != 0.5
+    group_dependent = bool(getattr(model, "has_dynamic_constants", False))
+    cmap = plt.get_cmap("tab10")
+
+    def _band_over(bound: "BayesianModel", grp: BayesianGroup, grid: np.ndarray):
+        return _prior_predictive_band(
+            bound, grp, grid, priors=priors, feature=feature,
+            n_samples=n_samples, quantiles=quantiles, plot_scale=plot_scale, seed=seed,
+        )
 
     fig, ax = plt.subplots(figsize=figsize)
-    median = q_arrays.get(0.5, np.nanquantile(pred, 0.5, axis=0))
-    ax.plot(grid, median, color="#1f5aa6", lw=2, label="prior median")
-    lo = min(quantiles)
-    hi = max(quantiles)
-    if lo != 0.5 and hi != 0.5:
-        ax.fill_between(
-            grid,
-            q_arrays[lo],
-            q_arrays[hi],
-            color="#1f5aa6",
-            alpha=0.2,
-            label=f"prior {int(lo*100)}-{int(hi*100)}%",
-        )
-    y_obs = model.observation_for_display(group, plot_scale=plot_scale)
-    ax.scatter(f_arr, y_obs, color="black", s=40, marker="o", label="observed")
+    worst_invalid = 0.0
+
+    if group_dependent:
+        # One band per group (the mean depends on the group's anchor constants).
+        for i, grp in enumerate(group_list):
+            color = cmap(i % 10)
+            bound = model.bind_group(grp)
+            f_arr = np.asarray(grp.features[feature], dtype=float)
+            grid = np.linspace(float(f_arr.min()), float(f_arr.max()), 200)
+            q_arrays, invalid = _band_over(bound, grp, grid)
+            worst_invalid = max(worst_invalid, invalid)
+            ax.plot(grid, q_arrays[0.5], color=color, lw=1.8)
+            if has_band:
+                ax.fill_between(grid, q_arrays[lo], q_arrays[hi], color=color, alpha=0.15)
+            y_obs = bound.observation_for_display(grp, plot_scale=plot_scale)
+            ax.scatter(f_arr, y_obs, color=color, s=35, edgecolor="black",
+                       label=grp.group_label)
+    else:
+        # Shared prior → a single band over the union feature range; all points.
+        union = np.concatenate([np.asarray(g.features[feature], dtype=float) for g in group_list])
+        grid = np.linspace(float(union.min()), float(union.max()), 200)
+        q_arrays, worst_invalid = _band_over(model.bind_group(group_list[0]), group_list[0], grid)
+        ax.plot(grid, q_arrays[0.5], color="#1f5aa6", lw=2, label="prior median")
+        if has_band:
+            ax.fill_between(grid, q_arrays[lo], q_arrays[hi], color="#1f5aa6",
+                            alpha=0.2, label=f"prior {int(lo * 100)}-{int(hi * 100)}%")
+        multi = len(group_list) > 1
+        for i, grp in enumerate(group_list):
+            f_arr = np.asarray(grp.features[feature], dtype=float)
+            y_obs = model.observation_for_display(grp, plot_scale=plot_scale)
+            if multi:
+                ax.scatter(f_arr, y_obs, color=cmap(i % 10), s=35, edgecolor="black",
+                           label=grp.group_label)
+            else:
+                ax.scatter(f_arr, y_obs, color="black", s=40, marker="o", label="observed")
+
     ax.set_xlabel(feature, fontsize=13)
     ax.set_ylabel(model.observation_axis_label(plot_scale=plot_scale), fontsize=13)
-    _title = f"{model.name} prior predictive — {group.group_label}"
-    if invalid_frac > 0.03:
-        _title += f"\n⚠ {invalid_frac:.0%} of prior draws invalid (prior too wide?)"
+    _scope = group_list[0].group_label if len(group_list) == 1 else f"{len(group_list)} groups"
+    _title = f"{model.name} prior predictive — {_scope}"
+    if worst_invalid > 0.03:
+        _title += f"\n⚠ {worst_invalid:.0%} of prior draws invalid (prior too wide?)"
     ax.set_title(_title, fontsize=12)
-    ax.legend(loc="best", fontsize=10)
+    ax.legend(loc="best", fontsize=8, ncol=2 if len(group_list) > 6 else 1)
     fig.tight_layout()
     return fig, ax
 

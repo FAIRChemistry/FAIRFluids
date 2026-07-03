@@ -15,7 +15,7 @@ can be called repeatedly without re-running MCMC.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -124,20 +124,34 @@ class BayesianWorkflow:
         self,
         model_name: str,
         *,
+        groups: "BayesianGroup | Sequence[BayesianGroup] | None" = None,
         group: BayesianGroup | None = None,
         priors: PriorSet | None = None,
         feature: str = "temperature",
         plot_scale: str | None = None,
     ) -> tuple["Figure", "Axes"]:
+        """Prior predictive check for one, several, or all groups (default: all).
+
+        The priors are shared across groups, so overlaying every group's observed
+        points shows whether they all fall inside the prior band. Pass ``groups``
+        as a single group, a list of groups, or leave it ``None`` for the whole
+        dataset. ``group`` is kept as a single-group alias.
+        """
         from . import plots
 
         model = self._model_by_name(model_name)
         used_priors = priors or self._priors_for(model.name)
-        ref_group = group or self.dataset.groups[0]
-        bound_model = model.bind_group(ref_group)
+        if groups is None:
+            groups = group
+        if groups is None:
+            selected: list[BayesianGroup] = list(self.dataset.groups)
+        elif isinstance(groups, BayesianGroup):
+            selected = [groups]
+        else:
+            selected = list(groups)
         return plots.plot_prior_predictive(
-            bound_model,
-            ref_group,
+            model,
+            selected,
             priors=used_priors,
             feature=feature,
             plot_scale=plot_scale,
