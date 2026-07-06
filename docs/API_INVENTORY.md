@@ -19,7 +19,7 @@ Zusätzliche **kanonische Pakete** (explizite Imports empfohlen):
 | ThermoML → FF | `from fairfluids.io.thermoml_to_fairfluids import convert` |
 | FF → ThermoML | `from fairfluids.io.fairfluids_to_thermoml import convert` |
 | Inspektion | `from fairfluids.inspection import show_available_parameters` |
-| Analyse (Fits, Tabellen) | `from fairfluids.analysis import fit_arrhenius, …` |
+| Analyse (Fits, Tabellen) | `from fairfluids.analysis import fit_documents, fit_model` |
 | Visualisierung | `from fairfluids.visualization import …` |
 
 ## `save_to_json`

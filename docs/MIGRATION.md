@@ -48,5 +48,9 @@ Thematische Untermodule: `fairfluids.visualization.composition`, `.dataframe_api
 
 ## Entfernte API
 
-- `fit_extendet_arrhebius` wurde entfernt; verwenden Sie `fit_extended_arrhenius`.
+- Die DataFrame-Wrapper `fit_arrhenius` / `fit_extended_arrhenius` / `fit_vft` wurden entfernt.
+  Verwenden Sie stattdessen die namensbasierte Engine, die direkt auf FAIRFluids-Dokumenten
+  arbeitet: `fit_documents("arrhenius", docs)` (bzw. `"extended_arrhenius"`, `"vft"`), oder
+  `fit_model("arrhenius", df, value_col=...)`, wenn bereits ein DataFrame vorliegt. Beide liefern
+  einen `ParameterStack`; `stack.to_dataframe()` ergibt die Ergebnistabelle.
 - Die Paket-Shims `fairfluids.thermoml_to_fairfluids` und `fairfluids.fairfluids_to_thermoml` (außerhalb von `fairfluids.io`) sowie das Modul `fairfluids.ThermoMLMapping` wurden entfernt. Bitte nur noch die Imports unter `fairfluids.io.*` verwenden.

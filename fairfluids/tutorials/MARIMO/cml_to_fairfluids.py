@@ -524,19 +524,32 @@ def _(pd):
             )
         return ", ".join(names)
 
-    def fluid_to_dataframe(fluid) -> "pd.DataFrame":
+    def fluid_to_dataframe(doc, fluid) -> "pd.DataFrame":
+        lookup = compound_lookup(doc)
+
         prop_enum_by_id = {
             p.propertyID: (
                 p.properties.value if p.properties is not None else p.propertyID
             )
             for p in fluid.property
         }
-        param_enum_by_id = {
-            p.parameterID: (
-                p.parameters.value if p.parameters is not None else p.parameterID
+
+        # Parameter column names. A parameter tied to a specific compound (e.g.
+        # mole fraction) is suffixed with that compound's name, so a multi-component
+        # fluid yields one column per compound instead of a single
+        # `param_Mole_fraction` that overwrites itself.
+        param_label_by_id = {}
+        for p in fluid.parameter:
+            base = p.parameters.value if p.parameters is not None else p.parameterID
+            assoc_names = []
+            for cid in p.associated_compounds or []:
+                compound = lookup.get(cid)
+                assoc_names.append(
+                    compound.commonName if (compound and compound.commonName) else cid
+                )
+            param_label_by_id[p.parameterID] = (
+                f"{base} ({', '.join(assoc_names)})" if assoc_names else base
             )
-            for p in fluid.parameter
-        }
 
         rows = []
         for meas in (fluid.sample.measurement if fluid.sample else []):
@@ -551,7 +564,7 @@ def _(pd):
                 if pv.uncertainty is not None:
                     row[f"prop_{key}_unc"] = pv.uncertainty
             for par in meas.parameterValue:
-                key = param_enum_by_id.get(par.parameterID, par.parameterID)
+                key = param_label_by_id.get(par.parameterID, par.parameterID)
                 row[f"param_{key}"] = par.paramValue
             rows.append(row)
         return pd.DataFrame(rows)
@@ -580,7 +593,7 @@ def _(cml_docs, doc_ui, fluid_compound_names, mo):
 @app.cell
 def _(fluid_compound_names, fluid_to_dataframe, fluid_ui, mo, selected_doc):
     fluid0 = selected_doc.fluid[fluid_ui.value]
-    df0 = fluid_to_dataframe(fluid0)
+    df0 = fluid_to_dataframe(selected_doc, fluid0)
 
     mo.vstack(
         [

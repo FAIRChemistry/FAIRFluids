@@ -135,9 +135,8 @@ def _group_fit_to_fitted_model(
         Properties,
         UncertaintyEvaluation,
     )
-    from .models import get_model
 
-    model = get_model(gfit.model_name, **gfit.model_kwargs)
+    model = gfit.model
     samples = gfit.samples()
 
     # Which sites to report: the model's primary parameters, plus the noise scale.

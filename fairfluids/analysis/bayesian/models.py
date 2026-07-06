@@ -346,11 +346,13 @@ class BayesianModel(BaseModel):
         return self
 
     def reconstruction_kwargs(self) -> dict[str, Any]:
-        """Keyword arguments for :func:`get_model` to rebuild this configured instance.
+        """Group anchors describing this configured instance, kept as provenance.
 
-        Used after MCMC so :func:`fairfluids.analysis.bayesian.inference.predict`
-        and plotting helpers can reconstruct the same model state as during the
-        fit. The default is an empty mapping (class-level metadata is enough).
+        The fitted model instance is now stored directly on the ``GroupFit`` (so
+        downstream steps read it off the result), so these kwargs are no longer
+        needed to rebuild the model — they are recorded as human-readable
+        provenance (e.g. in the writeback method description). The default is an
+        empty mapping.
         """
         return {}
 

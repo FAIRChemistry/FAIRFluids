@@ -15,7 +15,7 @@ can be called repeatedly without re-running MCMC.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -124,20 +124,34 @@ class BayesianWorkflow:
         self,
         model_name: str,
         *,
+        groups: "BayesianGroup | Sequence[BayesianGroup] | None" = None,
         group: BayesianGroup | None = None,
         priors: PriorSet | None = None,
         feature: str = "temperature",
         plot_scale: str | None = None,
     ) -> tuple["Figure", "Axes"]:
+        """Prior predictive check for one, several, or all groups (default: all).
+
+        The priors are shared across groups, so overlaying every group's observed
+        points shows whether they all fall inside the prior band. Pass ``groups``
+        as a single group, a list of groups, or leave it ``None`` for the whole
+        dataset. ``group`` is kept as a single-group alias.
+        """
         from . import plots
 
         model = self._model_by_name(model_name)
         used_priors = priors or self._priors_for(model.name)
-        ref_group = group or self.dataset.groups[0]
-        bound_model = model.bind_group(ref_group)
+        if groups is None:
+            groups = group
+        if groups is None:
+            selected: list[BayesianGroup] = list(self.dataset.groups)
+        elif isinstance(groups, BayesianGroup):
+            selected = [groups]
+        else:
+            selected = list(groups)
         return plots.plot_prior_predictive(
-            bound_model,
-            ref_group,
+            model,
+            selected,
             priors=used_priors,
             feature=feature,
             plot_scale=plot_scale,
@@ -390,15 +404,7 @@ class BayesianWorkflow:
         requested = list(statistics)
         rows: list[dict[str, Any]] = []
         for (m_name, gid), gfit in fit.fits.items():
-            if any(m.name == m_name for m in self.models):
-                proto = self._model_by_name(m_name)
-                model = (
-                    get_model(m_name, **gfit.model_kwargs)
-                    if gfit.model_kwargs
-                    else proto
-                )
-            else:
-                model = get_model(m_name, **gfit.model_kwargs)
+            model = gfit.model
             features_jax = {
                 f: jnp.asarray(gfit.group.features[f]) for f in gfit.group.features
             }
@@ -774,10 +780,14 @@ class BayesianWorkflow:
         *,
         group_id: Any = None,
         parameters: Iterable[str] | None = None,
-        hdi_prob: float = 0.9,
+        ci_prob: float = 0.95,
         **kwargs: Any,
-    ) -> tuple["Figure", Any]:
-        """Marginal posterior histograms (median + HDI) for one ``(model, group)`` fit.
+    ) -> Any:
+        """Marginal posterior densities (point estimate + HDI) for one fit.
+
+        Native :func:`arviz.plot_dist` wrapper; returns an ``arviz_plots``
+        ``PlotCollection`` (use :func:`fairfluids.analysis.bayesian.plots.figure_of`
+        for the matplotlib figure).
 
         ``group_id`` accepts an integer index, a ``group_label`` string (or
         unique substring), a ``{group_by_key: value}`` dict, the raw tuple, or
@@ -791,7 +801,7 @@ class BayesianWorkflow:
             model_name=model_name,
             group_id=group_id,
             parameters=parameters,
-            hdi_prob=hdi_prob,
+            ci_prob=ci_prob,
             **kwargs,
         )
 
@@ -802,9 +812,10 @@ class BayesianWorkflow:
         group_id: Any = None,
         parameters: Iterable[str] | None = None,
         **kwargs: Any,
-    ) -> tuple["Figure", Any]:
+    ) -> Any:
         """Per-chain trace plot for one ``(model, group)`` fit.
 
+        Native :func:`arviz.plot_trace` wrapper; returns a ``PlotCollection``.
         See :meth:`plot_posterior` for the supported ``group_id`` selectors.
         """
         from . import plots
@@ -823,11 +834,14 @@ class BayesianWorkflow:
         *,
         group_id: Any = None,
         parameters: Iterable[str] | None = None,
+        ci_prob: float = 0.95,
         **kwargs: Any,
-    ) -> tuple["Figure", Any]:
-        """Pairwise joint posteriors for one ``(model, group)`` fit.
+    ) -> Any:
+        """Corner plot of the joint posterior for one ``(model, group)`` fit.
 
-        See :meth:`plot_posterior` for the supported ``group_id`` selectors.
+        Native :func:`arviz.plot_pair` with median + mean + ``ci_prob`` HDI
+        overlays; returns a ``PlotMatrix``. See :meth:`plot_posterior` for the
+        supported ``group_id`` selectors.
         """
         from . import plots
 
@@ -836,26 +850,28 @@ class BayesianWorkflow:
             model_name=model_name,
             group_id=group_id,
             parameters=parameters,
+            ci_prob=ci_prob,
             **kwargs,
         )
 
     def plot_prior_vs_posterior(
         self,
         model_name: str,
-        parameter: str,
+        parameter: str | None = None,
         *,
+        parameters: Iterable[str] | None = None,
         group_id: Any = None,
         priors: PriorSet | None = None,
         n_prior_samples: int = 4000,
         seed: int = 0,
         **kwargs: Any,
-    ) -> tuple["Figure", "Axes"]:
-        """Overlay the prior and posterior densities for a single parameter.
+    ) -> Any:
+        """Overlay prior and posterior densities via native :func:`arviz.plot_prior_posterior`.
 
-        ``group_id`` accepts an integer index, a ``group_label`` string, a
-        ``{group_by_key: value}`` dict, the raw tuple or a :class:`BayesianGroup`
-        — same semantics as :meth:`plot_posterior`. ``priors`` defaults to the
-        workflow's configured priors for ``model_name``.
+        Pass ``parameter`` for one site or ``parameters`` for a subset; the
+        default is the model's parameters plus ``model_sigma``. Returns a
+        ``PlotCollection``. ``group_id`` semantics match :meth:`plot_posterior`;
+        ``priors`` defaults to the workflow's configured priors for ``model_name``.
         """
         from . import plots
 
@@ -865,6 +881,7 @@ class BayesianWorkflow:
             self._require_fit(),
             model=model,
             parameter=parameter,
+            parameters=parameters,
             priors=used_priors,
             group_id=group_id,
             n_prior_samples=n_prior_samples,
@@ -872,13 +889,87 @@ class BayesianWorkflow:
             **kwargs,
         )
 
-    def plot_model_comparison(self, **kwargs: Any) -> tuple["Figure", "Axes"]:
+    def plot_model_comparison(self, *, group_id: Any = None, **kwargs: Any) -> Any:
+        """Native per-group ELPD comparison via :func:`arviz.plot_compare`.
+
+        Compares every model fitted to ``group_id`` (default: first group) and
+        returns a ``PlotCollection``. See :meth:`compare` for the aggregated
+        cross-group ranking tables.
+        """
         from . import plots
 
-        if self.comparison_result is None:
-            self.compare()
-        assert self.comparison_result is not None
-        return plots.plot_loo_comparison(self.comparison_result, **kwargs)
+        return plots.plot_loo_comparison(
+            self._require_fit(), group_id=group_id, **kwargs
+        )
+
+    # -- Native ArviZ summaries / diagnostics ----------------------------------
+
+    def summary(
+        self,
+        model_name: str,
+        *,
+        group_id: Any = None,
+        parameters: Iterable[str] | None = None,
+        ci_prob: float = 0.95,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Native posterior summary table (:func:`arviz.summary`) for one fit."""
+        from . import plots
+
+        return plots.summary(
+            self._require_fit(),
+            model_name=model_name,
+            group_id=group_id,
+            parameters=parameters,
+            ci_prob=ci_prob,
+            **kwargs,
+        )
+
+    def plot_energy(self, model_name: str, *, group_id: Any = None, **kwargs: Any) -> Any:
+        """NUTS energy diagnostic (:func:`arviz.plot_energy`) for one fit."""
+        from . import plots
+
+        return plots.plot_energy(
+            self._require_fit(), model_name=model_name, group_id=group_id, **kwargs
+        )
+
+    def plot_ess(
+        self,
+        model_name: str,
+        *,
+        group_id: Any = None,
+        parameters: Iterable[str] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Effective-sample-size diagnostic (:func:`arviz.plot_ess`) for one fit."""
+        from . import plots
+
+        return plots.plot_ess(
+            self._require_fit(),
+            model_name=model_name,
+            group_id=group_id,
+            parameters=parameters,
+            **kwargs,
+        )
+
+    def plot_rank(
+        self,
+        model_name: str,
+        *,
+        group_id: Any = None,
+        parameters: Iterable[str] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Rank (chain-mixing) diagnostic (:func:`arviz.plot_rank`) for one fit."""
+        from . import plots
+
+        return plots.plot_rank(
+            self._require_fit(),
+            model_name=model_name,
+            group_id=group_id,
+            parameters=parameters,
+            **kwargs,
+        )
 
     # -- Helpers ----------------------------------------------------------------
 

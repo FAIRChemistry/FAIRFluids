@@ -306,9 +306,9 @@ def test_jax_mean_is_differentiable_and_matches_sympy():
 def test_mcmc_recovers_vft_parameters():
     pytest.importorskip("numpyro")
     from fairfluids.analysis.bayesian.priors import (
-        NormalPriorSpec,
-        TruncatedNormalPriorSpec,
-        UniformPriorSpec,
+        Normal,
+        TruncatedNormal,
+        Uniform,
     )
 
     m = _vft_model()
@@ -317,9 +317,9 @@ def test_mcmc_recovers_vft_parameters():
     eta = np.exp(A_true + B_true / (T - T0_true))
 
     priors = {
-        "A": NormalPriorSpec(loc=-5.0, scale=3.0),
-        "B": TruncatedNormalPriorSpec(loc=700.0, scale=400.0, low=0.0),
-        "T0": UniformPriorSpec(low=50.0, high=200.0),
+        "A": Normal(mu=-5.0, sigma=3.0),
+        "B": TruncatedNormal(mu=700.0, sigma=400.0, low=0.0),
+        "T0": Uniform(low=50.0, high=200.0),
     }
     mcmc = fx.fit_mcmc(
         m, {"T": T}, eta, priors=priors,

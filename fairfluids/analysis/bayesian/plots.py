@@ -1,16 +1,27 @@
-"""Matplotlib plotting helpers for the Bayesian analysis subpackage.
+"""Plotting helpers for the Bayesian analysis subpackage.
 
-All plot functions return ``(fig, ax)`` (or ``(fig, axes)`` for grids) without
-calling ``plt.show()``, matching the convention used by
-:mod:`fairfluids.visualization.core_plots`. DOI styling is delegated to
+Two families live here:
+
+* **Native ArviZ diagnostics** — :func:`plot_trace`, :func:`plot_posterior`,
+  :func:`plot_pair`, :func:`plot_prior_vs_posterior`, :func:`plot_loo_comparison`,
+  :func:`plot_energy`, :func:`plot_ess`, :func:`plot_rank` (and the
+  :func:`summary` table) are thin wrappers over the native ``arviz`` 1.x
+  functions. They return the native ``arviz_plots`` ``PlotCollection`` /
+  ``PlotMatrix`` object; use :func:`figure_of` to reach the matplotlib figure.
+* **Domain plots** — :func:`plot_posterior_predictive`,
+  :func:`plot_parameter_vs_feature`, :func:`plot_residuals_and_pareto_k`,
+  :func:`plot_prior_predictive` and :func:`plot_dataset_overview` are bespoke to
+  the fluid-fitting problem and return ``(fig, ax)`` (matching
+  :mod:`fairfluids.visualization.core_plots`).
+
+No function calls ``plt.show()``. DOI styling is delegated to
 :func:`fairfluids.core.functionalities._get_doi_plot_style` and marker cycles
-come from :func:`fairfluids.visualization.core_plots.get_marker_styles` so the
-look is consistent with the rest of the package.
+come from :func:`fairfluids.visualization.core_plots.get_marker_styles`.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
@@ -18,7 +29,7 @@ import pandas as pd
 from fairfluids.core.functionalities import _get_doi_plot_style, _string_to_hex_color
 from fairfluids.visualization.core_plots import get_marker_styles
 
-from .comparison import ModelComparison, posterior_summary
+from .comparison import posterior_summary
 from .data import BayesianDataset, BayesianGroup
 from .inference import BayesianFit, GroupFit
 from .priors import sample_prior
@@ -133,11 +144,7 @@ def _posterior_predictive_bands(
     from numpyro.infer import Predictive
 
     gfit = fit.get(model.name, group.group_id)
-    from .models import get_model
-
-    run_model = (
-        get_model(model.name, **gfit.model_kwargs) if gfit.model_kwargs else model
-    )
+    run_model = gfit.model
 
     f_arr = group.features[feature]
     f_grid = np.linspace(float(np.min(f_arr)), float(np.max(f_arr)), n_grid)
@@ -365,32 +372,30 @@ def plot_posterior_predictive(
     return fig, ax
 
 
-def plot_prior_predictive(
+def _prior_predictive_band(
     model: "BayesianModel",
     group: BayesianGroup,
+    grid: np.ndarray,
     *,
     priors: "PriorSet",
-    feature: str = "temperature",
-    n_samples: int = 2000,
-    quantiles: tuple[float, ...] = (0.05, 0.5, 0.95),
-    figsize: tuple[float, float] = (8.0, 5.0),
-    plot_scale: str | None = None,
-) -> tuple["Figure", "Axes"]:
-    """Plot prior predictive median + interval bands on the group's feature range."""
-    import jax.numpy as jnp
+    feature: str,
+    n_samples: int,
+    quantiles: tuple[float, ...],
+    plot_scale: str | None,
+    seed: int,
+) -> tuple[dict[float, np.ndarray], float]:
+    """Prior predictive quantile arrays over ``grid`` plus the invalid-draw fraction.
+
+    Uses nan-robust quantiles: a prior that lets a positive-magnitude parameter go
+    negative makes ``log(param)`` NaN for a log-observation model, and those draws
+    must be ignored so the band still renders instead of collapsing to NaN.
+    """
     import jax.random as random
-    import matplotlib.pyplot as plt
     from numpyro.infer import Predictive
 
-    f_arr = group.features[feature]
-    grid = np.linspace(float(np.min(f_arr)), float(np.max(f_arr)), 200)
-
     features_jax = _predictive_feature_arrays(model, group, feature, grid)
-
-    predictive = Predictive(model.numpyro_model, num_samples=n_samples)
-    key = random.PRNGKey(0)
-    samples = predictive(
-        key,
+    samples = Predictive(model.numpyro_model, num_samples=n_samples)(
+        random.PRNGKey(seed),
         features=features_jax,
         observation=None,
         observation_uncertainty=None,
@@ -399,28 +404,98 @@ def plot_prior_predictive(
     pred = _predictive_sample_array(samples, model=model)
     if model.resolve_plot_scale(plot_scale) == "property" and model.log_observation:
         pred = model.transform_mean_for_display(pred, plot_scale=plot_scale)
-    q_arrays = {q: np.quantile(pred, q, axis=0) for q in quantiles}
+    invalid = float(np.mean(~np.isfinite(pred)))
+    q_arrays = {q: np.nanquantile(pred, q, axis=0) for q in quantiles}
+    return q_arrays, invalid
+
+
+def plot_prior_predictive(
+    model: "BayesianModel",
+    groups: "BayesianGroup | Sequence[BayesianGroup]",
+    *,
+    priors: "PriorSet",
+    feature: str = "temperature",
+    n_samples: int = 2000,
+    quantiles: tuple[float, ...] = (0.05, 0.5, 0.95),
+    figsize: tuple[float, float] = (8.0, 5.0),
+    plot_scale: str | None = None,
+    seed: int = 0,
+) -> tuple["Figure", "Axes"]:
+    """Prior predictive band(s) with observed points for one, several, or all groups.
+
+    ``groups`` may be a single :class:`BayesianGroup` or a sequence of them. Since
+    the priors are shared across groups, this overlays every selected group's
+    observed points so you can check that they all fall inside the prior band.
+
+    For group-independent models the band is computed once over the union of the
+    groups' feature ranges. For group-dependent (data-anchored) models — where the
+    mean depends on per-group constants — one band is drawn per group instead.
+    ``model`` is the unbound prototype; it is bound per group internally.
+    """
+    import matplotlib.pyplot as plt
+
+    group_list = [groups] if isinstance(groups, BayesianGroup) else list(groups)
+    if not group_list:
+        raise ValueError("plot_prior_predictive needs at least one group.")
+
+    lo, hi = min(quantiles), max(quantiles)
+    has_band = lo != 0.5 and hi != 0.5
+    group_dependent = bool(getattr(model, "has_dynamic_constants", False))
+    cmap = plt.get_cmap("tab10")
+
+    def _band_over(bound: "BayesianModel", grp: BayesianGroup, grid: np.ndarray):
+        return _prior_predictive_band(
+            bound, grp, grid, priors=priors, feature=feature,
+            n_samples=n_samples, quantiles=quantiles, plot_scale=plot_scale, seed=seed,
+        )
 
     fig, ax = plt.subplots(figsize=figsize)
-    median = q_arrays.get(0.5, np.quantile(pred, 0.5, axis=0))
-    ax.plot(grid, median, color="#1f5aa6", lw=2, label="prior median")
-    lo = min(quantiles)
-    hi = max(quantiles)
-    if lo != 0.5 and hi != 0.5:
-        ax.fill_between(
-            grid,
-            q_arrays[lo],
-            q_arrays[hi],
-            color="#1f5aa6",
-            alpha=0.2,
-            label=f"prior {int(lo*100)}-{int(hi*100)}%",
+    worst_invalid = 0.0
+
+    if group_dependent:
+        # One band per group (the mean depends on the group's anchor constants).
+        for i, grp in enumerate(group_list):
+            color = cmap(i % 10)
+            bound = model.bind_group(grp)
+            f_arr = np.asarray(grp.features[feature], dtype=float)
+            grid = np.linspace(float(f_arr.min()), float(f_arr.max()), 200)
+            q_arrays, invalid = _band_over(bound, grp, grid)
+            worst_invalid = max(worst_invalid, invalid)
+            ax.plot(grid, q_arrays[0.5], color=color, lw=1.8)
+            if has_band:
+                ax.fill_between(grid, q_arrays[lo], q_arrays[hi], color=color, alpha=0.15)
+            y_obs = bound.observation_for_display(grp, plot_scale=plot_scale)
+            ax.scatter(f_arr, y_obs, color=color, s=35, edgecolor="black",
+                       label=grp.group_label)
+    else:
+        # Shared prior → a single band over the union feature range; all points.
+        union = np.concatenate([np.asarray(g.features[feature], dtype=float) for g in group_list])
+        grid = np.linspace(float(union.min()), float(union.max()), 200)
+        q_arrays, worst_invalid = _band_over(model.bind_group(group_list[0]), group_list[0], grid)
+        ax.plot(grid, q_arrays[0.5], color="#1f5aa6", lw=2, label="prior median")
+        if has_band:
+            ax.fill_between(grid, q_arrays[lo], q_arrays[hi], color="#1f5aa6",
+                            alpha=0.2, label=f"prior {int(lo * 100)}-{int(hi * 100)}%")
+        # All groups share one band, so collapse every group's observed points into
+        # a single "observed" legend entry rather than one row per group.
+        obs_f = np.concatenate(
+            [np.asarray(g.features[feature], dtype=float) for g in group_list]
         )
-    y_obs = model.observation_for_display(group, plot_scale=plot_scale)
-    ax.scatter(f_arr, y_obs, color="black", s=40, marker="o", label="observed")
+        obs_y = np.concatenate(
+            [np.asarray(model.observation_for_display(g, plot_scale=plot_scale), dtype=float)
+             for g in group_list]
+        )
+        ax.scatter(obs_f, obs_y, color="black", s=35, marker="o", alpha=0.7, label="observed")
+
     ax.set_xlabel(feature, fontsize=13)
     ax.set_ylabel(model.observation_axis_label(plot_scale=plot_scale), fontsize=13)
-    ax.set_title(f"{model.name} prior predictive — {group.group_label}", fontsize=12)
-    ax.legend(loc="best", fontsize=10)
+    _scope = group_list[0].group_label if len(group_list) == 1 else f"{len(group_list)} groups"
+    _title = f"{model.name} prior predictive — {_scope}"
+    if worst_invalid > 0.03:
+        _title += f"\n⚠ {worst_invalid:.0%} of prior draws invalid (prior too wide?)"
+    ax.set_title(_title, fontsize=12)
+    _n_entries = len(ax.get_legend_handles_labels()[0])
+    ax.legend(loc="best", fontsize=8, ncol=2 if _n_entries > 8 else 1)
     fig.tight_layout()
     return fig, ax
 
@@ -610,26 +685,99 @@ def _pareto_k_safe(loo: Any) -> np.ndarray:
 
 
 def _get_model_for(model_name: str, gfit: GroupFit | None = None) -> "BayesianModel":
+    # The fitted, group-bound model lives on the GroupFit; fall back to the
+    # registry only when no fit is available (e.g. name-only callers).
+    if gfit is not None:
+        return gfit.model
     from .models import get_model
 
-    if gfit is not None and gfit.model_kwargs:
-        return get_model(model_name, **gfit.model_kwargs)
     return get_model(model_name)
 
 
-def plot_loo_comparison(comparison: ModelComparison, figsize: tuple[float, float] = (8.0, 5.0)) -> tuple["Figure", "Axes"]:
-    """Bar chart of summed ELPD per model from a :class:`ModelComparison`."""
-    import matplotlib.pyplot as plt
+def plot_loo_comparison(
+    fit: BayesianFit,
+    *,
+    group_id: Any = None,
+    backend: str = "matplotlib",
+    **kwargs: Any,
+) -> Any:
+    """Native ELPD model comparison for one group via :func:`arviz.plot_compare`.
 
-    fig, ax = plt.subplots(figsize=figsize)
-    df = comparison.global_ranking.sort_values("sum_elpd", ascending=False)
-    ax.bar(df["model"], df["sum_elpd"], color="#1f5aa6", edgecolor="black")
-    ax.set_ylabel("Sum ELPD (LOO)", fontsize=12)
-    ax.set_title("Model comparison (higher is better)", fontsize=13)
-    for i, row in df.iterrows():
-        ax.text(row["model"], row["sum_elpd"], f"  n={int(row['n_groups'])}", va="center", fontsize=10)
-    fig.tight_layout()
-    return fig, ax
+    Model comparison is per-group (each group has its own data/likelihood), so
+    this compares every model fitted to the selected group with :func:`arviz.compare`
+    and renders the ranking with :func:`arviz.plot_compare`. ``group_id`` defaults
+    to the first fitted group. Returns the native ``PlotCollection``.
+    """
+    import arviz as az
+
+    ref_model = fit.model_names[0]
+    gid = _resolve_group_id(fit, ref_model, group_id)
+    idata_dict = {
+        m: fit.get(m, gid).inference_data
+        for m in fit.model_names
+        if (m, gid) in fit.fits
+    }
+    if len(idata_dict) < 2:
+        raise ValueError(
+            "plot_loo_comparison needs at least two models fitted to the same "
+            f"group; found {list(idata_dict)} for group {gid!r}."
+        )
+    cmp_df = az.compare(idata_dict)
+    return az.plot_compare(cmp_df, backend=backend, **kwargs)
+
+
+def summary(
+    fit: BayesianFit,
+    *,
+    model_name: str,
+    group_id: Any = None,
+    parameters: Iterable[str] | None = None,
+    ci_prob: float = 0.95,
+    **kwargs: Any,
+) -> pd.DataFrame:
+    """Native posterior summary table (mean, sd, HDI, ESS, r_hat) via :func:`arviz.summary`.
+
+    ``parameters`` defaults to the model's ``param_names`` plus ``model_sigma``.
+    Returns the ArviZ summary ``DataFrame`` for the selected ``(model, group)``.
+    """
+    import arviz as az
+
+    gfit = _group_fit(fit, model_name, group_id)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
+    return az.summary(
+        gfit.inference_data, var_names=var_names, ci_prob=ci_prob, ci_kind="hdi", **kwargs
+    )
+
+
+def plot_energy(fit: BayesianFit, *, model_name: str, group_id: Any = None,
+                backend: str = "matplotlib", **kwargs: Any) -> Any:
+    """NUTS energy diagnostic for one fit via native :func:`arviz.plot_energy`."""
+    import arviz as az
+
+    gfit = _group_fit(fit, model_name, group_id)
+    return az.plot_energy(gfit.inference_data, backend=backend, **kwargs)
+
+
+def plot_ess(fit: BayesianFit, *, model_name: str, group_id: Any = None,
+             parameters: Iterable[str] | None = None,
+             backend: str = "matplotlib", **kwargs: Any) -> Any:
+    """Effective-sample-size diagnostic via native :func:`arviz.plot_ess`."""
+    import arviz as az
+
+    gfit = _group_fit(fit, model_name, group_id)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
+    return az.plot_ess(gfit.inference_data, var_names=var_names, backend=backend, **kwargs)
+
+
+def plot_rank(fit: BayesianFit, *, model_name: str, group_id: Any = None,
+              parameters: Iterable[str] | None = None,
+              backend: str = "matplotlib", **kwargs: Any) -> Any:
+    """Rank (chain-mixing) diagnostic via native :func:`arviz.plot_rank`."""
+    import arviz as az
+
+    gfit = _group_fit(fit, model_name, group_id)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
+    return az.plot_rank(gfit.inference_data, var_names=var_names, backend=backend, **kwargs)
 
 
 def plot_dataset_overview(
@@ -789,26 +937,77 @@ def _figure_from_axes(ax_obj: Any) -> "Figure":
     return plt.gcf()
 
 
-def _default_var_names(model_name: str, include_sigma: bool = True) -> list[str]:
-    from .models import ModelRegistry
-
-    m_cls = ModelRegistry.get(model_name)
-    names = list(m_cls.param_names)
+def _default_var_names(model: "BayesianModel", include_sigma: bool = True) -> list[str]:
+    names = list(model.param_names)
     if include_sigma:
         names.append("model_sigma")
     return names
 
 
-def _hdi(samples: np.ndarray, prob: float = 0.9) -> tuple[float, float]:
-    """Highest-Density Interval for a 1-D posterior sample array."""
-    s = np.sort(samples)
-    n = s.size
-    width = int(np.floor(prob * n))
-    if width <= 0 or width >= n:
-        return float(s[0]), float(s[-1])
-    diffs = s[width:] - s[:-width]
-    idx = int(np.argmin(diffs))
-    return float(s[idx]), float(s[idx + width])
+def figure_of(plot_collection: Any) -> "Figure":
+    """Return the matplotlib ``Figure`` backing an arviz-plots ``PlotCollection``.
+
+    The native diagnostic plots return an ``arviz_plots`` ``PlotCollection`` /
+    ``PlotMatrix`` rather than ``(fig, ax)``. This convenience pulls the
+    underlying figure out (e.g. to save or ``plt.close`` it).
+    """
+    node = plot_collection.viz["figure"]
+    return node.item() if hasattr(node, "item") else node
+
+
+def _group_fit(fit: BayesianFit, model_name: str, group_id: Any) -> GroupFit:
+    """Resolve ``group_id`` and return the matching :class:`GroupFit`."""
+    gid = _resolve_group_id(fit, model_name, group_id)
+    return fit.get(model_name, gid)
+
+
+def _point_stats(
+    samples: np.ndarray, ci_prob: float
+) -> tuple[float, float, float, float]:
+    """Return ``(median, mean, hdi_low, hdi_high)`` for a 1-D sample array."""
+    import arviz as az
+
+    arr = np.asarray(samples).reshape(-1)
+    lo, hi = (float(x) for x in np.asarray(az.hdi(arr, prob=ci_prob)).reshape(-1)[:2])
+    return float(np.median(arr)), float(np.mean(arr)), lo, hi
+
+
+def _prior_posterior_idata(
+    gfit: GroupFit,
+    priors: "PriorSet",
+    var_names: list[str],
+    *,
+    n_prior_samples: int,
+    seed: int,
+) -> Any:
+    """Build an InferenceData carrying matching ``prior`` and ``posterior`` groups.
+
+    Native :func:`arviz.plot_prior_posterior` needs both groups in one datatree;
+    the fit only stores the posterior, so we draw prior samples from the model's
+    configured priors (and the ``HalfNormal`` on ``model_sigma``) here.
+    """
+    from arviz_base import from_dict
+
+    post_by_chain = gfit.mcmc.get_samples(group_by_chain=True)
+    posterior: dict[str, np.ndarray] = {}
+    prior: dict[str, np.ndarray] = {}
+    for name in var_names:
+        if name not in post_by_chain:
+            continue
+        posterior[name] = np.asarray(post_by_chain[name])
+        if name in priors.parameters:
+            prior[name] = np.asarray(
+                sample_prior(priors.parameters[name], n_samples=n_prior_samples, seed=seed)
+            ).reshape(1, -1)
+        elif name == "model_sigma":
+            import jax.random as random
+            import numpyro.distributions as dist
+
+            key = random.PRNGKey(seed)
+            prior[name] = np.asarray(
+                dist.HalfNormal(priors.sigma_scale).sample(key, sample_shape=(n_prior_samples,))
+            ).reshape(1, -1)
+    return from_dict({"posterior": posterior, "prior": prior})
 
 
 def plot_posterior(
@@ -817,57 +1016,31 @@ def plot_posterior(
     model_name: str,
     group_id: Any = None,
     parameters: Iterable[str] | None = None,
-    hdi_prob: float = 0.9,
-    n_bins: int = 50,
-    figsize_per_param: tuple[float, float] = (4.0, 3.0),
-    color: str = "#1f5aa6",
-) -> tuple["Figure", "np.ndarray"]:
-    """Marginal posterior histograms with median + HDI overlay for one fit.
+    ci_prob: float = 0.95,
+    point_estimate: str = "median",
+    backend: str = "matplotlib",
+    **kwargs: Any,
+) -> Any:
+    """Marginal posterior densities with a point estimate + credible interval.
 
-    One subplot per requested parameter. ``parameters`` defaults to the model's
-    declared ``param_names`` plus ``model_sigma``.
+    Thin wrapper over native :func:`arviz.plot_dist`. ``parameters`` defaults to
+    the model's declared ``param_names`` plus ``model_sigma``. Returns the native
+    ``arviz_plots`` ``PlotCollection`` (use :func:`figure_of` for the figure).
     """
-    import matplotlib.pyplot as plt
+    import arviz as az
 
-    gid = _resolve_group_id(fit, model_name, group_id)
-    gfit = fit.get(model_name, gid)
-    var_names = list(parameters) if parameters is not None else _default_var_names(model_name)
-    samples = gfit.samples()
-
-    n_cols = min(3, len(var_names))
-    n_rows = int(np.ceil(len(var_names) / n_cols))
-    fig, axes = plt.subplots(
-        n_rows,
-        n_cols,
-        figsize=(figsize_per_param[0] * n_cols, figsize_per_param[1] * n_rows),
-        squeeze=False,
+    gfit = _group_fit(fit, model_name, group_id)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
+    return az.plot_dist(
+        gfit.inference_data,
+        var_names=var_names,
+        group="posterior",
+        point_estimate=point_estimate,
+        ci_kind="hdi",
+        ci_prob=ci_prob,
+        backend=backend,
+        **kwargs,
     )
-    axes_flat = axes.ravel()
-
-    for i, name in enumerate(var_names):
-        ax = axes_flat[i]
-        if name not in samples:
-            ax.text(0.5, 0.5, f"missing site {name!r}", ha="center", va="center")
-            ax.set_axis_off()
-            continue
-        arr = np.asarray(samples[name]).reshape(-1)
-        median = float(np.median(arr))
-        lo, hi = _hdi(arr, prob=hdi_prob)
-        ax.hist(arr, bins=n_bins, color=color, alpha=0.8, edgecolor="white", linewidth=0.4)
-        ax.axvline(median, color="black", lw=1.4, linestyle="--", label=f"median = {median:.4g}")
-        ax.axvspan(lo, hi, color=color, alpha=0.15, label=f"{int(hdi_prob*100)}% HDI")
-        ax.set_title(name, fontsize=12)
-        ax.set_xlabel(name, fontsize=10)
-        ax.legend(loc="best", fontsize=8)
-
-    for j in range(len(var_names), axes_flat.size):
-        axes_flat[j].set_axis_off()
-
-    fig.suptitle(
-        f"{model_name} posterior — {gfit.group.group_label}", fontsize=13
-    )
-    fig.tight_layout(rect=(0, 0, 1, 0.96))
-    return fig, axes
 
 
 def plot_trace(
@@ -876,55 +1049,22 @@ def plot_trace(
     model_name: str,
     group_id: Any = None,
     parameters: Iterable[str] | None = None,
-    figsize_per_param: tuple[float, float] = (8.0, 1.8),
-) -> tuple["Figure", "np.ndarray"]:
-    """Per-chain trace plot — quickly checks chain mixing.
+    backend: str = "matplotlib",
+    **kwargs: Any,
+) -> Any:
+    """Per-chain trace plot for checking chain mixing.
 
-    The MCMC samples are reshaped to ``(num_chains, num_samples)`` per site,
-    then each chain is drawn as a line. Mean across chains is shown as a thick
-    dark line to make stationarity inspection easier.
+    Thin wrapper over native :func:`arviz.plot_trace`. ``parameters`` defaults to
+    the model's ``param_names`` plus ``model_sigma``. Returns the native
+    ``arviz_plots`` ``PlotCollection`` (use :func:`figure_of` for the figure).
     """
-    import matplotlib.pyplot as plt
+    import arviz as az
 
-    gid = _resolve_group_id(fit, model_name, group_id)
-    gfit = fit.get(model_name, gid)
-    var_names = list(parameters) if parameters is not None else _default_var_names(model_name)
-    raw = gfit.mcmc.get_samples(group_by_chain=True)
-
-    n_rows = len(var_names)
-    fig, axes = plt.subplots(
-        n_rows,
-        1,
-        figsize=(figsize_per_param[0], figsize_per_param[1] * max(1, n_rows)),
-        squeeze=False,
+    gfit = _group_fit(fit, model_name, group_id)
+    var_names = list(parameters) if parameters is not None else _default_var_names(gfit.model)
+    return az.plot_trace(
+        gfit.inference_data, var_names=var_names, backend=backend, **kwargs
     )
-    palette = ["#1f5aa6", "#d9531e", "#3aa055", "#a23ca0", "#cb9e1f", "#5fc6c9"]
-
-    for i, name in enumerate(var_names):
-        ax = axes[i, 0]
-        if name not in raw:
-            ax.text(0.5, 0.5, f"missing site {name!r}", ha="center", va="center")
-            ax.set_axis_off()
-            continue
-        chain_arr = np.asarray(raw[name])
-        if chain_arr.ndim == 1:
-            chain_arr = chain_arr[None, :]
-        for c in range(chain_arr.shape[0]):
-            ax.plot(
-                chain_arr[c],
-                color=palette[c % len(palette)],
-                alpha=0.6,
-                lw=0.7,
-                label=f"chain {c}",
-            )
-        ax.axhline(float(chain_arr.mean()), color="black", lw=1.2, linestyle=":")
-        ax.set_ylabel(name, fontsize=10)
-        if i == 0:
-            ax.legend(loc="best", fontsize=8, ncol=min(4, chain_arr.shape[0]))
-    axes[-1, 0].set_xlabel("draw", fontsize=10)
-    fig.suptitle(f"{model_name} trace — {gfit.group.group_label}", fontsize=13)
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
-    return fig, axes
 
 
 def plot_pair(
@@ -933,159 +1073,134 @@ def plot_pair(
     model_name: str,
     group_id: Any = None,
     parameters: Iterable[str] | None = None,
-    figsize: tuple[float, float] | None = None,
-    color: str = "#1f5aa6",
-    n_bins: int = 40,
-) -> tuple["Figure", "np.ndarray"]:
-    """Corner-style pairwise scatter plot with marginal histograms.
+    ci_prob: float = 0.95,
+    triangle: str = "lower",
+    show_median: bool = True,
+    show_mean: bool = True,
+    show_hdi: bool = True,
+    backend: str = "matplotlib",
+    **kwargs: Any,
+) -> Any:
+    """Corner plot of the joint posterior via native :func:`arviz.plot_pair`.
 
-    Built on plain matplotlib so we don't depend on the (volatile) ArviZ 1.0
-    ``plot_pair`` signature. Defaults to the model's ``param_names`` (no
-    ``model_sigma``).
+    Builds the scatter + marginal grid with ArviZ, then overlays the requested
+    summaries per parameter: the **median** (solid) and **mean** (dashed) as
+    reference lines, and the ``ci_prob`` **HDI** (default 95 %) as a shaded band
+    on the marginals and reference lines on the scatter panels.
+
+    ``parameters`` defaults to the model's ``param_names`` (without
+    ``model_sigma``). Returns the native ``arviz_plots`` ``PlotMatrix`` (use
+    :func:`figure_of` for the figure).
     """
-    import matplotlib.pyplot as plt
+    import arviz as az
+    import matplotlib.axes
 
-    gid = _resolve_group_id(fit, model_name, group_id)
-    gfit = fit.get(model_name, gid)
+    gfit = _group_fit(fit, model_name, group_id)
     var_names = (
         list(parameters)
         if parameters is not None
-        else _default_var_names(model_name, include_sigma=False)
+        else _default_var_names(gfit.model, include_sigma=False)
     )
     samples = gfit.samples()
-    arrs = {n: np.asarray(samples[n]).reshape(-1) for n in var_names if n in samples}
-    names = list(arrs)
-    k = len(names)
-    if k == 0:
+    names = [n for n in var_names if n in samples]
+    if not names:
         raise ValueError("No requested parameters were found in the posterior samples.")
 
-    fig, axes = plt.subplots(
-        k,
-        k,
-        figsize=figsize or (2.5 * k + 1.0, 2.5 * k + 1.0),
-        squeeze=False,
+    pm = az.plot_pair(
+        gfit.inference_data,
+        var_names=names,
+        marginal=True,
+        triangle=triangle,
+        backend=backend,
+        **kwargs,
     )
 
-    for i, ni in enumerate(names):
-        for j, nj in enumerate(names):
-            ax = axes[i, j]
-            if i == j:
-                ax.hist(arrs[ni], bins=n_bins, color=color, alpha=0.8, edgecolor="white", lw=0.4)
-            elif j < i:
-                ax.scatter(arrs[nj], arrs[ni], s=4, alpha=0.25, color=color, edgecolor="none")
-            else:
-                ax.set_visible(False)
+    stats = {n: _point_stats(samples[n], ci_prob) for n in names}
+    grid = np.asarray(pm.viz["plot"].values, dtype=object)
+    rows = [int(r) for r in pm.viz["plot"].coords["row_index"].values]
+    cols = [int(c) for c in pm.viz["plot"].coords["col_index"].values]
+
+    def _vline(ax: "matplotlib.axes.Axes", x: float, *, mean: bool) -> None:
+        ax.axvline(x, color="#c0392b" if mean else "black",
+                   lw=1.2, ls="--" if mean else "-", alpha=0.9)
+
+    def _hline(ax: "matplotlib.axes.Axes", y: float, *, mean: bool) -> None:
+        ax.axhline(y, color="#c0392b" if mean else "black",
+                   lw=1.2, ls="--" if mean else "-", alpha=0.9)
+
+    for ri, i in enumerate(rows):
+        for cj, j in enumerate(cols):
+            ax = grid[ri, cj]
+            if not isinstance(ax, matplotlib.axes.Axes) or not ax.get_visible():
                 continue
-            if i == k - 1:
-                ax.set_xlabel(nj, fontsize=10)
-            else:
-                ax.set_xticklabels([])
-            if j == 0 and i > 0:
-                ax.set_ylabel(ni, fontsize=10)
-            elif j > 0:
-                ax.set_yticklabels([])
-    fig.suptitle(f"{model_name} pair plot — {gfit.group.group_label}", fontsize=13)
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
-    return fig, axes
+            median_i, mean_i, lo_i, hi_i = stats[names[i]]
+            median_j, mean_j, lo_j, hi_j = stats[names[j]]
+            if i == j:  # marginal on the diagonal
+                if show_hdi:
+                    ax.axvspan(lo_i, hi_i, color="#1f5aa6", alpha=0.12)
+                if show_median:
+                    _vline(ax, median_i, mean=False)
+                if show_mean:
+                    _vline(ax, mean_i, mean=True)
+            elif (triangle == "lower" and i > j) or (triangle == "upper" and i < j):
+                if show_median:
+                    _vline(ax, median_j, mean=False)
+                    _hline(ax, median_i, mean=False)
+                if show_mean:
+                    _vline(ax, mean_j, mean=True)
+                    _hline(ax, mean_i, mean=True)
+    return pm
 
 
 def plot_prior_vs_posterior(
     fit: BayesianFit,
     *,
     model: "BayesianModel",
-    parameter: str,
     priors: "PriorSet",
+    parameter: str | None = None,
+    parameters: Iterable[str] | None = None,
     group_id: Any = None,
     n_prior_samples: int = 4000,
-    n_bins: int = 60,
     seed: int = 0,
-    figsize: tuple[float, float] = (8.0, 5.0),
-    title: str | None = None,
-) -> tuple["Figure", "Axes"]:
-    """Overlay prior and posterior densities for a single parameter.
+    backend: str = "matplotlib",
+    **kwargs: Any,
+) -> Any:
+    """Overlay prior and posterior densities via native :func:`arviz.plot_prior_posterior`.
 
-    The prior is drawn directly from the spec's :class:`numpyro.distributions`
-    object, while the posterior comes from the cached MCMC samples — so this
-    works seamlessly for any prior family (Uniform, Normal, HalfNormal, ...).
+    The prior is drawn from each parameter's configured spec (and the
+    ``HalfNormal`` on ``model_sigma``) into a combined datatree, which ArviZ then
+    plots against the posterior. Pass ``parameter`` for a single site or
+    ``parameters`` for a subset; the default is the model's ``param_names`` plus
+    ``model_sigma``. Returns the native ``PlotCollection``.
     """
-    import matplotlib.pyplot as plt
+    import arviz as az
 
-    gid = _resolve_group_id(fit, model.name, group_id)
-    gfit = fit.get(model.name, gid)
+    gfit = _group_fit(fit, model.name, group_id)
+    if parameter is not None:
+        var_names = [parameter]
+    elif parameters is not None:
+        var_names = list(parameters)
+    else:
+        var_names = _default_var_names(gfit.model)
 
     samples = gfit.samples()
-    if parameter not in samples:
+    missing = [p for p in var_names if p not in samples]
+    if missing:
         raise KeyError(
-            f"Posterior site {parameter!r} not found for model {model.name!r}. "
+            f"Posterior site(s) {missing} not found for model {model.name!r}. "
             f"Available: {sorted(samples)}"
         )
-    posterior = np.asarray(samples[parameter]).reshape(-1)
 
-    if parameter in priors.parameters:
-        prior_samples = sample_prior(
-            priors.parameters[parameter], n_samples=n_prior_samples, seed=seed
-        )
-        prior_label = (
-            f"prior: {priors.parameters[parameter].describe()}"
-        )
-    elif parameter == "model_sigma":
-        import jax.random as random
-        import numpyro.distributions as dist
-
-        key = random.PRNGKey(seed)
-        prior_samples = np.asarray(
-            dist.HalfNormal(priors.sigma_scale).sample(key, sample_shape=(n_prior_samples,))
-        )
-        prior_label = f"prior: HalfNormal(scale={priors.sigma_scale})"
-    else:
-        raise KeyError(
-            f"Cannot draw a prior for {parameter!r}: not in the supplied PriorSet."
-        )
-
-    fig, ax = plt.subplots(figsize=figsize)
-    lo = float(min(prior_samples.min(), posterior.min()))
-    hi = float(max(prior_samples.max(), posterior.max()))
-    pad = 0.02 * (hi - lo) if hi > lo else 1e-3
-    bins = np.linspace(lo - pad, hi + pad, n_bins)
-
-    ax.hist(
-        prior_samples,
-        bins=bins,
-        density=True,
-        color="#9aa0a6",
-        alpha=0.45,
-        label=prior_label,
-        edgecolor="white",
-        linewidth=0.4,
+    idata = _prior_posterior_idata(
+        gfit, priors, var_names, n_prior_samples=n_prior_samples, seed=seed
     )
-    ax.hist(
-        posterior,
-        bins=bins,
-        density=True,
-        color="#1f5aa6",
-        alpha=0.75,
-        label="posterior",
-        edgecolor="white",
-        linewidth=0.4,
+    return az.plot_prior_posterior(
+        idata, var_names=var_names, backend=backend, **kwargs
     )
-
-    med = float(np.median(posterior))
-    q05, q95 = (float(np.quantile(posterior, q)) for q in (0.05, 0.95))
-    ax.axvline(med, color="black", linestyle="--", lw=1.2, label=f"posterior median = {med:.4g}")
-    ax.axvspan(q05, q95, color="#1f5aa6", alpha=0.10, label="posterior 5-95 %")
-
-    ax.set_xlabel(parameter, fontsize=12)
-    ax.set_ylabel("density", fontsize=12)
-    ax.set_title(
-        title or f"{model.name}: prior vs. posterior of {parameter!r} — {gfit.group.group_label}",
-        fontsize=12,
-    )
-    ax.legend(loc="best", fontsize=9)
-    fig.tight_layout()
-    return fig, ax
 
 
 __all__ = [
+    "figure_of",
     "plot_posterior_predictive",
     "plot_prior_predictive",
     "plot_parameter_vs_feature",
@@ -1096,4 +1211,8 @@ __all__ = [
     "plot_trace",
     "plot_pair",
     "plot_prior_vs_posterior",
+    "summary",
+    "plot_energy",
+    "plot_ess",
+    "plot_rank",
 ]

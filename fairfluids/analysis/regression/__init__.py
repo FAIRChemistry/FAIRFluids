@@ -13,8 +13,6 @@ Public surface:
 - :class:`ParameterStack`, :class:`FitResult`, :class:`FittedParameter`,
   :class:`GroupKey` -- universal result objects.
 - :func:`list_models`, :func:`get_spec` -- model registry introspection.
-- :func:`fit_arrhenius`, :func:`fit_extended_arrhenius`, :func:`fit_vft` --
-  backward-compatible DataFrame wrappers.
 """
 
 from __future__ import annotations
@@ -24,7 +22,6 @@ from . import bridge
 
 bridge.register_all()
 
-from .compat import fit_arrhenius, fit_extended_arrhenius, fit_vft
 from .engine import fit_documents, fit_model
 from .result import (
     FitResult,
@@ -56,7 +53,4 @@ __all__ = [
     "get_spec",
     "get_model",
     "register_model",
-    "fit_arrhenius",
-    "fit_extended_arrhenius",
-    "fit_vft",
 ]
