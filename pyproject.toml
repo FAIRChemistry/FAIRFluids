@@ -49,6 +49,12 @@ viz = [
 neo4j = [
     "neo4j>=5.14.0",
 ]
+mcp = [
+    "mcp[cli]>=1.2.0",
+    "matplotlib>=3.10.0",
+    "scipy>=1.16.0",
+    "seaborn>=0.13.0",
+]
 workflows = [
     "matplotlib>=3.10.0",
     "scipy>=1.16.0",
