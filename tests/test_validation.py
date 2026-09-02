@@ -322,6 +322,45 @@ def test_ref005_unresolved_derivation_source():
     assert "REF005" in codes(report)
 
 
+# sourceSeries/sourceDatapoint/sourceFittedModel are Identifier[] in the schema.
+# The list form is what the analysis writeback actually emits.
+
+
+def test_ref005_list_sources_resolve():
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [
+        {"modelID": "m_vft", "sourceSeries": ["se1"]}
+    ]
+    report = validate(doc)
+    assert "REF005" not in codes(report)
+
+
+def test_ref005_list_sources_report_only_the_bad_entry():
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [
+        {"modelID": "m_vft", "sourceSeries": ["se1", "ghost_series"]}
+    ]
+    report = validate(doc)
+    found = by_code(report, "REF005")
+    assert len(found) == 1
+    assert "ghost_series" in found[0].message
+    # the pointer identifies which list element failed
+    assert found[0].path.endswith("/sourceSeries/1")
+
+
+def test_ref005_fitted_model_reference_resolves():
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [{"modelID": "m_vft"}]
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {
+            "datapointID": "p1",
+            "outputValue": [{"dimensionID": "rho", "value": 1.0}],
+            "derivation": {"derivationID": "d", "sourceFittedModel": ["m_vft"]},
+        }
+    ]
+    assert "REF005" not in codes(validate(doc))
+
+
 # ---------------------------------------------------------------------------
 # SS00x — state space (L2)
 # ---------------------------------------------------------------------------
@@ -483,24 +522,50 @@ def test_prv001_derivation_missing_operation_and_source():
     assert "PRV001" in codes(report)
 
 
+# covariance is stored FLAT, row-major over the leading k parameters — a nested
+# matrix is not expressible (md-models collapses float[][] to float[]).
+
+
 def test_fit001_non_square_covariance():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
         {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
-         "covariance": [[1.0, 0.0, 0.0]]}  # 2 params but 1x3
+         "covariance": [1.0, 0.0, 0.0]}  # length 3 is not k² for any k <= 2
     ]
     report = validate(doc)
     assert "FIT001" in codes(report)
 
 
-def test_fit001_square_covariance_ok():
+def test_fit001_flat_covariance_ok():
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [
+        {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
+         "covariance": [1.0, 0.1, 0.1, 1.0]}  # 2x2 flattened row-major
+    ]
+    report = validate(doc)
+    assert not by_code(report, "FIT001")
+
+
+def test_fit001_covariance_may_cover_a_subset_of_parameters():
+    # A fit can report more parameters than it has a covariance basis for
+    # (k <= n); the basis is the leading k of `parameter`.
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [
+        {"modelID": "m",
+         "parameter": [{"name": "a"}, {"name": "b"}, {"name": "c"}],
+         "covariance": [1.0, 0.1, 0.1, 1.0]}  # k=2, n=3
+    ]
+    assert not by_code(validate(doc), "FIT001")
+
+
+def test_fit001_nested_covariance_rejected():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
         {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
          "covariance": [[1.0, 0.1], [0.1, 1.0]]}
     ]
-    report = validate(doc)
-    assert not by_code(report, "FIT001")
+    found = by_code(validate(doc), "FIT001")
+    assert found and "not nested" in found[0].message
 
 
 def test_fit002_applies_to_unknown_compound():

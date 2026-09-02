@@ -145,3 +145,38 @@ def test_clear_fitted_models(tmp_path):
     assert [fm.name for fm in doc.dataset[0].fittedModel] == ["arrhenius"]
     assert clear_fitted_models(doc) == 1  # drop the rest
     assert doc.dataset[0].fittedModel == []
+
+
+def test_written_fit_passes_the_validator(tmp_path):
+    """A document that has been through the fitting stack must still validate.
+
+    Regression guard: REF005 used to crash on the Identifier[] source lists the
+    writeback emits, and FIT001 rejected the flat (row-major) covariance that is
+    the only form the schema can store.
+    """
+    import json
+    from dataclasses import replace
+
+    from fairfluids.validation import validate
+
+    doc = _doc(tmp_path, "d.xml", xs=(0.3, 0.5))
+    dps = _datapoints(doc.dataset[0])
+    fit = _fit(doc.citation.doi, dps, model_name="vft")
+    # Two correlated parameters, so the covariance is actually written out.
+    fit = replace(
+        fit,
+        parameters={
+            "B": FittedParameter("B", 100.0, std=1.0),
+            "T0": FittedParameter("T0", 150.0, std=2.0),
+        },
+        covariance=((1.0, 0.5), (0.5, 4.0)),
+        covariance_params=("B", "T0"),
+    )
+    ParameterStack([fit]).to_datasets(doc)
+
+    written = doc.dataset[0].fittedModel
+    assert written, "fixture produced no fitted model"
+    assert len(written[0].covariance) == 4, "covariance must be flattened 2x2"
+
+    report = validate(json.loads(doc.model_dump_json(by_alias=True, exclude_none=True)))
+    assert report.ok(), [i.to_dict() for i in report.errors()]

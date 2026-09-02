@@ -1092,12 +1092,17 @@ regression and Bayesian inference; which one is recorded in
   - Description: The derived parameters, in a fixed order. This order
     defines the row/column order of `covariance`.
 - covariance
-  - Type: float[][]
+  - Type: float[]
   - Description: Optional parameter covariance matrix (posterior
     covariance for Bayesian fits, the estimated covariance of the
-    estimator for regression). Row/column order follows `parameter`.
+    estimator for regression), stored **flattened in row-major order**
+    over the first k entries of `parameter`, so its length is exactly
+    k². A fit may cover fewer parameters than are reported (k ≤ n);
+    the covariance basis is always the leading k of `parameter`.
     REQUIRED to correctly propagate correlated parameters — e.g. the
     VFT B–T0 or the E_a–V0 correlation — into predicted quantities.
+    (Flat rather than nested because a matrix type is not expressible:
+    md-models silently collapses `float[][]` to `float[]`.)
 - appliesTo
   - Type: Condition[]
   - Description: Optional fixed conditions the fit is pinned to (e.g. the

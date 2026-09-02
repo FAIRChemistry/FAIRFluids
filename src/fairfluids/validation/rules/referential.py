@@ -167,13 +167,21 @@ def ref005_provenance_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
             ("sourceDatapoint", idx.datapoint_ids, "DataPoint"),
             ("sourceFittedModel", idx.fitted_model_ids, "FittedModel"),
         ):
-            ref = obj.get(field_name)
-            if ref is not None and ref not in pool:
+            # All three are Identifier[] in the schema. Foreign documents may
+            # still carry a bare string, so accept both shapes.
+            refs = obj.get(field_name)
+            if refs is None:
+                continue
+            if not isinstance(refs, list):
+                refs = [refs]
+            for ri, ref in enumerate(refs):
+                if isinstance(ref, (list, dict)) or ref in pool:
+                    continue
                 issues.append(
                     Issue(
                         "REF005",
                         sev,
-                        path + json_pointer(field_name),
+                        path + json_pointer(field_name, ri),
                         f"{what}.{field_name} {ref!r} does not resolve to a {kind}",
                         {"field": field_name, "value": ref},
                     )
