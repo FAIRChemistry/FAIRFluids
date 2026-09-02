@@ -1,0 +1,149 @@
+# Spreadsheets → FAIRFluids
+
+Two entry points into one engine (`fairfluids.ingest.tabular`):
+
+- **a generated template** the lab fills in — the safest path, because the
+  units, the components and the metadata fields are fixed before anyone types
+  a number;
+- **a mapping spec** for a table that already exists, describing once what its
+  columns mean.
+
+Both end in the same place: `TableSpec` + table → `FAIRFluidsDocument`, gated by
+the validator.
+
+## The rule the engine follows
+
+**The engine never interprets a cell.** It copies numbers into
+`DimensionValue.value` and takes every meaning from the mapping. That is what
+keeps the path from spreadsheet to document auditable: the mapping is a short
+file a human can check, and there is no transcription step to review.
+
+Two consequences worth knowing before you start:
+
+- **Compositions must close.** If the fractions in a row do not sum to 1, the
+  ingest reports the row and stops. It never infers a missing remainder — the
+  same policy the ThermoML ingest follows.
+- **A wrong unit is worse than a missing one.** When the scaffold cannot read a
+  unit it leaves the column as `ignore` and says so, rather than falling back to
+  a default that could be off by a factor of 1000.
+
+## Templates
+
+```bash
+fairfluids template -p density,viscosity -c water,glycerol -o study.xlsx
+```
+
+| flag | meaning |
+|---|---|
+| `-p, --properties` | what was measured — one column each |
+| `-i, --inputs` | state coordinates varied along them (default `temperature`) |
+| `-c, --compounds` | components; each gets a mole-fraction column |
+| `-u, --unit Q=UCUM` | override a default unit, e.g. `-u temperature=Cel` |
+| `--no-uncertainty` | drop the `u(...)` columns |
+| `--list-quantities` | print the quantity vocabulary |
+
+The workbook has four sheets: `README` (what to do), `data` (the measurements),
+`compounds` (CAS/InChIKey/SMILES per component) and `metadata` (document,
+citation, dataset and method context, asked once). Every data cell is validated
+as numeric; `method.type` is a dropdown of the schema's vocabulary.
+
+Reading a filled template back needs **no mapping file**:
+
+```bash
+fairfluids ingest csv study.xlsx -o document.json
+```
+
+because the headers are the canonical `quantity(compound) [unit]` form and the
+workbook carries its own compounds and metadata.
+
+## Mapping an existing table
+
+Start from a draft and correct it — the scaffold guesses, and says where:
+
+```bash
+fairfluids ingest csv legacy.csv --scaffold -o mapping.yaml
+fairfluids ingest csv legacy.csv -m mapping.yaml -o document.json
+```
+
+```yaml
+document:
+  documentID: glyceline_density_2026
+dataset:
+  name: Densities of glyceline/water
+method:
+  type: experimental
+  name: Anton Paar DMA 4500 M
+compounds:
+  water:    {commonName: Water, casNumber: "7732-18-5"}
+  glycerol: {commonName: Glycerol, casNumber: "56-81-5"}
+columns:
+  "T (°C)":        {role: input,  quantity: temperature, unit: Cel}
+  "rho / g cm-3":  {role: output, quantity: density, unit: g/cm3, uncertainty: "u_rho"}
+  "u_rho":         {role: uncertainty}
+  "x_water":       {role: composition, quantity: mole_fraction, compound: water}
+  "x_glycerol":    {role: composition, quantity: mole_fraction, compound: glycerol}
+  "Bemerkung":     {role: ignore}
+constants:
+  - {quantity: pressure, value: 101.325, unit: kPa}
+```
+
+### Column roles
+
+| role | meaning |
+|---|---|
+| `input` | a state coordinate that varies down the table |
+| `output` | a measured property |
+| `composition` | one component's fraction; several make up a mixture |
+| `uncertainty` | the standard uncertainty of another column |
+| `series_key` | a sample label — distinct values are distinct samples |
+| `ignore` | carried in the file, not in the document |
+
+When the mixture is named outside the table ("Table 3: glyceline at
+x_water = 0.2"), state it once instead of adding columns:
+
+```yaml
+composition:
+  type: mole_fraction
+  entry: {water: 0.2, glycerol: 0.8}
+```
+
+## How rows become Series
+
+A `Series` is **one physical sample** (design principle 3), so this is a
+modelling decision, not a formatting one:
+
+- Rows that differ in **composition** were measured on different preparations →
+  one `Series` each, with the composition fixed in `condition`.
+- A **`series_key`** column splits further, which is how replicate preparations
+  of the same composition stay apart.
+- `series: {in_situ: true}` is the exception: one sample whose composition was
+  changed in place (a titration). Then composition becomes an input dimension of
+  a single `Series`, as the schema prescribes for that case.
+
+## Provenance
+
+Every ingested document carries `Curation` with
+`extractionMethod: programmatic`, the tool and version, the SHA-256 of the source
+file, and `reviewStatus: unreviewed`.
+
+## From Python
+
+```python
+from fairfluids.ingest.tabular import from_table, scaffold_spec, write_template
+
+doc, report = from_table("study.xlsx")              # filled template
+doc, report = from_table("legacy.csv", "map.yaml")  # explicit mapping
+doc, report = from_table(dataframe, spec_dict)      # in memory
+
+spec, notes = scaffold_spec("legacy.csv")           # draft + what was guessed
+```
+
+`from_table` validates and raises on ERROR by default; pass `strict=False` to
+get the document and the report instead.
+
+## Known limitation
+
+Re-ingesting the same table gives the same document *content*, but not the same
+bytes: the schema fills every object's JSON-LD `@id` with a random UUID, so two
+runs differ in those fields alone. Compare documents with the `@id` keys
+stripped.

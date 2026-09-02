@@ -1,0 +1,488 @@
+"""Turn a table plus a mapping spec into a FAIRFluidsDocument.
+
+The engine never interprets a cell: it copies numbers from the table into
+``DimensionValue.value`` and takes every meaning from the spec. Unit conversion
+is the one transformation, and it is recorded as provenance.
+
+Grouping into Series follows design principle 3 — one Series is one physical
+sample. Rows that differ in composition were measured on different preparations,
+so they become different Series with the composition fixed in ``condition``.
+Only ``series.in_situ`` (a titration) puts composition on an input axis.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import math
+import re
+from pathlib import Path
+from typing import Any, Optional, Union
+
+import pandas as pd
+
+from fairfluids.core.lib import (
+    Component,
+    Composition,
+    CompositionEntry,
+    CompositionType,
+    Compound,
+    Condition,
+    Curation,
+    DataPoint,
+    DataSet,
+    Dimension,
+    DimensionValue,
+    ExtractionMethod,
+    FAIRFluidsDocument,
+    Method,
+    MethodType,
+    QuantityKind,
+    ReviewStatus,
+    Series,
+    StateSpace,
+    System,
+    Uncertainty,
+    UncertaintyType,
+    UnitDefinition,
+)
+
+from .spec import ColumnSpec, load_spec
+
+logger = logging.getLogger(__name__)
+
+#: Composition columns are fractions; which kind is decided by the quantity.
+_FRACTION_KIND = {
+    "mole_fraction": CompositionType.MOLE_FRACTION,
+    "mass_fraction": CompositionType.MASS_FRACTION,
+    "volume_fraction": CompositionType.VOLUME_FRACTION,
+}
+
+
+class TabularIngestError(ValueError):
+    """A table cannot be mapped as specified."""
+
+
+# ---------------------------------------------------------------------------
+# Table loading
+# ---------------------------------------------------------------------------
+
+
+def read_table(source: Union[str, Path, pd.DataFrame], *, sheet: str = "data") -> pd.DataFrame:
+    """Read a CSV/TSV/Excel table, or pass a DataFrame through unchanged."""
+    if isinstance(source, pd.DataFrame):
+        return source
+    path = Path(source)
+    if path.suffix.lower() in (".xlsx", ".xlsm", ".xls"):
+        book = pd.read_excel(path, sheet_name=None)
+        if sheet in book:
+            return book[sheet]
+        # A single-sheet workbook needs no naming convention.
+        first = next(iter(book.values()))
+        return first
+    sep = "\t" if path.suffix.lower() in (".tsv", ".tab") else None
+    return pd.read_csv(path, sep=sep, engine="python")
+
+
+def _slug(text: Any, fallback: str = "x") -> str:
+    s = re.sub(r"[^a-z0-9_-]+", "_", str(text or "").lower()).strip("_")
+    if not s:
+        return fallback
+    return s if s[0].isalpha() else f"{fallback}_{s}"
+
+
+def _unit(ucum: str) -> UnitDefinition:
+    return UnitDefinition(ucumCode=ucum)
+
+
+def _dimension_id(s: ColumnSpec, column: str, taken: set[str]) -> str:
+    """A readable, stable dimensionID: the quantity, narrowed only if it must be.
+
+    Naming axes after the quantity (``density``, not ``density_kg_m3``) keeps
+    the tidy table and any downstream query readable. Compound and phase are
+    appended only when two axes would otherwise collide.
+    """
+    stem = _slug(s.quantity, "dim")
+    for candidate in (
+        stem,
+        f"{stem}_{_slug(s.compound)}" if s.compound else None,
+        f"{stem}_{_slug(s.phase)}" if s.phase else None,
+        f"{stem}_{_slug(s.compound)}_{_slug(s.phase)}" if s.compound and s.phase else None,
+        _slug(column, "dim"),
+    ):
+        if candidate and candidate not in taken:
+            taken.add(candidate)
+            return candidate
+    n = 2
+    while f"{stem}_{n}" in taken:
+        n += 1
+    taken.add(f"{stem}_{n}")
+    return f"{stem}_{n}"
+
+
+def _number(value: Any, *, column: str, row: int) -> Optional[float]:
+    """Coerce one cell to a float, or None when the cell is empty."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return None
+    if isinstance(value, str):
+        text = value.strip().replace(",", ".") if value.count(",") == 1 else value.strip()
+        if not text:
+            return None
+        value = text
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise TabularIngestError(
+            f"row {row}, column {column!r}: {value!r} is not a number"
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Composition
+# ---------------------------------------------------------------------------
+
+
+def _composition_for(
+    row: pd.Series, comp_cols: dict[str, ColumnSpec], *, row_no: int, tolerance: float
+) -> Optional[Composition]:
+    """Build the fixed Composition of one sample from its fraction columns.
+
+    Absence encodes zero (design principle 5): a compound whose fraction is 0 or
+    blank is not written. The fractions must close to 1 — an open composition is
+    reported rather than silently normalised, because guessing the remainder is
+    exactly the kind of fabrication the ingest policy forbids.
+    """
+    if not comp_cols:
+        return None
+
+    kinds = {(s.quantity or "mole_fraction") for s in comp_cols.values()}
+    if len(kinds) > 1:
+        raise TabularIngestError(
+            f"row {row_no}: composition columns mix bases {sorted(kinds)}; "
+            "a composition has exactly one type"
+        )
+    kind = kinds.pop()
+    if kind not in _FRACTION_KIND:
+        raise TabularIngestError(
+            f"composition columns must be a fraction quantity, got {kind!r}. "
+            "Non-fraction measures (molality, concentration) belong in `constants` "
+            "or as an input column."
+        )
+
+    entries: list[CompositionEntry] = []
+    total = 0.0
+    for col, s in comp_cols.items():
+        value = _number(row.get(col), column=col, row=row_no)
+        if value is None:
+            continue
+        if value < 0:
+            raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
+        total += value
+        if value > 0:
+            entries.append(CompositionEntry(compoundID=s.compound, value=value))
+
+    if not entries:
+        return None
+    if abs(total - 1.0) > tolerance:
+        raise TabularIngestError(
+            f"row {row_no}: composition fractions sum to {total:.6g}, not 1 "
+            f"(tolerance {tolerance}). Give every component's fraction; the "
+            "ingest never infers a remainder."
+        )
+    return Composition(type=_FRACTION_KIND[kind], entry=entries)
+
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
+
+def build_document(
+    table: Union[str, Path, pd.DataFrame],
+    spec: Any,
+    *,
+    source_path: Optional[Path] = None,
+    composition_tolerance: float = 1e-6,
+) -> FAIRFluidsDocument:
+    """Map *table* onto a :class:`FAIRFluidsDocument` using *spec*.
+
+    Identifiers are derived from the mapping, not from row order, so ingesting
+    the same table twice yields an identical document.
+    """
+    spec = load_spec(spec)
+    df = read_table(table)
+
+    missing = [c for c in spec.columns if c not in df.columns]
+    if missing:
+        raise TabularIngestError(
+            f"mapping names column(s) {missing} that the table does not have. "
+            f"Table columns: {list(df.columns)}"
+        )
+
+    inputs = spec.by_role("input")
+    outputs = spec.by_role("output")
+    comp_cols = spec.composition_columns
+    if not outputs:
+        raise TabularIngestError(
+            "the mapping declares no output column — nothing is measured. "
+            "Give at least one column `role: output`."
+        )
+
+    # -- compounds & system ---------------------------------------------
+    compounds = [
+        Compound(compoundID=cid, **c.model_dump(exclude_none=True))
+        for cid, c in spec.compounds.items()
+    ]
+    system = System(
+        systemID="sys",
+        name=spec.system.name,
+        description=spec.system.description,
+        component=[Component(compoundID=c.compoundID) for c in compounds],
+    )
+    if not compounds:
+        logger.warning(
+            "the mapping declares no compounds, so the document does not say which "
+            "fluid was measured. Add a `compounds:` block."
+        )
+
+    # -- dimensions -------------------------------------------------------
+    in_dims: list[Dimension] = []
+    dim_of_column: dict[str, Dimension] = {}
+    taken: set[str] = set()
+    for i, (col, s) in enumerate(inputs.items()):
+        d = Dimension(
+            dimensionID=_dimension_id(s, col, taken),
+            axisIndex=i,
+            quantity=QuantityKind(s.quantity),
+            unit=_unit(s.unit),
+            appliesTo=s.compound,
+            phase=s.phase,
+        )
+        in_dims.append(d)
+        dim_of_column[col] = d
+
+    # In-situ composition varies within one sample, so it is an input axis.
+    if spec.series.in_situ:
+        for col, s in comp_cols.items():
+            d = Dimension(
+                dimensionID=_dimension_id(
+                    ColumnSpec(
+                        role="input",
+                        quantity=s.quantity or "mole_fraction",
+                        unit="1",
+                        compound=s.compound,
+                    ),
+                    col,
+                    taken,
+                ),
+                axisIndex=len(in_dims),
+                quantity=QuantityKind(s.quantity or "mole_fraction"),
+                unit=_unit("1"),
+                appliesTo=s.compound,
+            )
+            in_dims.append(d)
+            dim_of_column[col] = d
+
+    out_dims: list[Dimension] = []
+    for i, (col, s) in enumerate(outputs.items()):
+        d = Dimension(
+            dimensionID=_dimension_id(s, col, taken),
+            axisIndex=i,
+            quantity=QuantityKind(s.quantity),
+            unit=_unit(s.unit),
+            appliesTo=s.compound,
+            phase=s.phase,
+        )
+        out_dims.append(d)
+        dim_of_column[col] = d
+
+    # -- constants become fixed conditions, shared by every series --------
+    const_dims: list[Dimension] = []
+    const_conditions: list[Condition] = []
+    for i, c in enumerate(spec.constants):
+        d = Dimension(
+            dimensionID=_dimension_id(
+                ColumnSpec(role="input", quantity=c.quantity, unit=c.unit, compound=c.compound),
+                f"fixed_{c.quantity}",
+                taken,
+            ),
+            axisIndex=len(in_dims) + i,
+            quantity=QuantityKind(c.quantity),
+            unit=_unit(c.unit),
+            appliesTo=c.compound,
+        )
+        const_dims.append(d)
+        const_conditions.append(
+            Condition(
+                conditionID=f"fix_{d.dimensionID}",
+                dimensionID=d.dimensionID,
+                quantity=d.quantity,
+                value=c.value,
+                unit=_unit(c.unit),
+                appliesTo=c.compound,
+            )
+        )
+
+    state_space = StateSpace(
+        stateSpaceID="ss",
+        name=spec.dataset.name,
+        inputDimension=in_dims + const_dims,
+        outputDimension=out_dims,
+    )
+
+    # -- group rows into series ------------------------------------------
+    group_cols = list(spec.series.key)
+    if not spec.series.in_situ:
+        group_cols += [c for c in comp_cols if c not in group_cols]
+
+    if group_cols:
+        grouped = df.groupby(group_cols, dropna=False, sort=False)
+        groups = list(grouped)
+    else:
+        groups = [((), df)]
+
+    series_list: list[Series] = []
+    for gi, (key, chunk) in enumerate(groups, start=1):
+        first = chunk.iloc[0]
+        conditions = list(const_conditions)
+        if not spec.series.in_situ:
+            comp = _fixed_composition(spec, composition_tolerance) or _composition_for(
+                first,
+                comp_cols,
+                row_no=int(chunk.index[0]) + 2,
+                tolerance=composition_tolerance,
+            )
+            if comp is not None:
+                conditions.append(Condition(conditionID="composition", composition=comp))
+
+        datapoints = []
+        for n, (idx, row) in enumerate(chunk.iterrows(), start=1):
+            row_no = int(idx) + 2  # 1-based, past the header — matches the spreadsheet
+            in_vals, out_vals = [], []
+            for col, s in spec.columns.items():
+                if col not in dim_of_column:
+                    continue
+                value = _number(row.get(col), column=col, row=row_no)
+                if value is None:
+                    continue  # sparse output is allowed
+                dv = DimensionValue(
+                    dimensionID=dim_of_column[col].dimensionID,
+                    value=value,
+                    uncertainty=_uncertainty(row, s, row_no),
+                )
+                (out_vals if s.role == "output" else in_vals).append(dv)
+            if not in_vals and not out_vals:
+                continue
+            datapoints.append(
+                DataPoint(datapointID=f"s{gi}_p{n}", inputValue=in_vals, outputValue=out_vals)
+            )
+
+        if not datapoints:
+            continue
+        series_list.append(
+            Series(
+                seriesID=f"series_{gi}",
+                description=_series_label(group_cols, key),
+                condition=conditions,
+                datapoint=datapoints,
+            )
+        )
+
+    if not series_list:
+        raise TabularIngestError("the table produced no data points — is it empty?")
+
+    method = None
+    if spec.method:
+        method = Method(
+            methodID="method",
+            type=MethodType(spec.method.type),
+            name=spec.method.name,
+            description=spec.method.description,
+            software=spec.method.software,
+        )
+
+    citation = None
+    if spec.document.citation:
+        from fairfluids.core.lib import Citation
+
+        citation = Citation(**spec.document.citation.model_dump(exclude_none=True))
+
+    return FAIRFluidsDocument(
+        documentID=spec.document.documentID,
+        version="3.2.1",
+        citation=citation,
+        curation=_curation(source_path),
+        compound=compounds,
+        system=[system],
+        stateSpace=[state_space],
+        method=[method] if method else [],
+        dataset=[
+            DataSet(
+                datasetID="dataset",
+                name=spec.dataset.name,
+                description=spec.dataset.description,
+                systemID=system.systemID,
+                stateSpaceID=state_space.stateSpaceID,
+                methodID=method.methodID if method else None,
+                series=series_list,
+            )
+        ],
+    )
+
+
+def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:
+    """The composition stated in the mapping rather than in a column."""
+    cs = spec.composition
+    if cs is None or not cs.entry:
+        return None
+    total = sum(cs.entry.values())
+    if abs(total - 1.0) > tolerance:
+        raise TabularIngestError(
+            f"`composition` fractions sum to {total:.6g}, not 1 (tolerance {tolerance})"
+        )
+    return Composition(
+        type=_FRACTION_KIND[cs.type],
+        entry=[
+            CompositionEntry(compoundID=cid, value=value)
+            for cid, value in cs.entry.items()
+            if value > 0
+        ],
+    )
+
+
+def _uncertainty(row: pd.Series, s: ColumnSpec, row_no: int) -> Optional[Uncertainty]:
+    if not s.uncertainty:
+        return None
+    value = _number(row.get(s.uncertainty), column=s.uncertainty, row=row_no)
+    if value is None:
+        return None
+    return Uncertainty(value=abs(value), type=UncertaintyType.STANDARD_UNCERTAINTY)
+
+
+def _series_label(group_cols: list[str], key: Any) -> Optional[str]:
+    if not group_cols:
+        return None
+    values = key if isinstance(key, tuple) else (key,)
+    return ", ".join(f"{c}={v}" for c, v in zip(group_cols, values))
+
+
+def _curation(source_path: Optional[Path]) -> Curation:
+    from datetime import date
+
+    source_hash = None
+    if source_path is not None and Path(source_path).exists():
+        source_hash = hashlib.sha256(Path(source_path).read_bytes()).hexdigest()
+    return Curation(
+        extractionMethod=ExtractionMethod.PROGRAMMATIC,
+        tool="fairfluids.ingest.tabular",
+        toolVersion=_version(),
+        date=date.today().isoformat(),
+        sourceHash=source_hash,
+        reviewStatus=ReviewStatus.UNREVIEWED,
+    )
+
+
+def _version() -> str:
+    import fairfluids
+
+    return fairfluids.__version__

@@ -126,6 +126,17 @@ def to_dataframe(
             # Fixed conditions apply to every DataPoint in the series.
             fixed: dict[str, Any] = {}
             for cond in series.get("condition", []):
+                composition = cond.get("composition")
+                if composition:
+                    # A series' composition is a state coordinate, so it belongs
+                    # in the tidy view: property-vs-composition analysis should
+                    # not need a join back into the document.
+                    ctype = composition.get("type") or "mole_fraction"
+                    for entry in composition.get("entry", []) or []:
+                        cid = entry.get("compoundID")
+                        if cid is not None:
+                            fixed[f"{ctype}({cid})"] = entry.get("value")
+                    continue
                 dim = dims.get(cond.get("dimensionID"))
                 label = _col_name(dim) if dim else (cond.get("quantity") or "condition")
                 fixed[label] = cond.get("value")

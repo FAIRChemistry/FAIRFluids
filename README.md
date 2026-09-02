@@ -95,6 +95,8 @@ stack.to_document(doc, coverage_probability=0.95)   # attach FittedModels
 
 ```bash
 fairfluids ingest thermoml paper.xml -o doc.json   # ThermoML -> JSON-LD
+fairfluids ingest csv table.xlsx -o doc.json        # spreadsheet -> JSON-LD
+fairfluids template -p density,viscosity -c water,glycerol   # fillable workbook
 fairfluids validate doc.json                        # exits 1 on ERROR -> CI gate
 fairfluids info doc.json                            # counts and identifiers
 fairfluids export rocrate doc.json -o doc.eln       # ELN RO-Crate
@@ -102,6 +104,32 @@ fairfluids export rocrate doc.json -o doc.eln       # ELN RO-Crate
 
 `fairfluids validate` returns a non-zero exit code when the document has
 ERROR-level issues, so it works directly as a CI or pre-commit gate.
+
+## Spreadsheets
+
+Two ways in, both landing in the same engine — see
+[`docs/tabular-ingest.md`](docs/tabular-ingest.md).
+
+**Hand out a template.** The units are in the headers, the components are fixed
+up front, and every cell rejects non-numeric input, so the usual entry mistakes
+cannot be made:
+
+```bash
+fairfluids template -p density,viscosity -c water,glycerol -o study.xlsx
+# ...the lab fills it in...
+fairfluids ingest csv study.xlsx -o document.json     # no mapping file needed
+```
+
+**Map an existing table.** Describe what its columns mean once, in YAML:
+
+```bash
+fairfluids ingest csv legacy.csv --scaffold -o mapping.yaml   # a draft to correct
+fairfluids ingest csv legacy.csv -m mapping.yaml -o document.json
+```
+
+Rows that differ in composition become separate `Series` automatically — each
+prepared mixture is its own sample. Numbers are copied from cells verbatim; the
+mapping supplies the meaning and nothing in between interprets a value.
 
 ## Notebooks
 

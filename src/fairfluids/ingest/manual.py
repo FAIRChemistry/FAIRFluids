@@ -22,32 +22,10 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
-from fairfluids.core.lib import (
-    Component,
-    Composition,
-    CompositionEntry,
-    CompositionType,
-    Compound,
-    Condition,
-    DataPoint,
-    DataSet,
-    Dimension,
-    DimensionValue,
-    FAIRFluidsDocument,
-    Method,
-    MethodType,
-    QuantityKind,
-    Series,
-    StateSpace,
-    System,
-    Uncertainty,
-    UncertaintyType,
-    UnitDefinition,
-)
+from fairfluids.core.lib import CompositionType, FAIRFluidsDocument, QuantityKind
 
 
 def _default_samples_path() -> Path:
@@ -185,10 +163,6 @@ def guess_mapping(columns: list[str]) -> list[dict]:
     return mapping
 
 
-def _unit(ucum: str) -> UnitDefinition:
-    return UnitDefinition(ucumCode=ucum, name=UNIT_NAMES.get(ucum, ucum))
-
-
 # ---------------------------------------------------------------------------
 # Document assembly
 
@@ -209,134 +183,58 @@ def build_document(
     *rows* is the spreadsheet as a list of dicts (``df.to_dict("records")``).
     Varying columns become StateSpace dimensions with per-DataPoint values;
     pressure and the sample composition become fixed ``Condition`` objects.
+
+    This translates the notebook's shapes into a
+    :class:`~fairfluids.ingest.tabular.TableSpec` and hands the actual assembly
+    to the tabular engine, so hand entry and file ingest cannot drift apart.
     """
+    import pandas as pd
+
+    from fairfluids.ingest.tabular import build_document as build_from_table
+
     inputs = [m for m in mapping if m["role"] == "input"]
     outputs = [m for m in mapping if m["role"] == "output"]
     if not outputs:
         raise ValueError("Mindestens eine Spalte muss eine Messgröße (output) sein")
 
-    compounds = [
-        Compound(compoundID=c["compoundID"], commonName=c["commonName"])
-        for c in sample["components"]
-    ]
-    system = System(
-        systemID="sys1",
-        name=sample.get("name", sample["sampleID"]),
-        component=[Component(compoundID=c.compoundID) for c in compounds],
-    )
+    df = pd.DataFrame(rows)
+    columns: dict[str, dict] = {}
+    for m in inputs:
+        columns[m["column"]] = {
+            "role": "input",
+            "quantity": m["quantity"],
+            "unit": m["ucum"],
+        }
+    for m in outputs:
+        col = m["column"]
+        columns[col] = {"role": "output", "quantity": m["quantity"], "unit": m["ucum"]}
+        if output_rel_uncertainty_pct:
+            # A relative device uncertainty is stated once and expanded here, so
+            # the engine sees it the same way it sees a measured u(...) column.
+            u_col = f"u({col})"
+            df[u_col] = df[col].astype(float).abs() * output_rel_uncertainty_pct / 100.0
+            columns[col]["uncertainty"] = u_col
+            columns[u_col] = {"role": "uncertainty"}
 
-    in_dims = [
-        Dimension(
-            dimensionID=f"in{i}",
-            axisIndex=i,
-            quantity=QuantityKind(m["quantity"]),
-            unit=_unit(m["ucum"]),
-        )
-        for i, m in enumerate(inputs)
-    ]
-    conditions: list[Condition] = []
+    spec: dict = {
+        "document": {"documentID": document_id},
+        "dataset": {"name": f"Manual entry {sample['sampleID']}"},
+        "system": {"name": sample.get("name", sample["sampleID"])},
+        "compounds": {
+            c["compoundID"]: {"commonName": c["commonName"]} for c in sample["components"]
+        },
+        "columns": columns,
+        "composition": {
+            "type": sample["type"],
+            "entry": {c["compoundID"]: c["fraction"] for c in sample["components"]},
+        },
+    }
     if pressure_kpa is not None:
-        p_dim = Dimension(
-            dimensionID=f"in{len(in_dims)}",
-            axisIndex=len(in_dims),
-            quantity=QuantityKind("pressure"),
-            unit=_unit("kPa"),
-        )
-        in_dims.append(p_dim)
-        conditions.append(
-            Condition(
-                conditionID="cond_pressure",
-                dimensionID=p_dim.dimensionID,
-                quantity=QuantityKind("pressure"),
-                value=pressure_kpa,
-                unit=_unit("kPa"),
-            )
-        )
-    conditions.append(
-        Condition(
-            conditionID="cond_composition",
-            composition=Composition(
-                type=CompositionType(sample["type"]),
-                entry=[
-                    CompositionEntry(compoundID=c["compoundID"], value=c["fraction"])
-                    for c in sample["components"]
-                ],
-            ),
-        )
-    )
-
-    out_dims = [
-        Dimension(
-            dimensionID=f"out{i}",
-            axisIndex=i,
-            quantity=QuantityKind(m["quantity"]),
-            unit=_unit(m["ucum"]),
-        )
-        for i, m in enumerate(outputs)
-    ]
-
-    datapoints = []
-    for n, row in enumerate(rows, start=1):
-        in_vals = [
-            DimensionValue(dimensionID=d.dimensionID, value=float(row[m["column"]]))
-            for d, m in zip(in_dims, inputs)
-        ]
-        out_vals = []
-        for d, m in zip(out_dims, outputs):
-            val = float(row[m["column"]])
-            unc = None
-            if output_rel_uncertainty_pct:
-                unc = Uncertainty(
-                    value=abs(val) * output_rel_uncertainty_pct / 100.0,
-                    type=UncertaintyType("standard_uncertainty"),
-                )
-            out_vals.append(
-                DimensionValue(dimensionID=d.dimensionID, value=val, uncertainty=unc)
-            )
-        datapoints.append(
-            DataPoint(datapointID=f"dp{n}", inputValue=in_vals, outputValue=out_vals)
-        )
-
-    method = None
+        spec["constants"] = [{"quantity": "pressure", "value": pressure_kpa, "unit": "kPa"}]
     if method_type:
-        method = Method(
-            methodID="m1",
-            type=MethodType(method_type),
-            description=method_description,
-        )
+        spec["method"] = {"type": method_type, "description": method_description}
 
-    doc = FAIRFluidsDocument(
-        documentID=document_id,
-        version="1.0",
-        compound=compounds,
-        system=[system],
-        stateSpace=[
-            StateSpace(
-                stateSpaceID="ss1",
-                name=f"{sample['sampleID']} {date.today().isoformat()}",
-                inputDimension=in_dims,
-                outputDimension=out_dims,
-            )
-        ],
-        method=[method] if method else [],
-        dataset=[
-            DataSet(
-                datasetID="ds1",
-                name=f"Manual entry {sample['sampleID']}",
-                systemID=system.systemID,
-                stateSpaceID="ss1",
-                methodID="m1" if method else None,
-                series=[
-                    Series(
-                        seriesID="ser1",
-                        condition=conditions,
-                        datapoint=datapoints,
-                    )
-                ],
-            )
-        ],
-    )
-    return doc
+    return build_from_table(df, spec)
 
 
 # ---------------------------------------------------------------------------

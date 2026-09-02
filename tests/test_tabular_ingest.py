@@ -1,0 +1,459 @@
+"""Declarative table → document ingest.
+
+Numbers are checked against hand-written source tables: the engine's contract is
+that it copies cells, so any drift between a cell and the stored value is a bug
+worth failing on.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pandas as pd
+import pytest
+
+from fairfluids import viz
+from fairfluids.ingest.tabular import (
+    TabularIngestError,
+    build_document,
+    from_table,
+    scaffold_spec,
+)
+from fairfluids.validation import validate
+
+WIDE = pd.DataFrame(
+    {
+        "T [K]": [293.15, 303.15, 313.15, 293.15, 303.15, 313.15],
+        "mole_fraction(water)": [0.6, 0.6, 0.6, 0.4, 0.4, 0.4],
+        "mole_fraction(glycerol)": [0.4, 0.4, 0.4, 0.6, 0.6, 0.6],
+        "density [kg/m3]": [1180.0, 1174.0, 1168.0, 1210.0, 1204.0, 1198.0],
+        "viscosity [mPa.s]": [12.4, 8.9, 6.7, 31.7, 21.3, 15.0],
+    }
+)
+
+
+def mapping(**overrides) -> dict:
+    spec = {
+        "document": {"documentID": "demo"},
+        "dataset": {"name": "Glycerol/water"},
+        "method": {"type": "experimental", "name": "DMA 4500 M"},
+        "compounds": {"water": {"commonName": "Water"}, "glycerol": {}},
+        "columns": {
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "mole_fraction(water)": {
+                "role": "composition",
+                "quantity": "mole_fraction",
+                "compound": "water",
+            },
+            "mole_fraction(glycerol)": {
+                "role": "composition",
+                "quantity": "mole_fraction",
+                "compound": "glycerol",
+            },
+            "density [kg/m3]": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+            "viscosity [mPa.s]": {
+                "role": "output",
+                "quantity": "viscosity",
+                "unit": "mPa.s",
+            },
+        },
+    }
+    spec.update(overrides)
+    return spec
+
+
+def as_dict(doc) -> dict:
+    return json.loads(doc.model_dump_json(by_alias=True, exclude_none=True))
+
+
+# ---------------------------------------------------------------------------
+# Series grouping — the modelling decision that matters
+# ---------------------------------------------------------------------------
+
+
+def test_each_composition_becomes_its_own_series():
+    # Design principle 3: a Series is one physical sample. Rows at a different
+    # composition came from a different preparation.
+    doc = build_document(WIDE, mapping())
+    series = doc.dataset[0].series
+    assert len(series) == 2
+    assert [len(s.datapoint) for s in series] == [3, 3]
+
+    compositions = [
+        {e.compoundID: e.value for e in c.composition.entry}
+        for s in series
+        for c in s.condition
+        if c.composition
+    ]
+    assert compositions == [
+        {"water": 0.6, "glycerol": 0.4},
+        {"water": 0.4, "glycerol": 0.6},
+    ]
+
+
+def test_in_situ_keeps_one_series_with_composition_as_an_axis():
+    # A titration: one sample, composition changed in place.
+    doc = build_document(WIDE, mapping(series={"in_situ": True}))
+    assert len(doc.dataset[0].series) == 1
+    axes = {d.quantity.value for d in doc.stateSpace[0].inputDimension}
+    assert "mole_fraction" in axes
+    # ...and then it is not a fixed condition
+    assert not [c for c in doc.dataset[0].series[0].condition if c.composition]
+
+
+def test_series_key_column_splits_samples():
+    df = WIDE.copy()
+    df["sample"] = ["A", "A", "A", "B", "B", "B"]
+    spec = mapping()
+    spec["columns"]["sample"] = {"role": "series_key"}
+    spec["series"] = {"key": ["sample"]}
+    doc = build_document(df, spec)
+    assert len(doc.dataset[0].series) == 2
+    assert "sample=A" in doc.dataset[0].series[0].description
+
+
+def test_replicate_preparations_of_one_composition_stay_separate():
+    df = pd.DataFrame(
+        {
+            "T [K]": [293.15, 293.15],
+            "mole_fraction(water)": [0.6, 0.6],
+            "mole_fraction(glycerol)": [0.4, 0.4],
+            "density [kg/m3]": [1180.0, 1181.0],
+            "viscosity [mPa.s]": [12.4, 12.5],
+            "sample": ["prep1", "prep2"],
+        }
+    )
+    spec = mapping()
+    spec["columns"]["sample"] = {"role": "series_key"}
+    spec["series"] = {"key": ["sample"]}
+    assert len(build_document(df, spec).dataset[0].series) == 2
+
+
+# ---------------------------------------------------------------------------
+# Values are copied, not interpreted
+# ---------------------------------------------------------------------------
+
+
+def test_values_round_trip_through_the_tidy_table():
+    doc, report = from_table(WIDE, mapping())
+    assert report.ok()
+    df = viz.to_dataframe(doc)
+
+    for source, tidy in [
+        ("T [K]", "temperature [K]"),
+        ("density [kg/m3]", "density [kg/m3]"),
+        ("viscosity [mPa.s]", "viscosity [mPa.s]"),
+        ("mole_fraction(water)", "mole_fraction(water)"),
+    ]:
+        assert sorted(df[tidy].tolist()) == sorted(WIDE[source].tolist()), tidy
+
+
+def test_uncertainty_column_is_attached_to_its_value():
+    df = WIDE.copy()
+    df["u_rho"] = [0.5, 0.5, 0.5, 0.9, 0.9, 0.9]
+    spec = mapping()
+    spec["columns"]["density [kg/m3]"]["uncertainty"] = "u_rho"
+    spec["columns"]["u_rho"] = {"role": "uncertainty"}
+
+    doc = build_document(df, spec)
+    dp = doc.dataset[0].series[0].datapoint[0]
+    rho = next(v for v in dp.outputValue if v.dimensionID == "density")
+    assert rho.uncertainty.value == 0.5
+    # the uncertainty column itself is not a measurement
+    assert len(dp.outputValue) == 2
+
+
+def test_blank_cells_are_sparse_output_not_zero():
+    df = WIDE.copy()
+    df.loc[1, "viscosity [mPa.s]"] = None
+    doc = build_document(df, mapping())
+    dp = doc.dataset[0].series[0].datapoint[1]
+    assert {v.dimensionID for v in dp.outputValue} == {"density"}
+
+
+def test_a_non_numeric_cell_names_its_row_and_column():
+    # The row number is the spreadsheet's own, so the message points at the cell
+    # the user is looking at.
+    df = WIDE.astype({"density [kg/m3]": object})
+    df.loc[2, "density [kg/m3]"] = "1168 kg/m3"
+    with pytest.raises(TabularIngestError, match=r"row 4, column 'density \[kg/m3\]'"):
+        build_document(df, mapping())
+
+
+# ---------------------------------------------------------------------------
+# Composition policy: never infer a remainder
+# ---------------------------------------------------------------------------
+
+
+def test_open_composition_is_rejected_rather_than_normalised():
+    df = WIDE.copy()
+    df["mole_fraction(glycerol)"] = [0.3] * 6  # 0.6 + 0.3 != 1
+    with pytest.raises(TabularIngestError, match="sum to 0.9"):
+        build_document(df, mapping())
+
+
+def test_absent_component_is_not_written():
+    df = pd.DataFrame(
+        {
+            "T [K]": [293.15],
+            "mole_fraction(water)": [1.0],
+            "mole_fraction(glycerol)": [0.0],
+            "density [kg/m3]": [998.2],
+            "viscosity [mPa.s]": [1.0],
+        }
+    )
+    doc = build_document(df, mapping())
+    comp = next(c for c in doc.dataset[0].series[0].condition if c.composition)
+    assert [e.compoundID for e in comp.composition.entry] == ["water"]
+
+
+def test_mixed_composition_bases_are_refused():
+    spec = mapping()
+    spec["columns"]["mole_fraction(glycerol)"]["quantity"] = "mass_fraction"
+    with pytest.raises(TabularIngestError, match="mix bases"):
+        build_document(WIDE, spec)
+
+
+# ---------------------------------------------------------------------------
+# Determinism and validity
+# ---------------------------------------------------------------------------
+
+
+def _strip_ld_ids(obj):
+    """Drop the JSON-LD @id values, which the schema fills with random UUIDs."""
+    if isinstance(obj, dict):
+        return {k: _strip_ld_ids(v) for k, v in obj.items() if k != "@id"}
+    if isinstance(obj, list):
+        return [_strip_ld_ids(v) for v in obj]
+    return obj
+
+
+def test_ingesting_twice_gives_the_same_document():
+    a = _strip_ld_ids(as_dict(build_document(WIDE, mapping())))
+    b = _strip_ld_ids(as_dict(build_document(WIDE, mapping())))
+    assert a == b
+
+
+def test_built_document_is_valid_and_carries_provenance():
+    doc, report = from_table(WIDE, mapping())
+    assert report.ok(), [i.to_dict() for i in report.errors()]
+    assert doc.curation.extractionMethod.value == "programmatic"
+    assert doc.curation.tool == "fairfluids.ingest.tabular"
+
+
+def test_strict_refuses_to_return_an_invalid_document():
+    spec = mapping()
+    spec["columns"]["density [kg/m3]"]["compound"] = "water"  # appliesTo is forbidden here
+    with pytest.raises(TabularIngestError, match="not valid"):
+        from_table(WIDE, spec)
+
+    doc, report = from_table(WIDE, spec, strict=False)
+    assert not report.ok() and doc is not None
+
+
+# ---------------------------------------------------------------------------
+# Mapping errors are caught before any work happens
+# ---------------------------------------------------------------------------
+
+
+def test_mapping_naming_an_absent_column_is_reported():
+    spec = mapping()
+    spec["columns"]["ghost"] = {"role": "output", "quantity": "density", "unit": "kg/m3"}
+    with pytest.raises(TabularIngestError, match=r"\['ghost'\]"):
+        build_document(WIDE, spec)
+
+
+def test_mapping_with_an_undeclared_compound_is_reported():
+    spec = mapping()
+    spec["compounds"].pop("glycerol")
+    with pytest.raises(ValueError, match="not declared in `compounds`"):
+        build_document(WIDE, spec)
+
+
+def test_mapping_without_an_output_is_reported():
+    spec = mapping()
+    for col in ("density [kg/m3]", "viscosity [mPa.s]"):
+        spec["columns"][col]["role"] = "ignore"
+    with pytest.raises(ValueError, match="no output column"):
+        build_document(WIDE, spec)
+
+
+# ---------------------------------------------------------------------------
+# Scaffolding — a draft that fails loudly rather than guessing wrong
+# ---------------------------------------------------------------------------
+
+
+def test_scaffold_reads_canonical_headers_without_guessing():
+    # The canonical form is what the template emits: quantity(compound) [unit].
+    df = pd.DataFrame(
+        {
+            "temperature [K]": [293.15],
+            "mole_fraction(water)": [1.0],
+            "density [kg/m3]": [998.2],
+        }
+    )
+    spec, notes = scaffold_spec(df)
+    assert notes == []  # nothing was guessed
+    assert spec.columns["temperature [K]"].quantity == "temperature"
+    assert spec.columns["temperature [K]"].unit == "K"
+    assert spec.columns["mole_fraction(water)"].role == "composition"
+    assert spec.columns["mole_fraction(water)"].compound == "water"
+    assert "water" in spec.compounds
+
+
+def test_scaffold_falls_back_to_guessing_for_shorthand_headers():
+    spec, notes = scaffold_spec(WIDE)
+    assert spec.columns["T [K]"].quantity == "temperature"
+    assert spec.columns["T [K]"].unit == "K"
+    assert any("T [K]" in n and "guessed" in n for n in notes)
+
+
+def test_scaffold_reads_lab_spellings_of_units():
+    df = pd.DataFrame(
+        {"T (°C)": [20.0], "rho / g cm-3": [1.18], "eta / mPa s": [12.4]}
+    )
+    spec, _ = scaffold_spec(df)
+    assert spec.columns["T (°C)"].unit == "Cel"
+    assert spec.columns["rho / g cm-3"].unit == "g/cm3"
+    assert spec.columns["eta / mPa s"].unit == "mPa.s"
+
+
+def test_scaffold_never_invents_a_unit_it_could_not_read():
+    # A wrong unit is a silent factor-1000 error, so an unreadable one must
+    # leave the column out rather than fall back to a default.
+    df = pd.DataFrame({"rho / lb ft-3": [73.7]})
+    spec, notes = scaffold_spec(df)
+    assert spec.columns["rho / lb ft-3"].role == "ignore"
+    assert any("not recognised" in n for n in notes)
+
+
+def test_scaffold_does_not_mistake_a_unit_for_a_compound():
+    spec, _ = scaffold_spec(pd.DataFrame({"T (°C)": [20.0], "density [kg/m3]": [1.0]}))
+    assert spec.columns["T (°C)"].compound is None
+    assert spec.compounds == {}
+
+
+def test_scaffold_flags_unknown_columns_instead_of_dropping_them_silently():
+    spec, notes = scaffold_spec(pd.DataFrame({"Bemerkung": ["ok"], "density [kg/m3]": [1.0]}))
+    assert spec.columns["Bemerkung"].role == "ignore"
+    assert any("Bemerkung" in n for n in notes)
+
+
+def test_scaffolded_mapping_is_usable_as_is():
+    df = pd.DataFrame(
+        {"T [K]": [293.15, 303.15], "density [kg/m3]": [998.2, 995.7]}
+    )
+    spec, _ = scaffold_spec(df)
+    doc, report = from_table(df, spec)
+    assert report.ok()
+    assert sum(len(s.datapoint) for s in doc.dataset[0].series) == 2
+
+
+def test_scaffold_recognises_uncertainty_columns():
+    df = pd.DataFrame(
+        {"T [K]": [293.15], "density [kg/m3]": [998.2], "u(density [kg/m3])": [0.1]}
+    )
+    spec, _ = scaffold_spec(df)
+    assert spec.columns["u(density [kg/m3])"].role == "uncertainty"
+    assert spec.columns["density [kg/m3]"].uncertainty == "u(density [kg/m3])"
+
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+
+def test_constants_become_fixed_conditions_on_every_series():
+    spec = mapping()
+    spec["constants"] = [{"quantity": "pressure", "value": 101.325, "unit": "kPa"}]
+    doc = build_document(WIDE, spec)
+    for series in doc.dataset[0].series:
+        pressure = next(c for c in series.condition if c.quantity)
+        assert pressure.value == 101.325 and pressure.unit.ucumCode == "kPa"
+    assert validate(as_dict(doc)).ok()
+
+
+# ---------------------------------------------------------------------------
+# The hand-authoring path goes through the same engine
+# ---------------------------------------------------------------------------
+
+
+def test_manual_entry_delegates_to_the_engine():
+    from fairfluids.ingest.manual import build_document as manual_build
+
+    sample = {
+        "sampleID": "GLY-W-60",
+        "name": "Glycerin/Wasser 60/40",
+        "type": "mole_fraction",
+        "components": [
+            {"compoundID": "glycerol", "commonName": "Glycerin", "fraction": 0.6},
+            {"compoundID": "water", "commonName": "Wasser", "fraction": 0.4},
+        ],
+    }
+    rows = [{"T [K]": 293.15 + 10 * i, "rho [kg/m3]": 1200.0 - 2 * i} for i in range(3)]
+    mapping_ = [
+        {"column": "T [K]", "quantity": "temperature", "ucum": "K", "role": "input"},
+        {"column": "rho [kg/m3]", "quantity": "density", "ucum": "kg/m3", "role": "output"},
+    ]
+    doc = manual_build(
+        sample,
+        rows,
+        mapping_,
+        pressure_kpa=101.325,
+        method_type="experimental",
+        output_rel_uncertainty_pct=0.05,
+    )
+
+    assert validate(as_dict(doc)).ok()
+    series = doc.dataset[0].series
+    assert len(series) == 1 and len(series[0].datapoint) == 3
+
+    # the sample's composition, stated outside the table, is a fixed condition
+    comp = next(c for c in series[0].condition if c.composition)
+    assert {e.compoundID: e.value for e in comp.composition.entry} == {
+        "glycerol": 0.6,
+        "water": 0.4,
+    }
+    # a relative device uncertainty is expanded per value
+    rho = series[0].datapoint[0].outputValue[0]
+    assert rho.value == 1200.0
+    assert rho.uncertainty.value == pytest.approx(1200.0 * 0.0005)
+
+
+def test_fixed_composition_in_the_mapping():
+    df = pd.DataFrame({"T [K]": [293.15, 303.15], "density [kg/m3]": [1180.0, 1174.0]})
+    spec = {
+        "compounds": {"water": {}, "glycerol": {}},
+        "columns": {
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "density [kg/m3]": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+        },
+        "composition": {"type": "mole_fraction", "entry": {"water": 0.6, "glycerol": 0.4}},
+    }
+    doc = build_document(df, spec)
+    comp = next(c for c in doc.dataset[0].series[0].condition if c.composition)
+    assert {e.compoundID: e.value for e in comp.composition.entry} == {
+        "water": 0.6,
+        "glycerol": 0.4,
+    }
+
+
+def test_fixed_composition_and_composition_columns_are_mutually_exclusive():
+    spec = mapping()
+    spec["composition"] = {"entry": {"water": 1.0}}
+    with pytest.raises(ValueError, match="exactly one encoding"):
+        build_document(WIDE, spec)
+
+
+def test_fixed_composition_must_close():
+    df = pd.DataFrame({"T [K]": [293.15], "density [kg/m3]": [1180.0]})
+    spec = {
+        "compounds": {"water": {}, "glycerol": {}},
+        "columns": {
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "density [kg/m3]": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+        },
+        "composition": {"entry": {"water": 0.6, "glycerol": 0.3}},
+    }
+    with pytest.raises(TabularIngestError, match="sum to 0.9"):
+        build_document(df, spec)

@@ -26,9 +26,107 @@ EXIT_INVALID = 1
 EXIT_USAGE = 2
 
 
+def _csv_list(text: str) -> list[str]:
+    """``"density, viscosity"`` -> ``["density", "viscosity"]``."""
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
 # ---------------------------------------------------------------------------
 # ingest
 # ---------------------------------------------------------------------------
+
+
+def _cmd_ingest_csv(args: argparse.Namespace) -> int:
+    from fairfluids.ingest.tabular import (
+        TabularIngestError,
+        dump_spec,
+        from_table,
+        scaffold_spec,
+    )
+
+    if not args.input.exists():
+        print(f"error: file not found: {args.input}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.scaffold:
+        spec, notes = scaffold_spec(args.input)
+        text = dump_spec(spec)
+        if args.out:
+            args.out.write_text(text, encoding="utf-8")
+            print(f"wrote {args.out}")
+        else:
+            print(text)
+        for note in notes:
+            print(f"note: {note}", file=sys.stderr)
+        print(
+            "\nReview the mapping before using it — every guess above is a guess.",
+            file=sys.stderr,
+        )
+        return EXIT_OK
+
+    try:
+        doc, report = from_table(args.input, args.map, strict=not args.force)
+    except TabularIngestError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+
+    payload = doc.model_dump_json(by_alias=True, exclude_none=True, indent=2)
+    if args.out:
+        args.out.write_text(payload, encoding="utf-8")
+        print(f"wrote {args.out}")
+    else:
+        print(payload)
+
+    n_points = sum(len(s.datapoint) for ds in doc.dataset for s in ds.series)
+    n_series = sum(len(ds.series) for ds in doc.dataset)
+    print(
+        f"{n_points} data point(s) in {n_series} series; "
+        f"{len(report.errors())} error(s), {len(report.warnings())} warning(s)",
+        file=sys.stderr,
+    )
+    return EXIT_OK if report.ok() else EXIT_INVALID
+
+
+def _cmd_template(args: argparse.Namespace) -> int:
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.ingest.tabular import build_template_spec, write_template
+    from fairfluids.ingest.tabular.template import TemplateError
+
+    if args.list_quantities:
+        for q in sorted(q.value for q in QuantityKind):
+            print(q)
+        return EXIT_OK
+
+    units = {}
+    for item in args.unit:
+        quantity, _, unit = item.partition("=")
+        if not unit:
+            print(f"error: --unit expects quantity=ucum, got {item!r}", file=sys.stderr)
+            return EXIT_USAGE
+        units[quantity.strip()] = unit.strip()
+
+    try:
+        spec = build_template_spec(
+            properties=args.properties,
+            inputs=args.inputs,
+            compounds=args.compounds,
+            units=units,
+            uncertainty=not args.no_uncertainty,
+            document_id=args.document_id,
+        )
+        out = write_template(spec, args.out, n_rows=args.rows)
+    except TemplateError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    print(f"wrote {out}")
+    print(f"columns: {', '.join(spec.columns)}", file=sys.stderr)
+    print(
+        "Fill it in, then: fairfluids ingest csv "
+        f"{out.name} -o document.json  (no mapping file needed)",
+        file=sys.stderr,
+    )
+    return EXIT_OK
 
 
 def _cmd_ingest_thermoml(args: argparse.Namespace) -> int:
@@ -147,6 +245,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     thermoml.set_defaults(func=_cmd_ingest_thermoml)
 
+    csv = ingest_sub.add_parser(
+        "csv",
+        help="CSV/Excel table → FAIRFluids JSON (a filled template needs no mapping)",
+    )
+    csv.add_argument("input", type=Path, help="CSV, TSV or Excel table")
+    csv.add_argument("-o", "--out", type=Path, help="output JSON (default: stdout)")
+    csv.add_argument(
+        "-m", "--map", type=Path, help="mapping spec (YAML). Omit for a filled template."
+    )
+    csv.add_argument(
+        "--scaffold",
+        action="store_true",
+        help="do not ingest — guess a mapping from the headers and print it for editing",
+    )
+    csv.add_argument(
+        "--force", action="store_true", help="write the document even if it has ERRORs"
+    )
+    csv.set_defaults(func=_cmd_ingest_csv)
+
     # --- validate ---
     val = sub.add_parser("validate", help="run the semantic validator (exit 1 on ERROR)")
     val.add_argument("input", type=Path, help="FAIRFluids document JSON")
@@ -169,6 +286,52 @@ def build_parser() -> argparse.ArgumentParser:
         "--source", type=Path, action="append", default=[], help="source file to attach (repeatable)"
     )
     rocrate.set_defaults(func=_cmd_export_rocrate)
+
+    # --- template ---
+    tpl = sub.add_parser(
+        "template",
+        help="generate a fillable CSV/Excel template with units and validation built in",
+    )
+    tpl.add_argument(
+        "-p",
+        "--properties",
+        type=_csv_list,
+        default=[],
+        metavar="Q[,Q...]",
+        help="measured properties, e.g. density,viscosity",
+    )
+    tpl.add_argument(
+        "-i",
+        "--inputs",
+        type=_csv_list,
+        default=None,
+        metavar="Q[,Q...]",
+        help="varied state coordinates (default: temperature)",
+    )
+    tpl.add_argument(
+        "-c",
+        "--compounds",
+        type=_csv_list,
+        default=[],
+        metavar="ID[,ID...]",
+        help="components of the mixture; each gets a mole-fraction column",
+    )
+    tpl.add_argument(
+        "-u",
+        "--unit",
+        action="append",
+        default=[],
+        metavar="Q=UCUM",
+        help="override a default unit, e.g. -u temperature=Cel (repeatable)",
+    )
+    tpl.add_argument("-o", "--out", type=Path, default=Path("fairfluids_template.xlsx"))
+    tpl.add_argument("--rows", type=int, default=24, help="pre-validated rows (default: 24)")
+    tpl.add_argument("--document-id", default="my_measurements")
+    tpl.add_argument("--no-uncertainty", action="store_true", help="omit the u(...) columns")
+    tpl.add_argument(
+        "--list-quantities", action="store_true", help="print the quantity vocabulary and exit"
+    )
+    tpl.set_defaults(func=_cmd_template)
 
     # --- info ---
     info = sub.add_parser("info", help="print document-level counts and identifiers")

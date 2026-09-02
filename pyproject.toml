@@ -30,12 +30,14 @@ bayesian = [
     "arviz>=1.0",
     "arviz-plots>=1.0",
 ]
+# Declarative CSV/Excel ingest + fillable templates.
+tabular = ["openpyxl>=3.1", "pyyaml>=6.0"]
 # Hand-authoring marimo notebook (notebooks/authoring.py).
-authoring = ["marimo>=0.9", "openpyxl>=3.1"]
+authoring = ["fairfluids[tabular]", "marimo>=0.9"]
 # Test suite + linting.
 dev = ["pytest>=8.0", "ruff>=0.6"]
 # Everything.
-all = ["fairfluids[viz,semantics,analysis,bayesian]"]
+all = ["fairfluids[viz,semantics,analysis,bayesian,tabular]"]
 
 [project.urls]
 Homepage = "https://github.com/FAIRChemistry/FAIRFluids"
