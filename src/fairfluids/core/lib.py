@@ -188,11 +188,11 @@ class FAIRFluidsDocument(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "documentID": {
                 "@type": "@id",
             },
@@ -341,7 +341,7 @@ class FAIRFluidsDocument(BaseModel):
 
     def add_to_compound(
         self,
-        compoundID: Optional[str]= None,
+        compoundID: str,
         standardInChIKey: Optional[str]= None,
         standardInChI: Optional[str]= None,
         smiles: Optional[str]= None,
@@ -384,7 +384,7 @@ class FAIRFluidsDocument(BaseModel):
 
     def add_to_system(
         self,
-        systemID: Optional[str]= None,
+        systemID: str,
         name: Optional[str]= None,
         description: Optional[str]= None,
         component: list[Component]= [],
@@ -409,7 +409,7 @@ class FAIRFluidsDocument(BaseModel):
 
     def add_to_stateSpace(
         self,
-        stateSpaceID: Optional[str]= None,
+        stateSpaceID: str,
         name: Optional[str]= None,
         inputDimension: list[Dimension]= [],
         outputDimension: list[Dimension]= [],
@@ -434,7 +434,7 @@ class FAIRFluidsDocument(BaseModel):
 
     def add_to_method(
         self,
-        methodID: Optional[str]= None,
+        methodID: str,
         type: Optional[MethodType]= None,
         name: Optional[str]= None,
         description: Optional[str]= None,
@@ -461,11 +461,11 @@ class FAIRFluidsDocument(BaseModel):
 
     def add_to_dataset(
         self,
-        datasetID: Optional[str]= None,
+        datasetID: str,
+        systemID: str,
+        stateSpaceID: str,
         name: Optional[str]= None,
         description: Optional[str]= None,
-        systemID: Optional[str]= None,
-        stateSpaceID: Optional[str]= None,
         methodID: Optional[str]= None,
         citation: Optional[Citation]= None,
         series: list[Series]= [],
@@ -476,10 +476,10 @@ class FAIRFluidsDocument(BaseModel):
     ):
         params = {
             "datasetID": datasetID,
-            "name": name,
-            "description": description,
             "systemID": systemID,
             "stateSpaceID": stateSpaceID,
+            "name": name,
+            "description": description,
             "methodID": methodID,
             "citation": citation,
             "series": series,
@@ -590,11 +590,11 @@ class Citation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "doi": "schema:identifier",
             "title": "schema:name",
         }
@@ -786,11 +786,11 @@ class Author(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "givenName": "schema:givenName",
             "familyName": "schema:familyName",
             "orcid": "schema:identifier",
@@ -872,8 +872,8 @@ class Compound(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    compoundID: Optional[str] = Field(
-        default=None,
+    compoundID: str = Field(
+        default=...,
         description="""Document-unique identifier. Stable, human-readable
         recommended (e.g. 'water', 'chcl'). MUST
         be unique among all compounds in the
@@ -956,11 +956,11 @@ class Compound(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1041,8 +1041,8 @@ class System(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    systemID: Optional[str] = Field(
-        default=None,
+    systemID: str = Field(
+        default=...,
         description="""Document-unique identifier. MUST be unique among
         all systems in the document.""",
     )
@@ -1080,11 +1080,11 @@ class System(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "systemID": {
                 "@type": "@id",
             },
@@ -1173,7 +1173,7 @@ class System(BaseModel):
 
     def add_to_component(
         self,
-        compoundID: Optional[str]= None,
+        compoundID: str,
         role: Optional[ComponentRole]= None,
         **kwargs,
     ):
@@ -1197,8 +1197,8 @@ class Component(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    compoundID: Optional[str] = Field(
-        default=None,
+    compoundID: str = Field(
+        default=...,
         description="""References Compound.compoundID. MUST resolve to a
         compound defined in the document.""",
     )
@@ -1233,11 +1233,11 @@ class Component(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1318,8 +1318,8 @@ class StateSpace(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    stateSpaceID: Optional[str] = Field(
-        default=None,
+    stateSpaceID: str = Field(
+        default=...,
         description="""Document-unique identifier. MUST be unique among
         all state spaces in the document.""",
     )
@@ -1360,11 +1360,11 @@ class StateSpace(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "stateSpaceID": {
                 "@type": "@id",
             },
@@ -1465,10 +1465,10 @@ class StateSpace(BaseModel):
 
     def add_to_inputDimension(
         self,
-        dimensionID: Optional[str]= None,
+        dimensionID: str,
+        quantity: QuantityKind,
+        unit: UnitDefinition,
         axisIndex: Optional[int]= None,
-        quantity: Optional[QuantityKind]= None,
-        unit: Optional[UnitDefinition]= None,
         appliesTo: Optional[str]= None,
         phase: Optional[Phase]= None,
         phaseOf: Optional[str]= None,
@@ -1479,9 +1479,9 @@ class StateSpace(BaseModel):
     ):
         params = {
             "dimensionID": dimensionID,
-            "axisIndex": axisIndex,
             "quantity": quantity,
             "unit": unit,
+            "axisIndex": axisIndex,
             "appliesTo": appliesTo,
             "phase": phase,
             "phaseOf": phaseOf,
@@ -1502,10 +1502,10 @@ class StateSpace(BaseModel):
 
     def add_to_outputDimension(
         self,
-        dimensionID: Optional[str]= None,
+        dimensionID: str,
+        quantity: QuantityKind,
+        unit: UnitDefinition,
         axisIndex: Optional[int]= None,
-        quantity: Optional[QuantityKind]= None,
-        unit: Optional[UnitDefinition]= None,
         appliesTo: Optional[str]= None,
         phase: Optional[Phase]= None,
         phaseOf: Optional[str]= None,
@@ -1516,9 +1516,9 @@ class StateSpace(BaseModel):
     ):
         params = {
             "dimensionID": dimensionID,
-            "axisIndex": axisIndex,
             "quantity": quantity,
             "unit": unit,
+            "axisIndex": axisIndex,
             "appliesTo": appliesTo,
             "phase": phase,
             "phaseOf": phaseOf,
@@ -1542,10 +1542,18 @@ class Dimension(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    dimensionID: Optional[str] = Field(
-        default=None,
+    dimensionID: str = Field(
+        default=...,
         description="""Identifier unique within its StateSpace. Used to
         bind values in DataPoints to this axis.""",
+    )
+    quantity: QuantityKind = Field(
+        default=...,
+        description="""The physical quantity this axis represents.""",
+    )
+    unit: UnitDefinition = Field(
+        default=...,
+        description="""The unit of values along this axis.""",
     )
     axisIndex: Optional[int] = Field(
         default=None,
@@ -1558,14 +1566,6 @@ class Dimension(BaseModel):
         dimensions of a group, consumers order
         that group by . Replaces reliance on array
         position.""",
-    )
-    quantity: Optional[QuantityKind] = Field(
-        default=None,
-        description="""The physical quantity this axis represents.""",
-    )
-    unit: Optional[UnitDefinition] = Field(
-        default=None,
-        description="""The unit of values along this axis.""",
     )
     appliesTo: Optional[str] = Field(
         default=None,
@@ -1637,11 +1637,11 @@ class Dimension(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -1762,11 +1762,11 @@ class Domain(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -1881,11 +1881,11 @@ class ReferenceState(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -1963,9 +1963,19 @@ class DataSet(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    datasetID: Optional[str] = Field(
-        default=None,
+    datasetID: str = Field(
+        default=...,
         description="""Document-unique identifier.""",
+    )
+    systemID: str = Field(
+        default=...,
+        description="""References the System characterized. MUST resolve.""",
+    )
+    stateSpaceID: str = Field(
+        default=...,
+        description="""References the StateSpace this dataset samples.
+        MUST resolve to a document-level
+        StateSpace.""",
     )
     name: Optional[str] = Field(
         default=None,
@@ -1978,16 +1988,6 @@ class DataSet(BaseModel):
         for source metadata without a dedicated
         field (compiler, contributor, experimental
         purpose).""",
-    )
-    systemID: Optional[str] = Field(
-        default=None,
-        description="""References the System characterized. MUST resolve.""",
-    )
-    stateSpaceID: Optional[str] = Field(
-        default=None,
-        description="""References the StateSpace this dataset samples.
-        MUST resolve to a document-level
-        StateSpace.""",
     )
     methodID: Optional[str] = Field(
         default=None,
@@ -2043,11 +2043,11 @@ class DataSet(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "datasetID": {
                 "@type": "@id",
             },
@@ -2169,7 +2169,7 @@ class DataSet(BaseModel):
 
     def add_to_series(
         self,
-        seriesID: Optional[str]= None,
+        seriesID: str,
         description: Optional[str]= None,
         condition: list[Condition]= [],
         replicateGroup: Optional[str]= None,
@@ -2204,7 +2204,7 @@ class DataSet(BaseModel):
 
     def add_to_fittedModel(
         self,
-        modelID: Optional[str]= None,
+        modelID: str,
         name: Optional[str]= None,
         modelEquation: Optional[str]= None,
         fittedQuantity: Optional[QuantityKind]= None,
@@ -2283,8 +2283,8 @@ class Series(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    seriesID: Optional[str] = Field(
-        default=None,
+    seriesID: str = Field(
+        default=...,
         description="""Document-unique identifier.""",
     )
     description: Optional[str] = Field(
@@ -2359,11 +2359,11 @@ class Series(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "seriesID": {
                 "@type": "@id",
             },
@@ -2476,7 +2476,7 @@ class Series(BaseModel):
 
     def add_to_condition(
         self,
-        conditionID: Optional[str]= None,
+        conditionID: str,
         dimensionID: Optional[str]= None,
         quantity: Optional[QuantityKind]= None,
         value: Optional[float]= None,
@@ -2534,7 +2534,7 @@ class Series(BaseModel):
 
     def add_to_datapoint(
         self,
-        datapointID: Optional[str]= None,
+        datapointID: str,
         inputValue: list[DimensionValue]= [],
         outputValue: list[DimensionValue]= [],
         phaseGroup: Optional[str]= None,
@@ -2568,8 +2568,8 @@ class Condition(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    conditionID: Optional[str] = Field(
-        default=None,
+    conditionID: str = Field(
+        default=...,
         description="""Identifier unique within its Series.""",
     )
     dimensionID: Optional[str] = Field(
@@ -2632,11 +2632,11 @@ class Condition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "conditionID": {
                 "@type": "@id",
             },
@@ -2724,14 +2724,14 @@ class Composition(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
+    type: CompositionType = Field(
+        default=...,
+        description="""The kind of fraction used by every entry (mole /
+        mass / volume fraction).""",
+    )
     compositionID: Optional[str] = Field(
         default=None,
         description="""Identifier unique within its Condition.""",
-    )
-    type: Optional[CompositionType] = Field(
-        default=None,
-        description="""The kind of fraction used by every entry (mole /
-        mass / volume fraction).""",
     )
     closure: Optional[CompositionClosure] = Field(
         default=None,
@@ -2771,11 +2771,11 @@ class Composition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "compositionID": {
                 "@type": "@id",
             },
@@ -2864,8 +2864,8 @@ class Composition(BaseModel):
 
     def add_to_entry(
         self,
-        compoundID: Optional[str]= None,
-        value: Optional[float]= None,
+        compoundID: str,
+        value: float,
         uncertainty: Optional[Uncertainty]= None,
         sourceBasis: Optional[str]= None,
         sourceValue: Optional[float]= None,
@@ -2896,14 +2896,14 @@ class CompositionEntry(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    compoundID: Optional[str] = Field(
-        default=None,
+    compoundID: str = Field(
+        default=...,
         description="""References a Compound. MUST be a component of the
         Series' system. MUST be unique within the
         Composition.""",
     )
-    value: Optional[float] = Field(
-        default=None,
+    value: float = Field(
+        default=...,
         description="""The fraction, in the units given by
         Composition.type. MUST be > 0.""",
     )
@@ -2952,11 +2952,11 @@ class CompositionEntry(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
             },
@@ -3037,8 +3037,8 @@ class DataPoint(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    datapointID: Optional[str] = Field(
-        default=None,
+    datapointID: str = Field(
+        default=...,
         description="""Identifier unique within its Series.""",
     )
     inputValue: list[DimensionValue] = Field(
@@ -3112,11 +3112,11 @@ class DataPoint(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "datapointID": {
                 "@type": "@id",
             },
@@ -3220,8 +3220,8 @@ class DataPoint(BaseModel):
 
     def add_to_inputValue(
         self,
-        dimensionID: Optional[str]= None,
-        value: Optional[float]= None,
+        dimensionID: str,
+        value: float,
         limitType: Optional[LimitType]= None,
         reportedDigits: Optional[int]= None,
         uncertainty: Optional[Uncertainty]= None,
@@ -3247,8 +3247,8 @@ class DataPoint(BaseModel):
 
     def add_to_outputValue(
         self,
-        dimensionID: Optional[str]= None,
-        value: Optional[float]= None,
+        dimensionID: str,
+        value: float,
         limitType: Optional[LimitType]= None,
         reportedDigits: Optional[int]= None,
         uncertainty: Optional[Uncertainty]= None,
@@ -3278,13 +3278,13 @@ class DimensionValue(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    dimensionID: Optional[str] = Field(
-        default=None,
+    dimensionID: str = Field(
+        default=...,
         description="""References a Dimension in the dataset's
         StateSpace. MUST resolve.""",
     )
-    value: Optional[float] = Field(
-        default=None,
+    value: float = Field(
+        default=...,
         description="""The numerical value, in the unit declared by the
         referenced Dimension.""",
     )
@@ -3322,11 +3322,11 @@ class DimensionValue(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -3407,8 +3407,8 @@ class Method(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    methodID: Optional[str] = Field(
-        default=None,
+    methodID: str = Field(
+        default=...,
         description="""Document-unique identifier.""",
     )
     type: Optional[MethodType] = Field(
@@ -3448,11 +3448,11 @@ class Method(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "methodID": {
                 "@type": "@id",
             },
@@ -3533,12 +3533,12 @@ class Derivation(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    derivationID: Optional[str] = Field(
-        default=None,
+    derivationID: str = Field(
+        default=...,
         description="""Document-unique identifier.""",
     )
-    operationType: Optional[OperationType] = Field(
-        default=None,
+    operationType: OperationType = Field(
+        default=...,
         description="""Coarse category of the operation.""",
     )
     operationName: Optional[str] = Field(
@@ -3607,11 +3607,11 @@ class Derivation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "derivationID": {
                 "@type": "@id",
             },
@@ -3849,11 +3849,11 @@ class KeyValue(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -3963,11 +3963,11 @@ class ExternalReference(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "referenceID": {
                 "@type": "@id",
             },
@@ -4116,11 +4116,11 @@ class Preparation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -4331,11 +4331,11 @@ class ComponentPurity(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
             },
@@ -4477,11 +4477,11 @@ class SampleStorage(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -4591,11 +4591,11 @@ class UnitDefinition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "ucumCode": "qudt:ucumCode",
         }
     )
@@ -4743,11 +4743,11 @@ class BaseUnit(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -4890,11 +4890,11 @@ class Uncertainty(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 
@@ -4972,8 +4972,8 @@ class FittedModel(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    modelID: Optional[str] = Field(
-        default=None,
+    modelID: str = Field(
+        default=...,
         description="""Document-unique identifier.""",
     )
     name: Optional[str] = Field(
@@ -5010,12 +5010,19 @@ class FittedModel(BaseModel):
         default_factory=list,
         description="""Optional parameter covariance matrix (posterior
         covariance for Bayesian fits, the
-        estimated covariance of the estimator for
-        regression). Row/column order follows .
-        REQUIRED to correctly propagate correlated
-        parameters — e.g. the VFT B–T0 or the
-        E_a–V0 correlation — into predicted
-        quantities.""",
+        estimated covariance of the estimator
+        for regression), stored flattened in row-
+        major order over the first k entries of ,
+        so its length is exactly k². A fit may
+        cover fewer parameters than are reported
+        (k ≤ n); the covariance basis is always
+        the leading k of . REQUIRED to correctly
+        propagate correlated parameters — e.g.
+        the VFT B–T0 or the E_a–V0 correlation —
+        into predicted quantities. (Flat rather
+        than nested because a matrix type is not
+        expressible: md-models silently collapses
+        to .)""",
     )
     appliesTo: list[Condition] = Field(
         default_factory=list,
@@ -5091,11 +5098,11 @@ class FittedModel(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "modelID": {
                 "@type": "@id",
             },
@@ -5227,8 +5234,8 @@ class FittedModel(BaseModel):
 
     def add_to_parameter(
         self,
-        name: Optional[str]= None,
-        value: Optional[float]= None,
+        name: str,
+        value: float,
         unit: Optional[UnitDefinition]= None,
         quantity: Optional[QuantityKind]= None,
         uncertainty: Optional[Uncertainty]= None,
@@ -5256,7 +5263,7 @@ class FittedModel(BaseModel):
 
     def add_to_appliesTo(
         self,
-        conditionID: Optional[str]= None,
+        conditionID: str,
         dimensionID: Optional[str]= None,
         quantity: Optional[QuantityKind]= None,
         value: Optional[float]= None,
@@ -5343,13 +5350,13 @@ class FittedParameter(BaseModel):
         validate_assignment = True,
     ) # type: ignore
 
-    name: Optional[str] = Field(
-        default=None,
+    name: str = Field(
+        default=...,
         description="""Parameter name as used in (e.g. 'Ea', 'lnA', 'B',
         'T0', 'V0').""",
     )
-    value: Optional[float] = Field(
-        default=None,
+    value: float = Field(
+        default=...,
         description="""Best estimate — fitted coefficient, or posterior
         mean/median.""",
     )
@@ -5397,11 +5404,11 @@ class FittedParameter(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
             "quantity": "qudt:hasQuantityKind",
         }
     )
@@ -5546,11 +5553,11 @@ class Curation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "schema": "https://schema.org/",
+            "prov": "http://www.w3.org/ns/prov#",
         }
     )
 

@@ -14,6 +14,7 @@ The v3.2 schema models fits natively: ``FittedModel`` carries typed
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional, Sequence
 
@@ -182,6 +183,7 @@ class ParameterStack:
             )
         models = self.to_fitted_models(coverage_probability=coverage_probability)
         document.dataset[dataset_index].fittedModel.extend(models)
+        assign_model_ids(document)
         return document
 
     def to_datasets(
@@ -311,6 +313,40 @@ def _route_by_datapoint(datapoints: Any, source_doi: Any, indices: list) -> Opti
     return None
 
 
+def _slug(text: Any, fallback: str = "fit") -> str:
+    """Lowercase, Identifier-safe slug (``^[a-z][a-z0-9_-]*$``)."""
+    slug = re.sub(r"[^a-z0-9_-]+", "_", str(text or "").lower()).strip("_")
+    return slug if slug and slug[0].isalpha() else f"{fallback}_{slug}" if slug else fallback
+
+
+def assign_model_ids(document: Any) -> int:
+    """Make every ``FittedModel.modelID`` in *document* document-unique.
+
+    ``modelID`` is what ``Derivation.sourceFittedModel`` resolves against, so
+    duplicates make a fit unreferenceable. Each fit is built with its model name
+    as a provisional id (uniqueness needs document context, which the fitting
+    stack does not have), so a stack of n fits of the same model arrives with n
+    identical ids. The first keeps it; later ones get a ``_2``, ``_3``, … suffix.
+
+    Returns the number of ids changed.
+    """
+    models = [fm for ds in (document.dataset or []) for fm in (ds.fittedModel or [])]
+    taken: set[str] = set()
+    renamed = 0
+    for fm in models:
+        stem = _slug(fm.modelID or fm.name, fallback="fit")
+        candidate = stem
+        n = 1
+        while candidate in taken:
+            n += 1
+            candidate = f"{stem}_{n}"
+        if candidate != fm.modelID:
+            fm.modelID = candidate
+            renamed += 1
+        taken.add(candidate)
+    return renamed
+
+
 def distribute_fitted_models(
     pairs: Any,
     documents: Any,
@@ -348,6 +384,8 @@ def distribute_fitted_models(
         dataset.fittedModel.append(model)
         key = (source_doi, getattr(dataset, "datasetID", None))
         placed[key] = placed.get(key, 0) + 1
+    for doc in docs:
+        assign_model_ids(doc)
     return WritebackReport(placed=placed, unrouted=unrouted)
 
 
@@ -494,7 +532,9 @@ def _result_to_fitted_model(
                 covariance.append(float(result.covariance[pos[a]][pos[b]]))
 
     return FittedModel(
-        modelID=None,
+        # Provisional: document-unique ids are settled by assign_model_ids once
+        # the fit has been routed to a document.
+        modelID=_slug(result.model_name, fallback="fit"),
         name=result.model_name,
         modelEquation=equation,
         fittedQuantity=_quantity_kind(observation),

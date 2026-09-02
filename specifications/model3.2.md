@@ -213,7 +213,7 @@ A chemical entity identified by structure. Compounds are defined once at
 document level and referenced by `compoundID` everywhere else. They carry
 no state and no amount — only identity and structural descriptors.
 
-- compoundID
+- __compoundID__
   - Type: Identifier
   - Description: Document-unique identifier. Stable, human-readable
     recommended (e.g. 'water', 'chcl'). MUST be unique among all
@@ -269,7 +269,7 @@ and in what structural role. A System declares *membership*, not
 *amount* — the amounts (compositions) live in each Series. Defined once
 at document level, referenced by `systemID`.
 
-- systemID
+- __systemID__
   - Type: Identifier
   - Description: Document-unique identifier. MUST be unique among all
     systems in the document.
@@ -290,7 +290,7 @@ at document level, referenced by `systemID`.
 
 A compound's membership in a system, with an optional structural role.
 
-- compoundID
+- __compoundID__
   - Type: Identifier
   - Description: References Compound.compoundID. MUST resolve to a
     compound defined in the document.
@@ -320,7 +320,7 @@ never depend on sharing having happened.
 Because FAIRFluids is equilibrium-only, inputs are always intensive
 state variables (temperature, pressure, composition) — never time.
 
-- stateSpaceID
+- __stateSpaceID__
   - Type: Identifier
   - Description: Document-unique identifier. MUST be unique among all
     state spaces in the document.
@@ -328,13 +328,13 @@ state variables (temperature, pressure, composition) — never time.
   - Type: string
   - Description: Optional human-readable name (e.g. 'T-scan -> density,
     viscosity').
-- inputDimension
+- __inputDimension__
   - Type: Dimension[]
   - Description: The independent axes — the n in R^n. At least one input
     dimension is required. Array position carries NO meaning; the
     canonical input-vector ordering for ML is given by each Dimension's
     `axisIndex` (or, if unset, by sorting on `dimensionID`).
-- outputDimension
+- __outputDimension__
   - Type: Dimension[]
   - Description: The observed properties — the m in R^m. At least one
     output dimension is required. As for inputs, ordering is carried by
@@ -350,7 +350,7 @@ Every DimensionValue in a DataPoint references a Dimension by
 `dimensionID`; that reference carries the quantity, unit, compound, and
 phase, so the value itself stays a bare number.
 
-- dimensionID
+- __dimensionID__
   - Type: Identifier
   - Description: Identifier unique within its StateSpace. Used to bind
     values in DataPoints to this axis.
@@ -362,11 +362,11 @@ phase, so the value itself stays a bare number.
     unique and contiguous within their group. When omitted for all
     dimensions of a group, consumers order that group by `dimensionID`.
     Replaces reliance on array position.
-- quantity
+- __quantity__
   - Type: QuantityKind
   - Term: qudt:hasQuantityKind
   - Description: The physical quantity this axis represents.
-- unit
+- __unit__
   - Type: UnitDefinition
   - Description: The unit of values along this axis.
 - appliesTo
@@ -450,7 +450,7 @@ A coherent block of measurements sharing one system, one state-space
 signature, and one default method context. Typically corresponds to one
 table (or one coherent group of tables) in a publication.
 
-- datasetID
+- __datasetID__
   - Type: Identifier
   - Description: Document-unique identifier.
 - name
@@ -462,10 +462,10 @@ table (or one coherent group of tables) in a publication.
   - Description: Optional free-text description; also the place for
     source metadata without a dedicated field (compiler, contributor,
     experimental purpose).
-- systemID
+- __systemID__
   - Type: Identifier
   - Description: References the System characterized. MUST resolve.
-- stateSpaceID
+- __stateSpaceID__
   - Type: Identifier
   - Description: References the StateSpace this dataset samples. MUST
     resolve to a document-level StateSpace.
@@ -508,7 +508,7 @@ DataPoints.
 Rule of thumb: if the measurements come from the same physical sample,
 they are one Series; if a fresh sample was prepared, that is a new Series.
 
-- seriesID
+- __seriesID__
   - Type: Identifier
   - Description: Document-unique identifier.
 - description
@@ -560,7 +560,7 @@ Non-fraction composition measures (molality, molarity, water content)
 are always expressed in the scalar form with `appliesTo` — never inside
 a Composition. This keeps exactly one encoding per fact.
 
-- conditionID
+- __conditionID__
   - Type: Identifier
   - Description: Identifier unique within its Series.
 - dimensionID
@@ -618,7 +618,7 @@ with operationType UNIT_CONVERSION.
 - compositionID
   - Type: Identifier
   - Description: Identifier unique within its Condition.
-- type
+- __type__
   - Type: CompositionType
   - Description: The kind of fraction used by every entry
     (mole / mass / volume fraction).
@@ -632,7 +632,7 @@ with operationType UNIT_CONVERSION.
     or a multi-solvent molality whose solvent split is unknown
     (MULTI_SOLVENT_MOLALITY) — for which the entries sum to less than
     one and this MUST NOT be reported as an error.
-- entry
+- __entry__
   - Type: CompositionEntry[]
   - Description: One entry per compound present with non-zero fraction.
     The sum of all entry values MUST equal 1 within tolerance when
@@ -640,11 +640,11 @@ with operationType UNIT_CONVERSION.
 
 ### CompositionEntry
 
-- compoundID
+- __compoundID__
   - Type: Identifier
   - Description: References a Compound. MUST be a component of the
     Series' system. MUST be unique within the Composition.
-- value
+- __value__
   - Type: float
   - Description: The fraction, in the units given by Composition.type.
     MUST be > 0.
@@ -674,7 +674,7 @@ with operationType UNIT_CONVERSION.
 A single equilibrium measurement: one evaluation of f. Supplies a value
 for each varying input dimension and for the measured output dimensions.
 
-- datapointID
+- __datapointID__
   - Type: Identifier
   - Description: Identifier unique within its Series.
 - inputValue
@@ -720,11 +720,11 @@ for each varying input dimension and for the measured output dimensions.
 A bare numerical value bound to a Dimension. All semantics (quantity,
 unit, compound, phase) come from the referenced Dimension.
 
-- dimensionID
+- __dimensionID__
   - Type: Identifier
   - Description: References a Dimension in the dataset's StateSpace.
     MUST resolve.
-- value
+- __value__
   - Type: float
   - Description: The numerical value, in the unit declared by the
     referenced Dimension.
@@ -752,7 +752,7 @@ Dimension.methodID → DataSet.methodID. Knowledge-graph exports SHOULD
 materialize the resolved effective method as a direct link on each
 dimension, so consumers never walk the precedence chain at query time.
 
-- methodID
+- __methodID__
   - Type: Identifier
   - Description: Document-unique identifier.
 - type
@@ -777,10 +777,10 @@ Documents how a non-primary DataPoint was obtained from other data.
 At least one of `sourceDatapoint`, `sourceSeries`, `sourceFittedModel`,
 or `externalSource` MUST be non-empty.
 
-- derivationID
+- __derivationID__
   - Type: Identifier
   - Description: Document-unique identifier.
-- operationType
+- __operationType__
   - Type: OperationType
   - Description: Coarse category of the operation.
 - operationName
@@ -1067,7 +1067,7 @@ reported and propagated together. The same structure serves least-squares
 regression and Bayesian inference; which one is recorded in
 `operationType`.
 
-- modelID
+- __modelID__
   - Type: Identifier
   - Description: Document-unique identifier.
 - name
@@ -1087,7 +1087,7 @@ regression and Bayesian inference; which one is recorded in
   - Type: OperationType
   - Description: How the parameters were obtained (e.g.
     LEAST_SQUARES_FIT, WEIGHTED_LEAST_SQUARES_FIT, BAYESIAN_INFERENCE).
-- parameter
+- __parameter__
   - Type: FittedParameter[]
   - Description: The derived parameters, in a fixed order. This order
     defines the row/column order of `covariance`.
@@ -1153,11 +1153,11 @@ confidence interval) and Bayesian inference (standard uncertainty =
 posterior SD; interval = credible interval); the distinction is carried
 by the parameter's `uncertainty.type`.
 
-- name
+- __name__
   - Type: string
   - Description: Parameter name as used in `modelEquation` (e.g. 'Ea',
     'lnA', 'B', 'T0', 'V0').
-- value
+- __value__
   - Type: float
   - Description: Best estimate — fitted coefficient, or posterior
     mean/median.
@@ -1474,6 +1474,33 @@ KAMLET_TAFT_PI_STAR = kamlet_taft_pi_star
 ```
 
 # 10. Changelog
+
+## v3.2 → v3.2.1
+
+**Required fields.** Structurally-required attributes are now marked with
+md-models' `__bold__` syntax, so the generated model enforces them at
+construction: the identifier of every referenceable object, plus
+`Dimension.quantity`/`unit`, `DataSet.systemID`/`stateSpaceID`,
+`DimensionValue.value`, `CompositionEntry.compoundID`/`value`,
+`Composition.type`, `Derivation.operationType` and
+`FittedParameter.name`/`value`.
+
+Deliberately left optional: `UnitDefinition.ucumCode` (the ThermoML ingest
+keeps an unmappable unit's raw label rather than discarding it),
+`Composition.compositionID` (a Condition holds at most one Composition, so
+the id carries no information), and all bibliographic / document-level
+metadata, so that incrementally built documents stay serializable.
+
+Note that a *required list* is not enforceable: md-models emits
+`default_factory=list` for it either way. The markers on `StateSpace`'s
+dimension lists, `Composition.entry` and `FittedModel.parameter` therefore
+state intent; the validator owns "at least one entry".
+
+**`FittedModel.covariance` is `float[]`, not `float[][]`.** The nested type
+was never representable — md-models silently collapses two-dimensional
+arrays in both the Pydantic and the JSON-Schema target. The stored form is
+documented as flattened row-major over the leading k of `parameter`
+(`len == k²`), which is what the analysis stack has always written.
 
 ## v3.1 → v3.2
 

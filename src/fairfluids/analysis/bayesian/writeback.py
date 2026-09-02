@@ -119,6 +119,8 @@ def _group_fit_to_fitted_model(
         FittedParameter as LibFittedParameter,
     )
 
+    from ..regression.result import _slug
+
     model = gfit.model
     samples = gfit.samples()
 
@@ -198,6 +200,8 @@ def _group_fit_to_fitted_model(
         desc_bits.append(f"source_doi={source_doi}")
 
     return FittedModel(
+        # Provisional: made document-unique by assign_model_ids after routing.
+        modelID=_slug(gfit.model_name, fallback="fit"),
         name=gfit.model_name,
         modelEquation=_model_equation(model),
         fittedQuantity=_fitted_quantity(model),

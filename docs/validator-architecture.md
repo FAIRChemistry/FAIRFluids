@@ -6,10 +6,45 @@ darüber die „MUST"-Invarianten des Schemas (Referenz-Integrität,
 Kompositions-Summen, `appliesTo`-Regeln, condition-XOR-varying,
 `phaseGroup`-Kohärenz, GUM-Vollständigkeit).*
 
-> **Status:** implementiert. `validation/` deckt L1–L7 mit 26 Regeln ab
-> (`REF00x`, `SS00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`, `PRV/FIT00x`, `EXT00x`),
-> getestet in `tests/test_validation.py` und über das NIST-ThermoML-Archiv
-> (11.923 Dateien) validiert. Offen: das SHACL-Backend (§6, Phase 4).
+> **Status:** implementiert. `validation/` deckt L1–L7 mit 27 Regeln ab
+> (`STR001`, `REF00x`, `SS00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`, `PRV/FIT00x`,
+> `EXT00x`), getestet in `tests/test_validation.py` und über das
+> NIST-ThermoML-Archiv (11.923 Dateien) validiert. Offen: das SHACL-Backend
+> (§6, Phase 4).
+
+---
+
+## 0. Die Grenze: Pydantic vs. Validator
+
+Seit v3.2.1 markiert die Spec strukturell erforderliche Felder mit der
+`__fett__`-Syntax von md-models. Damit gibt es zwei Durchsetzungsstellen, mit
+einer klaren Arbeitsteilung:
+
+| | Pydantic (`core/lib.py`) | Validator (`validation/`) |
+|---|---|---|
+| **Wann** | bei der Konstruktion | auf dem serialisierten dict, jederzeit |
+| **Wofür** | Typen, Enums, Pflichtfelder | semantische MUST-Invarianten |
+| **Gilt für** | Dokumente, die durch das Modell gebaut werden | **auch fremdes JSON** |
+
+Der Punkt: Fremd-JSON sieht Pydantic nie. Genau deshalb spiegelt **STR001** (L1)
+die Pflichtfeld-Anforderung auf dict-Ebene — und liest die Feldmenge per
+Introspektion aus dem generierten Modell (`model_fields[...].is_required()`),
+statt sie zu wiederholen. Die beiden können also nicht auseinanderlaufen;
+`tests/test_schema_required.py` prüft die Übereinstimmung.
+
+**Was erzwungen wird und was nicht.** md-models erzeugt für ein erforderliches
+Skalar/Enum `default=...` (echte Pydantic-Pflicht), für eine erforderliche
+**Liste** aber weiterhin `default_factory=list`. „Mindestens ein Eintrag" ist
+daher *keine* Konstruktions-Garantie und bleibt Sache der Regeln (SS00x für
+State-Space-Achsen, CMP00x für Kompositionen). Die `__fett__`-Markierung an
+Listenfeldern ist reine Dokumentation der Absicht.
+
+**Bewusst nicht erforderlich:** `UnitDefinition.ucumCode` (der ThermoML-Ingest
+behält bei nicht abbildbaren Einheiten das Rohlabel, statt Information zu
+verwerfen), `Composition.compositionID` (eine Condition hat höchstens eine
+Composition — die ID trägt keine Information) sowie alles Bibliographische und
+Dokument-Metadaten, damit inkrementell gebaute Dokumente (marimo-Authoring,
+PDF-Extraktion) jederzeit serialisierbar bleiben.
 
 ---
 
@@ -37,8 +72,8 @@ Ebenen setzen die niedrigeren voraus (ein Referenzfehler macht Ebene ≥2 unnöt
 
 | Ebene | Name | Prüft | Kosten |
 |---|---|---|---|
-| **L0** | Struktur | Typen, Enums, Pflichtfelder | pydantic (vorhanden) |
-| **L1** | Referenz-Integrität | jede `*ID`-Referenz löst auf; IDs eindeutig je Scope | O(n), Index |
+| **L0** | Struktur | Typen, Enums, Pflichtfelder | pydantic (nur beim Bauen) |
+| **L1** | Struktur & Referenzen | Pflichtfelder auch in Fremd-JSON (`STR001`); jede `*ID`-Referenz löst auf; IDs eindeutig je Scope | O(n), Index |
 | **L2** | State-Space-Konsistenz | condition-XOR-varying, `dimensionID`-Bindung, `axisIndex`, `appliesTo` Pflicht/Verbot, `referenceState` | O(points) |
 | **L3** | Kompositions-Semantik | Summe≈1, Entries>0, Compound∈System, eine `CompositionType` | O(compositions) |
 | **L4** | Einheiten/Dimension | UCUM parsebar; Wert-Dimension passt zur Größe; GUM-Vollständigkeit | O(values) |
@@ -52,7 +87,10 @@ Ebenen setzen die niedrigeren voraus (ein Referenzfehler macht Ebene ≥2 unnöt
 
 Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
 
-**L1 — Referenz-Integrität**
+**L1 — Struktur & Referenz-Integrität**
+- `STR001` Jedes Objekt trägt die vom Schema geforderten Pflichtfelder
+  (R1.1). Die Feldmenge wird aus dem generierten Modell gelesen, nicht hier
+  wiederholt — siehe §0.
 - `REF001` Alle `*ID` eindeutig je Scope (R1.1).
 - `REF002` `DataSet.systemID/stateSpaceID/methodID` lösen auf (R1.2).
 - `REF003` `Condition.dimensionID`, `DimensionValue.dimensionID` lösen auf eine
@@ -60,6 +98,8 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
 - `REF004` `appliesTo`, `CompositionEntry.compoundID`, `Component.compoundID`
   lösen auf einen dokument-globalen Compound (R1.2, R2.5).
 - `REF005` `Derivation.source*` / `FittedModel.source*` lösen auf (R7.2).
+  Alle drei Felder sind `Identifier[]`; jeder Listeneintrag wird einzeln
+  geprüft und der JSON-Pointer zeigt auf den fehlerhaften Index.
 
 **L2 — State-Space**
 - `SS001` Keine Größe zugleich fix (`condition`) und varying (`inputValue`) in
@@ -100,9 +140,12 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
   (R4.4).
 
 **L6 — Provenienz/Analyse**
-- `PRV001` DataPoint mit `derivation` ⇔ nicht-primär; primäre ohne (R7.1).
-- `FIT001` `len(covariance) == n_param²` (quadratisch, Reihenfolge = `parameter`)
-  (R7.4).
+- `PRV001` `derivation` nennt mindestens eine Quelle (R7.1). Die Präsenz von
+  `operationType` gehört STR001 (Pflichtfeld), nicht dieser Regel.
+- `FIT001` `covariance` ist **flach** row-major über die führenden k
+  Parameter, also `len == k²` mit k ≤ n (R7.4). Flach, weil md-models
+  `float[][]` still zu `float[]` reduziert — eine Matrix ist im Schema nicht
+  ausdrückbar.
 - `FIT002` `FittedModel.appliesTo`-Conditions gültig (wie L2/L3 für den Fit).
 
 **L7 — Cross-Doc/Ontologie (opt-in, extern)**

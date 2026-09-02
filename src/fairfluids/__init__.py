@@ -26,7 +26,7 @@ from .core.lib import FAIRFluidsDocument
 from .validation import Config, Issue, Report, Severity, validate
 from .viz import summary, to_dataframe
 
-__version__ = "3.2.0"
+__version__ = "3.2.1"
 
 #: Subpackages resolved on first attribute access (see :pep:`562`).
 _LAZY = ("analysis", "core", "enrichment", "export", "ingest", "semantics", "validation", "viz")

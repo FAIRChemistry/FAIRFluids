@@ -1,21 +1,30 @@
 """Rule modules. Importing this package registers every rule via the ``@rule``
 decorator side effect.
 
-Each new rule module (``referential``, ``composition``, ``statespace``, …) must
-be imported here so its rules land in the registry when
-:func:`validation.validate` loads the package. Rules are added in Phase 1
-(``REF00x`` + ``CMP00x``); until then the registry is intentionally empty and
-``validate`` returns a clean report.
+Each new rule module must be imported here so its rules land in the registry
+when :func:`validation.validate` loads the package.
 """
 
 from __future__ import annotations
 
 from fairfluids.validation.rules import (
-    composition,  # noqa: F401  CMP00x  (L3)
-    external,  # noqa: F401  EXT00x  (L7, opt-in)
-    phases,  # noqa: F401  PHS00x  (L5)
-    provenance,  # noqa: F401  PRV/FIT (L6)
-    referential,  # noqa: F401  REF00x  (L1)
-    statespace,  # noqa: F401  SS00x   (L2)
-    units,  # noqa: F401  UNI/UNC (L4)
+    composition,  # CMP00x (L3)
+    external,  # EXT00x (L7, opt-in)
+    phases,  # PHS00x (L5)
+    provenance,  # PRV00x + FIT00x (L6)
+    referential,  # REF00x (L1)
+    statespace,  # SS00x (L2)
+    structure,  # STR001 (L1)
+    units,  # UNI00x + UNC00x (L4)
 )
+
+__all__ = [
+    "composition",
+    "external",
+    "phases",
+    "provenance",
+    "referential",
+    "statespace",
+    "structure",
+    "units",
+]

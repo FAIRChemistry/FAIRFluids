@@ -27,6 +27,31 @@ def by_code(report, code):
 # ---------------------------------------------------------------------------
 
 
+_UCUM = {
+    "temperature": "K",
+    "pressure": "kPa",
+    "density": "kg/m3",
+    "viscosity": "mPa.s",
+    "molar_concentration": "mol/L",
+    "molality": "mol/kg",
+    "excess_molar_volume": "cm3/mol",
+}
+
+
+def dim(dimension_id: str, quantity: str, **kw) -> dict:
+    """A Dimension with a plausible unit.
+
+    ``unit`` is required by the schema (STR001) but incidental to most rule
+    tests, so it is supplied here rather than repeated at every call site.
+    """
+    return {
+        "dimensionID": dimension_id,
+        "quantity": quantity,
+        "unit": {"ucumCode": _UCUM.get(quantity, "1")},
+        **kw,
+    }
+
+
 def base_doc() -> dict:
     return {
         "documentID": "doc1",
@@ -37,10 +62,8 @@ def base_doc() -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "ss1",
-                "inputDimension": [
-                    {"dimensionID": "T", "quantity": "temperature"},
-                ],
-                "outputDimension": [{"dimensionID": "rho", "quantity": "density"}],
+                "inputDimension": [dim("T", "temperature")],
+                "outputDimension": [dim("rho", "density")],
             }
         ],
         "method": [{"methodID": "m1"}],
@@ -196,10 +219,10 @@ def test_cmp001_severity_override():
 def scalar_fraction_doc(x_urea_values) -> dict:
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_urea", "quantity": "mole_fraction", "appliesTo": "urea"}
+        dim("x_urea", "mole_fraction", appliesTo="urea")
     )
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_water", "quantity": "mole_fraction", "appliesTo": "water"}
+        dim("x_water", "mole_fraction", appliesTo="water")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {
@@ -223,7 +246,7 @@ def test_cmp001_scalar_closed_ok():
 def test_cmp001_scalar_underclosed_is_warning():
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_urea", "quantity": "mole_fraction", "appliesTo": "urea"}
+        dim("x_urea", "mole_fraction", appliesTo="urea")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {"datapointID": "p0", "inputValue": [{"dimensionID": "x_urea", "value": 0.3}]}
@@ -236,10 +259,10 @@ def test_cmp001_scalar_underclosed_is_warning():
 def test_cmp001_scalar_over_one_is_error():
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_urea", "quantity": "mole_fraction", "appliesTo": "urea"}
+        dim("x_urea", "mole_fraction", appliesTo="urea")
     )
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_water", "quantity": "mole_fraction", "appliesTo": "water"}
+        dim("x_water", "mole_fraction", appliesTo="water")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {
@@ -259,7 +282,7 @@ def test_cmp001_molar_concentration_not_flagged():
     """Non-fraction component quantities must never trigger the simplex rule."""
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "c_urea", "quantity": "molar_concentration", "appliesTo": "urea"}
+        dim("c_urea", "molar_concentration", appliesTo="urea")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {"datapointID": "p0", "inputValue": [{"dimensionID": "c_urea", "value": 2.5}]}
@@ -381,7 +404,7 @@ def test_ss001_fix_and_vary_same_dimension():
 def test_ss002_required_appliesto_missing():
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "x_urea", "quantity": "mole_fraction"}  # no appliesTo
+        dim("x_urea", "mole_fraction")  # no appliesTo
     )
     report = validate(doc)
     assert "SS002" in codes(report)
@@ -398,7 +421,7 @@ def test_ss003_axis_index_gap():
     doc = base_doc()
     doc["stateSpace"][0]["inputDimension"][0]["axisIndex"] = 0
     doc["stateSpace"][0]["inputDimension"].append(
-        {"dimensionID": "P", "quantity": "pressure", "axisIndex": 2}  # gap
+        dim("P", "pressure", axisIndex=2)  # gap
     )
     report = validate(doc)
     assert "SS003" in codes(report)
@@ -407,7 +430,7 @@ def test_ss003_axis_index_gap():
 def test_ss004_missing_reference_state():
     doc = base_doc()
     doc["stateSpace"][0]["outputDimension"].append(
-        {"dimensionID": "vE", "quantity": "excess_molar_volume"}  # no referenceState
+        dim("vE", "excess_molar_volume")  # no referenceState
     )
     report = validate(doc)
     assert "SS004" in codes(report)
@@ -512,14 +535,25 @@ def test_unc002_negative_value_and_asymmetric():
 # ---------------------------------------------------------------------------
 
 
-def test_prv001_derivation_missing_operation_and_source():
+def test_prv001_derivation_missing_source():
+    # operationType present (STR001's job); the defect is the absent source.
     doc = base_doc()
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {"datapointID": "p1", "outputValue": [{"dimensionID": "rho", "value": 1.0}],
-         "derivation": {"derivationID": "d1"}}  # no operationType, no source
+         "derivation": {"derivationID": "d1", "operationType": "averaging"}}
     ]
     report = validate(doc)
     assert "PRV001" in codes(report)
+
+
+def test_str001_owns_missing_operation_type():
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {"datapointID": "p1", "outputValue": [{"dimensionID": "rho", "value": 1.0}],
+         "derivation": {"derivationID": "d1", "sourceSeries": ["se1"]}}  # no operationType
+    ]
+    found = by_code(validate(doc), "STR001")
+    assert found and found[0].path.endswith("/derivation/operationType")
 
 
 # covariance is stored FLAT, row-major over the leading k parameters — a nested
@@ -529,7 +563,7 @@ def test_prv001_derivation_missing_operation_and_source():
 def test_fit001_non_square_covariance():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
-        {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
+        {"modelID": "m", "parameter": [{"name": "a", "value": 1.0}, {"name": "b", "value": 2.0}],
          "covariance": [1.0, 0.0, 0.0]}  # length 3 is not k² for any k <= 2
     ]
     report = validate(doc)
@@ -539,7 +573,7 @@ def test_fit001_non_square_covariance():
 def test_fit001_flat_covariance_ok():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
-        {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
+        {"modelID": "m", "parameter": [{"name": "a", "value": 1.0}, {"name": "b", "value": 2.0}],
          "covariance": [1.0, 0.1, 0.1, 1.0]}  # 2x2 flattened row-major
     ]
     report = validate(doc)
@@ -552,7 +586,7 @@ def test_fit001_covariance_may_cover_a_subset_of_parameters():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
         {"modelID": "m",
-         "parameter": [{"name": "a"}, {"name": "b"}, {"name": "c"}],
+         "parameter": [{"name": "a", "value": 1.0}, {"name": "b", "value": 2.0}, {"name": "c", "value": 3.0}],
          "covariance": [1.0, 0.1, 0.1, 1.0]}  # k=2, n=3
     ]
     assert not by_code(validate(doc), "FIT001")
@@ -561,7 +595,7 @@ def test_fit001_covariance_may_cover_a_subset_of_parameters():
 def test_fit001_nested_covariance_rejected():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
-        {"modelID": "m", "parameter": [{"name": "a"}, {"name": "b"}],
+        {"modelID": "m", "parameter": [{"name": "a", "value": 1.0}, {"name": "b", "value": 2.0}],
          "covariance": [[1.0, 0.1], [0.1, 1.0]]}
     ]
     found = by_code(validate(doc), "FIT001")
@@ -571,7 +605,7 @@ def test_fit001_nested_covariance_rejected():
 def test_fit002_applies_to_unknown_compound():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [
-        {"modelID": "m", "parameter": [{"name": "a"}],
+        {"modelID": "m", "parameter": [{"name": "a", "value": 1.0}],
          "appliesTo": [{"conditionID": "ac", "appliesTo": "ghost"}]}
     ]
     report = validate(doc)

@@ -17,8 +17,13 @@ _DERIV_SOURCES = ("sourceDatapoint", "sourceSeries", "sourceFittedModel", "exter
 
 @rule("PRV001", level=6, severity=Severity.ERROR)
 def prv001_derivation_wellformed(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
-    """A DataPoint's ``derivation`` (marking a non-primary point) declares an
-    ``operationType`` and at least one source (R7.1)."""
+    """A DataPoint's ``derivation`` (marking a non-primary point) names at least
+    one source (R7.1).
+
+    ``operationType`` is a required field of ``Derivation``, so its presence is
+    STR001's job; this rule owns the cross-field part STR001 cannot express —
+    that *some* source is given.
+    """
     sev = cfg.severity_for("PRV001", Severity.ERROR)
     issues: list[Issue] = []
     for di, ds in enumerate(doc.get("dataset", []) or []):
@@ -30,11 +35,6 @@ def prv001_derivation_wellformed(doc: dict, idx: Indexes, cfg: Config) -> list[I
                 base = json_pointer(
                     "dataset", di, "series", si, "datapoint", pi, "derivation"
                 )
-                if deriv.get("operationType") is None:
-                    issues.append(
-                        Issue("PRV001", sev, base + json_pointer("operationType"),
-                              "derivation must declare an operationType", {})
-                    )
                 if not any(deriv.get(s) is not None for s in _DERIV_SOURCES):
                     issues.append(
                         Issue("PRV001", sev, base,
