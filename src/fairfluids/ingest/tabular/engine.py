@@ -46,6 +46,7 @@ from fairfluids.core.lib import (
     UncertaintyType,
     UnitDefinition,
 )
+from fairfluids.core.precision import rounding_budget
 
 from .spec import ColumnSpec, load_spec
 
@@ -170,26 +171,41 @@ def _composition_for(
         )
 
     entries: list[CompositionEntry] = []
-    total = 0.0
+    values: list[float] = []
     for col, s in comp_cols.items():
         value = _number(row.get(col), column=col, row=row_no)
         if value is None:
             continue
         if value < 0:
             raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
-        total += value
+        values.append(value)
         if value > 0:
             entries.append(CompositionEntry(compoundID=s.compound, value=value))
 
     if not entries:
         return None
-    if abs(total - 1.0) > tolerance:
-        raise TabularIngestError(
-            f"row {row_no}: composition fractions sum to {total:.6g}, not 1 "
-            f"(tolerance {tolerance}). Give every component's fraction; the "
-            "ingest never infers a remainder."
-        )
+    _check_closure(values, tolerance, where=f"row {row_no}: composition fractions")
     return Composition(type=_FRACTION_KIND[kind], entry=entries)
+
+
+def _check_closure(values: list[float], floor: float, *, where: str) -> None:
+    """Fractions must sum to 1 within the precision they were reported at.
+
+    A fixed tolerance is wrong here, and wrong in a way that only shows up for
+    ternary and larger mixtures: an equimolar ternary written as 0.3333 three
+    times sums to 0.9999, which is correct to the quoted precision but off by
+    1e-4. Each value carries a rounding error of 0.5·10⁻ᵈ, so the budget grows
+    with the number of components — the same rule the validator's CMP001 uses,
+    so the ingest never rejects what the validator would accept.
+    """
+    total = sum(values)
+    budget = rounding_budget(values, floor=floor)
+    if abs(total - 1.0) > budget:
+        raise TabularIngestError(
+            f"{where} sum to {total:.6g}, not 1 (allowing {budget:.3g} for the "
+            f"precision of {len(values)} reported value(s)). Give every "
+            "component's fraction; the ingest never infers a remainder."
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -435,11 +451,7 @@ def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:
     cs = spec.composition
     if cs is None or not cs.entry:
         return None
-    total = sum(cs.entry.values())
-    if abs(total - 1.0) > tolerance:
-        raise TabularIngestError(
-            f"`composition` fractions sum to {total:.6g}, not 1 (tolerance {tolerance})"
-        )
+    _check_closure(list(cs.entry.values()), tolerance, where="`composition` fractions")
     return Composition(
         type=_FRACTION_KIND[cs.type],
         entry=[

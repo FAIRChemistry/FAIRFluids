@@ -232,3 +232,42 @@ def test_reading_a_foreign_workbook_is_refused(tmp_path):
     wb.save(path)
     with pytest.raises(TemplateError, match="no 'data' sheet"):
         read_filled(path)
+
+
+def test_template_for_a_ternary_mixture(tmp_path):
+    spec = build_template_spec(
+        properties=["density"], compounds=["chcl", "glycerol", "water"]
+    )
+    path = write_template(spec, tmp_path / "ternary.xlsx")
+    wb = openpyxl.load_workbook(path)
+    headers = [c.value for c in wb[DATA_SHEET][1]]
+    assert headers[:3] == [
+        "mole_fraction(chcl)",
+        "mole_fraction(glycerol)",
+        "mole_fraction(water)",
+    ]
+    assert [wb["compounds"].cell(row=r, column=1).value for r in (2, 3, 4)] == [
+        "chcl",
+        "glycerol",
+        "water",
+    ]
+
+    _fill(
+        path,
+        [
+            (0.25, 0.50, 0.25, 293.15, 1190.0, 0.5),
+            (0.25, 0.50, 0.25, 303.15, 1184.0, 0.5),
+            (0.20, 0.40, 0.40, 293.15, 1170.0, 0.5),
+        ],
+    )
+    doc, report = from_table(path)
+    assert report.ok(), [i.to_dict() for i in report.errors()]
+
+    series = doc.dataset[0].series
+    assert len(series) == 2  # two mixtures
+    first = next(c for c in series[0].condition if c.composition)
+    assert {e.compoundID: e.value for e in first.composition.entry} == {
+        "chcl": 0.25,
+        "glycerol": 0.50,
+        "water": 0.25,
+    }

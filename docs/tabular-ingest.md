@@ -22,7 +22,13 @@ Two consequences worth knowing before you start:
 
 - **Compositions must close.** If the fractions in a row do not sum to 1, the
   ingest reports the row and stops. It never infers a missing remainder — the
-  same policy the ThermoML ingest follows.
+  same policy the ThermoML ingest follows. "Sum to 1" is judged at the
+  precision the values were reported at, not against a fixed tolerance: each
+  value quoted to *d* decimals carries an error up to 0.5·10⁻ᵈ, so the budget
+  grows with the number of components. An equimolar ternary written as 0.3333
+  three times sums to 0.9999 and is accepted; 0.4/0.4/0.4 is not. This is the
+  same rule the validator's CMP001 applies, so the ingest never rejects a
+  composition the validator would pass.
 - **A wrong unit is worse than a missing one.** When the scaffold cannot read a
   unit it leaves the column as `ignore` and says so, rather than falling back to
   a default that could be off by a factor of 1000.
@@ -106,6 +112,25 @@ composition:
   type: mole_fraction
   entry: {water: 0.2, glycerol: 0.8}
 ```
+
+## Mixtures of any order
+
+Nothing in the engine is binary-specific. A mixture has as many
+`mole_fraction(...)` columns as it has components, and rows are grouped into
+samples by the whole composition tuple:
+
+```bash
+fairfluids template -p density,viscosity -c chcl,glycerol,water -o des.xlsx
+```
+
+| mole_fraction(chcl) | mole_fraction(glycerol) | mole_fraction(water) | temperature [K] | density [kg/m3] |
+|---|---|---|---|---|
+| 0.25 | 0.50 | 0.25 | 293.15 | 1190.0 |
+| 0.25 | 0.50 | 0.25 | 303.15 | 1184.0 |
+| 0.20 | 0.40 | 0.40 | 293.15 | 1170.0 |
+
+gives two `Series` — the 1:2 ChCl/glycerol eutectic at two water contents — each
+with its full ternary composition fixed in `condition`.
 
 ## How rows become Series
 

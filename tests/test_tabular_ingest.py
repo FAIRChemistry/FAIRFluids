@@ -457,3 +457,94 @@ def test_fixed_composition_must_close():
     }
     with pytest.raises(TabularIngestError, match="sum to 0.9"):
         build_document(df, spec)
+
+
+# ---------------------------------------------------------------------------
+# n-ary mixtures — nothing here is binary-specific
+# ---------------------------------------------------------------------------
+
+
+def _nary_spec(compounds: list[str]) -> dict:
+    columns: dict = {
+        "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "density [kg/m3]": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+    }
+    for cid in compounds:
+        columns[f"mole_fraction({cid})"] = {
+            "role": "composition",
+            "quantity": "mole_fraction",
+            "compound": cid,
+        }
+    return {"compounds": {cid: {} for cid in compounds}, "columns": columns}
+
+
+def _nary_frame(compounds: list[str], mixtures: list[list[float]]) -> pd.DataFrame:
+    rows = []
+    for fractions in mixtures:
+        for t, rho in ((293.15, 1190.0), (303.15, 1184.0)):
+            row = {"T [K]": t, "density [kg/m3]": rho}
+            row.update({f"mole_fraction({c})": f for c, f in zip(compounds, fractions)})
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize(
+    "compounds,mixtures",
+    [
+        (["water", "glycerol"], [[0.6, 0.4], [0.4, 0.6]]),
+        (["chcl", "glycerol", "water"], [[0.25, 0.50, 0.25], [0.20, 0.40, 0.40]]),
+        (
+            ["chcl", "glycerol", "water", "urea"],
+            [[0.2, 0.3, 0.4, 0.1], [0.1, 0.2, 0.4, 0.3]],
+        ),
+    ],
+    ids=["binary", "ternary", "quaternary"],
+)
+def test_mixtures_of_any_order_ingest(compounds, mixtures):
+    doc = build_document(_nary_frame(compounds, mixtures), _nary_spec(compounds))
+    series = doc.dataset[0].series
+    assert len(series) == len(mixtures)
+
+    for s, expected in zip(series, mixtures):
+        cond = next(c for c in s.condition if c.composition)
+        assert {e.compoundID: e.value for e in cond.composition.entry} == {
+            cid: f for cid, f in zip(compounds, expected)
+        }
+    assert validate(as_dict(doc)).ok()
+
+
+def test_equimolar_ternary_reported_to_four_digits_is_accepted():
+    # 0.3333 three times sums to 0.9999. Each value is correctly rounded, so the
+    # deviation is explained by precision — a fixed tolerance would reject a
+    # perfectly good composition, and only ever for ternary and larger mixtures.
+    compounds = ["a", "b", "c"]
+    df = _nary_frame(compounds, [[0.3333, 0.3333, 0.3333]])
+    doc = build_document(df, _nary_spec(compounds))
+    cond = next(c for c in doc.dataset[0].series[0].condition if c.composition)
+    assert sum(e.value for e in cond.composition.entry) == pytest.approx(0.9999)
+    assert validate(as_dict(doc)).ok()
+
+
+def test_closure_tolerance_grows_with_the_number_of_components():
+    # The rounding budget is per value, so it must scale with how many there are.
+    from fairfluids.core.precision import rounding_budget
+
+    assert rounding_budget([0.3333] * 2) == pytest.approx(1e-4)
+    assert rounding_budget([0.3333] * 3) == pytest.approx(1.5e-4)
+    assert rounding_budget([0.3333] * 4) == pytest.approx(2e-4)
+
+
+def test_a_ternary_that_is_genuinely_open_is_still_rejected():
+    compounds = ["a", "b", "c"]
+    df = _nary_frame(compounds, [[0.4000, 0.4000, 0.4000]])  # 1.2, not rounding
+    with pytest.raises(TabularIngestError, match="sum to 1.2"):
+        build_document(df, _nary_spec(compounds))
+
+
+def test_ingest_and_validator_agree_on_closure():
+    # The engine must never reject what the validator would accept.
+    compounds = ["a", "b", "c"]
+    for fractions in ([0.3333, 0.3333, 0.3333], [0.25, 0.50, 0.25], [0.3, 0.3, 0.3]):
+        doc = build_document(_nary_frame(compounds, [fractions]), _nary_spec(compounds))
+        report = validate(as_dict(doc))
+        assert not [i for i in report.issues if i.code == "CMP001"], fractions
