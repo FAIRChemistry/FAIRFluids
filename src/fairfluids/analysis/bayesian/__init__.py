@@ -33,16 +33,18 @@ try:
 except ImportError as exc:
     raise ImportError(_BAYESIAN_EXTRA_HINT) from exc
 
+# Synthesise and register a NumPyro model for every symbolic model on import.
+from . import bridge
 from .comparison import ModelComparison, compare_models, posterior_summary
 from .data import BayesianDataset, BayesianGroup
 from .inference import BayesianFit, GroupFit, fit_groups, predict, predict_averaged
 from .models import BayesianModel, ModelRegistry, get_model, list_models
 
-# Synthesise and register a NumPyro model for every symbolic model on import.
-from . import bridge
-
 bridge.register_all()
 
+# Plots are exposed as a submodule to avoid pulling matplotlib at import time
+# unless the user actually uses plotting helpers.
+from . import plots  # noqa: F401
 from .priors import (
     HalfNormal,
     LogNormal,
@@ -58,10 +60,6 @@ from .priors import (
 from .setup import enable_x64, set_host_count, set_platform
 from .workflow import BayesianWorkflow
 from .writeback import fit_to_datasets, fit_to_document, fit_to_fitted_models
-
-# Plots are exposed as a submodule to avoid pulling matplotlib at import time
-# unless the user actually uses plotting helpers.
-from . import plots  # noqa: F401
 
 __all__ = [
     "BayesianDataset",

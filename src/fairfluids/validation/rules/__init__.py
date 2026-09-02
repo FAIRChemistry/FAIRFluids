@@ -10,10 +10,12 @@ be imported here so its rules land in the registry when
 
 from __future__ import annotations
 
-from fairfluids.validation.rules import referential  # noqa: F401  REF00x  (L1)
-from fairfluids.validation.rules import statespace   # noqa: F401  SS00x   (L2)
-from fairfluids.validation.rules import composition  # noqa: F401  CMP00x  (L3)
-from fairfluids.validation.rules import units        # noqa: F401  UNI/UNC (L4)
-from fairfluids.validation.rules import phases       # noqa: F401  PHS00x  (L5)
-from fairfluids.validation.rules import provenance   # noqa: F401  PRV/FIT (L6)
-from fairfluids.validation.rules import external     # noqa: F401  EXT00x  (L7, opt-in)
+from fairfluids.validation.rules import (
+    composition,  # noqa: F401  CMP00x  (L3)
+    external,  # noqa: F401  EXT00x  (L7, opt-in)
+    phases,  # noqa: F401  PHS00x  (L5)
+    provenance,  # noqa: F401  PRV/FIT (L6)
+    referential,  # noqa: F401  REF00x  (L1)
+    statespace,  # noqa: F401  SS00x   (L2)
+    units,  # noqa: F401  UNI/UNC (L4)
+)

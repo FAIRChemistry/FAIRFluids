@@ -91,8 +91,6 @@ def fit(
     consts = resolve_constants(model.constants, feats, raw_obs)
     kernel = compile_numpy(model)
     pnames = model.param_names
-    n_feat = len(model.features)
-    n_const = len(model.constant_names)
     const_vals = [consts[n] for n in model.constant_names]
     feat_vals = [feats[n] for n in model.features]
     # Primary feature array, exposed as ``T`` to p0/bounds hint expressions.

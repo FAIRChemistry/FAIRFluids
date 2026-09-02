@@ -110,11 +110,13 @@ def _group_fit_to_fitted_model(
         Domain,
         EvaluationType,
         FittedModel,
-        FittedParameter as LibFittedParameter,
         KeyValue,
         OperationType,
         Uncertainty,
         UncertaintyType,
+    )
+    from fairfluids.core.lib import (
+        FittedParameter as LibFittedParameter,
     )
 
     model = gfit.model

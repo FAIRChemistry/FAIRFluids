@@ -512,7 +512,7 @@ def build_crate(
             for i, ds in enumerate(datasets)
         ]
 
-    for entry_id, summary_src, payload_doc, ds in entries:
+    for entry_id, _summary_src, payload_doc, ds in entries:
         folder = f"./{entry_id}/"
         cit = (ds or {}).get("citation") or doc.get("citation") or {}
         cur = (ds or {}).get("curation") or doc.get("curation") or {}

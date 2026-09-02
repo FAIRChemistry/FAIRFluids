@@ -1,12 +1,10 @@
 """viz.units.canonicalize_units: one unit per quantity, for documents and frames."""
 
 import copy
-import json
 
 import pandas as pd
 import pytest
 
-from fairfluids.viz import units as U
 from fairfluids.viz.units import (
     CANONICAL_UNITS,
     canonical_unit,

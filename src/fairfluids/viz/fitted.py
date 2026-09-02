@@ -131,8 +131,10 @@ def _parameter_band(model, compiled, feature, x_grid, fitted_model, *, coverage)
     ``(low, high)`` on the model's raw scale, or ``(None, None)`` if no
     uncertainty is available.
     """
-    import numpy as np
     from statistics import NormalDist
+
+    import numpy as np
+
     from fairfluids.analysis.models.compile import evaluate
 
     values = {p.name: p.value for p in fitted_model.parameter}
@@ -185,8 +187,9 @@ def plot_fitted_models(
         The matplotlib ``Axes``. Only single-feature fits (e.g. η(T)) are drawn;
         multi-feature models are skipped.
     """
-    import numpy as np
     import matplotlib.pyplot as plt
+    import numpy as np
+
     from fairfluids.analysis.models import get_model
     from fairfluids.analysis.models.compile import compile_numpy, evaluate
 

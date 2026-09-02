@@ -14,7 +14,6 @@ from fairfluids.analysis.composition import (
     to_mole_fractions,
 )
 
-
 # --- to_mole_fractions --------------------------------------------------------
 
 

@@ -26,14 +26,13 @@ from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Sequence
 import numpy as np
 import pandas as pd
 
-from fairfluids.viz.plot_style import _get_doi_plot_style, _string_to_hex_color
-from fairfluids.viz.plot_style import get_marker_styles
+from fairfluids.viz.plot_style import _get_doi_plot_style, _string_to_hex_color, get_marker_styles
 
+from ._select import _resolve_group_id
 from .comparison import posterior_summary
 from .data import BayesianDataset, BayesianGroup
 from .inference import BayesianFit, GroupFit
 from .priors import sample_prior
-from ._select import _resolve_group_id
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -140,7 +139,6 @@ def _posterior_predictive_bands(
     plot_scale: str | None = None,
 ) -> dict[str, np.ndarray]:
     """Predict the model's observation distribution on a dense feature grid."""
-    import jax.numpy as jnp
     import jax.random as random
     from numpyro.infer import Predictive
 
@@ -617,7 +615,7 @@ def plot_residuals_and_pareto_k(
     )
 
     doi_order: list[str] = []
-    for (m, gid), gfit in fit.fits.items():
+    for _key, gfit in fit.fits.items():
         d = _resolve_doi(gfit.group, doi_field)
         if d not in doi_order:
             doi_order.append(d)
@@ -636,8 +634,8 @@ def plot_residuals_and_pareto_k(
             samples = gfit.mcmc.get_samples()
             # Reconstruct mean prediction at observed features
             import jax.numpy as jnp
-            from numpyro.infer import Predictive
             import jax.random as random
+            from numpyro.infer import Predictive
 
             model = _get_model_for(m_name, gfit)
             features_jax = {f: jnp.asarray(gfit.group.features[f]) for f in gfit.group.features}

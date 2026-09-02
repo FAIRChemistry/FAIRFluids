@@ -49,6 +49,7 @@ from fairfluids.core.lib import (
     UnitDefinition,
 )
 
+
 def _default_samples_path() -> Path:
     """Locate the sample registry.
 

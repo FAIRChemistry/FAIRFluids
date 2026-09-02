@@ -47,12 +47,12 @@ from fairfluids.core.lib import (
     DataSet,
     Dimension,
     DimensionValue,
-    ReferenceState,
     ExtractionMethod,
     FAIRFluidsDocument,
     Method,
     MethodType,
     QuantityKind,
+    ReferenceState,
     ReviewStatus,
     Series,
     StateSpace,
@@ -60,18 +60,14 @@ from fairfluids.core.lib import (
     Uncertainty,
     UncertaintyType,
 )
-
 from fairfluids.core.precision import rounding_budget
 from fairfluids.core.quantity_rules import requires_reference_state
 from fairfluids.enrichment.formula import molar_mass_from_formula
 
 from . import vocab
 from .parser import (
-    RawCitation,
-    RawCompound,
     RawConstraint,
     RawDataset,
-    RawProperty,
     RawThermoML,
     RawVariable,
 )
@@ -1076,7 +1072,6 @@ class _Builder:
 
         if kind in ("binary_solvent_amount_ratio", "binary_solvent_mass_ratio"):
             others = [c for c in components if c != ratio_cid]
-            mole_others = [c for c in others if c in known_mole]
             non_mole = [c for c in others if c not in known_mole]
             # The ratio defines the binary *solvent* (ratio_cid + one partner).
             # The partner is the other <Solvent> member; any component carrying an

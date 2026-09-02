@@ -16,7 +16,7 @@ The nominal severity is the rule's typical grade and the target of
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Callable, TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from fairfluids.validation.model import Config, Issue, Severity
 

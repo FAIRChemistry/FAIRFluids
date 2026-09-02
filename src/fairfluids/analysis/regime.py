@@ -29,7 +29,6 @@ from typing import Any, Callable, Optional
 
 from .resolve import ResolvedDataset, SeriesView
 
-
 # ---------------------------------------------------------------------------
 # Base
 # ---------------------------------------------------------------------------

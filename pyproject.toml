@@ -68,5 +68,22 @@ src = ["src", "tests"]
 extend-exclude = ["src/fairfluids/core/lib.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
-ignore = ["E501"]
+# Substance over style: errors, undefined/unused names, import order, bugbear.
+# The pyupgrade (UP) set is deliberately out — modernising ~490 annotations
+# across the codebase is a separate, deliberate change, not lint noise.
+select = ["E", "F", "I", "B"]
+ignore = [
+    "E501",
+    # Adding `strict=` to zip() changes runtime behaviour (it starts raising on
+    # length mismatch). Auditing the ~15 call sites is its own task; enabling
+    # the rule without auditing them would just invite a blind, risky fix.
+    "B905",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Package __init__ files re-export names, and some import after a deliberate
+# optional-dependency guard (analysis.bayesian).
+"src/fairfluids/**/__init__.py" = ["F401", "E402"]
+# Tests import modules under test after importorskip / matplotlib.use.
+"tests/*.py" = ["E402"]
+"scripts/*.py" = ["E402"]

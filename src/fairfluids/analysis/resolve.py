@@ -288,7 +288,6 @@ class ResolvedDataset:
         ``"mole_fraction[water]"``, ``"viscosity"`` …). Returns a dict with ``X``
         (n×k array), ``y`` (n,), ``feature_names`` and ``feature_units``.
         """
-        import numpy as np
 
         df = self.to_dataframe()
         cols = [*inputs, output]

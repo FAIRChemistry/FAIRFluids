@@ -69,7 +69,7 @@ def test_plot_fitted_models_draws_curve_band_and_points(tmp_path):
     ax = viz.plot_fitted_models(doc, model_name="vft", band=True)
     assert len(ax.lines) == 1  # one fitted curve
     # a filled band (PolyCollection) plus the scatter of data points
-    from matplotlib.collections import PolyCollection, PathCollection
+    from matplotlib.collections import PathCollection, PolyCollection
 
     assert any(isinstance(c, PolyCollection) for c in ax.collections)  # band
     assert any(isinstance(c, PathCollection) for c in ax.collections)  # points

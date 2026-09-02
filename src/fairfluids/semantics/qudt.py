@@ -26,7 +26,6 @@ target before publishing; entries you don't trust can simply be deleted.
 from __future__ import annotations
 
 from copy import deepcopy
-from pathlib import Path
 from typing import Any, Optional
 
 from fairfluids.core.lib import QuantityKind

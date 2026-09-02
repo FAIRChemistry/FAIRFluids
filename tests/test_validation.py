@@ -6,7 +6,6 @@ regression guard that the two shipped example documents stay ERROR-free.
 
 from __future__ import annotations
 
-import copy
 import os
 
 import pytest

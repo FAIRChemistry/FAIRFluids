@@ -32,12 +32,9 @@ import importlib
 from types import ModuleType
 from typing import Any
 
-from . import fluids
-from . import composition
-from . import regime
+from . import composition, fluids, regime
 from .extract import extract_property_dataframe
 from .fit_resolved import feature_binding, fit_resolved
-from .resolve import ResolvedDataset, SeriesView, resolve
 from .regression import (
     FitResult,
     FittedParameter,
@@ -50,6 +47,7 @@ from .regression import (
     get_spec,
     list_models,
 )
+from .resolve import ResolvedDataset, SeriesView, resolve
 
 
 def get_bayesian() -> ModuleType:

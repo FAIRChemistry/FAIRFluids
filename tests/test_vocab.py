@@ -8,7 +8,6 @@ and the molarity → molar-concentration canonicalisation (Bug 3).
 from fairfluids.core.lib import QuantityKind
 from fairfluids.ingest.thermoml import vocab
 
-
 # --- Bug 2: qualified quantities must not fall through the substring fallback -
 
 

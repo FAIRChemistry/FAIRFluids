@@ -19,6 +19,7 @@ from .derived import evaluate_derived, scalar_derived_names
 from .least_squares import SymbolicFit
 from .least_squares import fit as fit_least_squares
 
+
 # The MCMC backend (NumPyro/JAX) is phase-2 and imported lazily so this
 # package never requires the [bayesian] extra just to do least squares.
 def __getattr__(name):

@@ -38,7 +38,7 @@ from .models.model import SymbolicModel
 from .models.registry import get_model as _get_symbolic_model
 from .regression.bridge import build_spec
 from .regression.result import FitResult, FittedParameter, GroupKey, ParameterStack
-from .resolve import Axis, ResolvedDataset, SeriesView
+from .resolve import Axis, ResolvedDataset
 
 ModelLike = Union[str, SymbolicModel]
 _FRACTIONS = frozenset({"mole_fraction", "mass_fraction", "volume_fraction"})
@@ -139,7 +139,7 @@ def _fit_points(
 
     # temperature range from the feature bound to 'temperature', if any
     t_min = t_max = None
-    for feat, key in binding.items():
+    for key in binding.values():
         if axes[key].quantity == "temperature":
             tv = sub[key].to_numpy(dtype=float)
             if tv.size:

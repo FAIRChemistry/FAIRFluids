@@ -378,13 +378,15 @@ def _result_to_fitted_model(
         Domain,
         EvaluationType,
         FittedModel,
-        FittedParameter as LibFittedParameter,
         KeyValue,
         OperationType,
         QuantityKind,
         Uncertainty,
         UncertaintyType,
         UnitDefinition,
+    )
+    from fairfluids.core.lib import (
+        FittedParameter as LibFittedParameter,
     )
 
     spec = result.spec

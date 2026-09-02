@@ -162,9 +162,9 @@ class _SymbolicBayesianModel(BayesianModel):
         if not fdb:
             return super().sample_parameters(priors, features)
 
+        import jax.numpy as jnp
         import numpyro
         import numpyro.distributions as dist
-        import jax.numpy as jnp
 
         from .priors import Uniform
 

@@ -9,7 +9,12 @@ import json
 
 import pytest
 
-from fairfluids.export.elabftw_api import ElabClient, import_document, resolve_compound
+from fairfluids.export.elabftw_api import (
+    ElabClient,
+    ElabError,
+    import_document,
+    resolve_compound,
+)
 
 DOC = {
     "documentID": "10.1000/demo",
@@ -160,5 +165,5 @@ def test_resolve_prefers_pubchem_cid_when_not_found():
 def test_id_from_location_parsing():
     assert ElabClient._id_from_location(_Resp(201, location="https://x/api/v2/items/42")) == 42
     assert ElabClient._id_from_location(_Resp(201, location="https://x/api/v2/compounds/9/")) == 9
-    with pytest.raises(Exception):
+    with pytest.raises(ElabError, match="no id in Location header"):
         ElabClient._id_from_location(_Resp(201, location=""))

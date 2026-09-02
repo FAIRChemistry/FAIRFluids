@@ -13,7 +13,8 @@ so heterogeneous models contribute to one universal "derived quantities" object.
 
 from __future__ import annotations
 
-from collections.abc import Mapping as MappingABC, Sequence as SequenceABC
+from collections.abc import Mapping as MappingABC
+from collections.abc import Sequence as SequenceABC
 from typing import Any, Optional, Union
 
 import numpy as np
@@ -23,7 +24,6 @@ from fairfluids.core.lib import FAIRFluidsDocument
 
 from ..extract import extract_property_dataframe
 from ..models.model import SymbolicModel
-
 from .bridge import build_kernel, build_spec
 from .result import FitResult, FittedParameter, GroupKey, ParameterStack
 from .spec import FitKernel, RegressionModelSpec, get_model

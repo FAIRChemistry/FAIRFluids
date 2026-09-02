@@ -29,17 +29,17 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from . import units
-from .units import (  # re-export scalar conversion + canonicalisation
-    convert,
-    compatible,
-    canonicalize_units,
-    canonicalize_document,
-    canonical_unit,
-    set_canonical_units,
-    reset_canonical_units,
-    CANONICAL_UNITS,
-)
 from .fitted import plot_fitted_models
+from .units import (  # re-export scalar conversion + canonicalisation
+    CANONICAL_UNITS,
+    canonical_unit,
+    canonicalize_document,
+    canonicalize_units,
+    compatible,
+    convert,
+    reset_canonical_units,
+    set_canonical_units,
+)
 
 DocLike = Union["Any", dict, str, Path]
 
