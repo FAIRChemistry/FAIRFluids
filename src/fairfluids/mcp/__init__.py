@@ -12,6 +12,12 @@ The design principle is that the model decides *meaning* and code moves *data*:
 
 Nothing is promoted past ``reviewStatus: unreviewed`` without human action.
 
+A workspace holds **several sources** — an article and its supporting
+information are one paper but two files, and the measurements are often only in
+the second. Each keeps its own text, tables and content hash; quotes record
+which file they were found in, and each dataset carries the hash of the file its
+numbers came from.
+
 The pipeline is importable and scriptable on its own
 (:mod:`fairfluids.mcp.pipeline`); :mod:`fairfluids.mcp.server` wraps it as MCP
 tools and needs the ``[mcp]`` extra.
@@ -19,15 +25,17 @@ tools and needs the ``[mcp]`` extra.
 
 from __future__ import annotations
 
-from .anchors import AnchorResult, verify_quote
+from .anchors import AnchorResult, verify_across, verify_quote
 from .fragments import Anchor, Fragment
-from .workspace import Workspace, workspace_root
+from .workspace import Source, Workspace, workspace_root
 
 __all__ = [
     "Workspace",
+    "Source",
     "workspace_root",
     "Fragment",
     "Anchor",
     "verify_quote",
+    "verify_across",
     "AnchorResult",
 ]

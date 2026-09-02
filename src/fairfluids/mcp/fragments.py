@@ -42,6 +42,12 @@ class Anchor(BaseModel):
         description="Verbatim text from the parsed document supporting this fragment. "
         "Copy it exactly — do not paraphrase, translate or reconstruct."
     )
+    source: Optional[str] = Field(
+        default=None,
+        description="Which parsed file the quote was found in ('paper', 'si', …). "
+        "Filled by the server from where the match actually occurred, so it "
+        "records the fact rather than the submitter's belief.",
+    )
     page: Optional[int] = Field(default=None, description="1-based page number, if known.")
     section: Optional[str] = Field(
         default=None, description="Section heading the quote sits under, if known."

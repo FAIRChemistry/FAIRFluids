@@ -22,6 +22,17 @@ sees them. The model writes a mapping; the engine reads the cells. This removes
 the dominant failure mode of PDF extraction — a digit transposed, a row drifting,
 a gap filled in.
 
+MinerU passes table cells through a formula recogniser, which returns LaTeX even
+for ordinary numbers: `416.0 ± 2.4` arrives as `$4 1 6 . 0 \pm 2 . 4$`. That is
+decoded back to text at parse time, since otherwise the column reads as entirely
+missing. Digits are only rejoined **inside** `$…$`, where whitespace separates
+LaTeX tokens and carries no meaning; outside it a space between two numbers
+separates two numbers, and closing that gap would invent a value.
+
+Cells that print a value with its uncertainty are split by the engine when the
+mapping declares `inline_uncertainty: true` — see
+[`tabular-ingest.md`](tabular-ingest.md). Both numbers still come from the cell.
+
 **2. Verbatim anchors.** Every non-tabular fact must come with a quote from the
 paper, which the server checks against the parsed text before storing anything.
 Matching tolerates what a PDF parser mangles (whitespace, ligatures, hyphens
@@ -35,9 +46,10 @@ document.
 
 **4. Deterministic checks after assembly.** The validator, a numeric round trip
 of every measured value against the parsed cells, a check of the coordinates the
-mapping *declares* against the header they claim to read, anchor
-re-verification, and offline compound-identity checks (CAS check digit, InChIKey
-shape, formula vs. molecular weight).
+mapping *declares* against the header they claim to read, a check that every
+mapping still names a table of a registered file, anchor re-verification against
+the file each quote was found in, and offline compound-identity checks (CAS check
+digit, InChIKey shape, formula vs. molecular weight).
 
 **5. Review status that only a human moves.** Everything is written with
 `reviewStatus: unreviewed` and `extractionMethod: llm_extracted`. Confirming a
@@ -79,6 +91,7 @@ interpreter or on `PATH`.
 |---|---|
 | `ingest_pdf` | MinerU parses the PDF into markdown + one CSV per table |
 | `register_parsed` | same, from a MinerU content list produced elsewhere |
+| `list_sources` / `drop_source` | which files this paper is made of |
 | `list_tables` / `describe_table` | inspect a table with its caption and surrounding prose |
 | `read_source` / `find_in_source` | read the parsed text, to copy a quote exactly |
 | `map_table` | say what the columns mean; reports what the mapping produces |
@@ -86,6 +99,36 @@ interpreter or on `PATH`.
 | `verify_extraction` | second-pass confirm or reject a fact |
 | `build_document` | assemble, run every check, write the document |
 | `workspace_status` | what is done, what is missing |
+
+### A paper is usually two files
+
+The article carries the citation, the compounds and the methods; the supporting
+information usually carries the measurement tables. They are one paper, so they
+go in **one workspace** under different source ids:
+
+```python
+ingest_pdf("paper.pdf",    name="wang2024")                    # -> source "paper"
+ingest_pdf("paper_si.pdf", name="wang2024", source="si")       # -> source "si"
+```
+
+One citation, one set of compounds, one document — while each file keeps its own
+parsed text, its own tables and its own content hash. Table ids are prefixed
+with their source (`paper_t1`, `si_t1`), so two files can both have a "Table 1".
+
+Quotes are searched across every registered file and the fragment records **which
+one** it was found in, so a method stated in the SI is attributed to the SI. Each
+dataset carries the hash of the file *its* numbers came from — `Curation` is
+overridable per DataSet for exactly this reason, since one string cannot honestly
+stand for two artifacts.
+
+Registering a second file without naming its slot is **refused**, and re-parsing
+a source drops the mappings written against it. Both refusals exist because the
+alternative is silent: a mapping written for the article's Table 1 that now
+describes the SI's Table S1 reads the right cells under the wrong name, and the
+round trip cannot see it — the values really are in a parsed cell.
+
+If `workspace_status` lists a source with tables but none mapped, that is usually
+the SI, and usually where the measurements are.
 
 ### Mapping a published table
 
@@ -149,14 +192,15 @@ One directory per paper, all plain files, resumable and diffable:
 
 ```
 <root>/<slug>/
-  source.json          where the PDF came from, and its sha256
-  parsed/markdown.md   the parsed text — what quotes are checked against
-  parsed/tables.json   table blocks: caption, page, cells
-  tables/t1.csv        one parsed table, as the mapping engine reads it
-  mappings/t1.yaml     a TableSpec
-  fragments/*.json     one extracted fact + its anchor + its review state
-  document.json        the assembled document
-  report.json          the check results
+  sources.json              one entry per parsed file, in order; the first is primary
+  parsed/paper/markdown.md  the parsed text — what quotes are checked against
+  parsed/paper/tables.json  table blocks: caption, page, cells
+  parsed/si/markdown.md     the supporting information, kept separate
+  tables/paper_t1.csv       one parsed table, as the mapping engine reads it
+  mappings/paper_t1.yaml    a TableSpec
+  fragments/*.json          one extracted fact + its anchor (incl. which file) + review state
+  document.json             the assembled document
+  report.json               the check results
 ```
 
 You can stop after "compounds + citation" and resume next week. Nothing is held
@@ -170,8 +214,9 @@ end to end:
 ```python
 from fairfluids.mcp import pipeline as p
 
-p.register_parsed("paper_content_list.json", name="demo")   # any MinerU output
-p.map_table("demo", "t1", spec)
+p.register_parsed("paper_content_list.json", name="demo")                 # any MinerU output
+p.register_parsed("si_content_list.json", name="demo", source="si")
+p.map_table("demo", "paper_t1", spec)
 p.register_extraction("demo", "method", {...}, quote="...")
 result = p.build_document("demo")
 assert result["checks_passed"]
@@ -180,6 +225,9 @@ assert result["checks_passed"]
 `tests/test_mcp_pipeline.py` drives exactly this against a stand-in content
 list, which is how the guard rails are tested: paraphrase, altered number,
 invented sentence, mistyped header reading, fabricated value.
+`tests/test_mcp_sources.py` covers the two-file case, including the regression
+that motivated it — registering an SI must not leave the article's mapping
+pointing at the SI's table.
 
 ## Not done yet
 

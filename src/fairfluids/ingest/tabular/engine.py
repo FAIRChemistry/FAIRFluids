@@ -408,13 +408,16 @@ def build_document(
             for col, s in spec.columns.items():
                 if col not in dim_of_column:
                     continue
-                value = _number(row.get(col), column=col, row=row_no)
+                cell = row.get(col)
+                if s.inline_uncertainty:
+                    cell, _ = split_inline_uncertainty(cell)
+                value = _number(cell, column=col, row=row_no)
                 if value is None:
                     continue  # sparse output is allowed
                 dv = DimensionValue(
                     dimensionID=dim_of_column[col].dimensionID,
                     value=value,
-                    uncertainty=_uncertainty(row, s, row_no),
+                    uncertainty=_uncertainty(row, s, row_no, col),
                 )
                 (out_vals if s.role == "output" else in_vals).append(dv)
             if not in_vals and not out_vals:
@@ -492,13 +495,62 @@ def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:
     )
 
 
-def _uncertainty(row: pd.Series, s: ColumnSpec, row_no: int) -> Optional[Uncertainty]:
+#: How published tables print a value and its uncertainty in one cell.
+_PLUS_MINUS = re.compile(r"\s*(?:±|\+/-|\+-)\s*")
+
+#: What the mapping may call the reported uncertainty. Deliberately short: a
+#: paper that does not say which kind it reports gets the neutral default.
+_UNCERTAINTY_TYPES = {
+    "standard": UncertaintyType.STANDARD_UNCERTAINTY,
+    "expanded": UncertaintyType.EXPANDED_UNCERTAINTY,
+    "combined": UncertaintyType.COMBINED_STANDARD_UNCERTAINTY,
+    "standard_deviation": UncertaintyType.STANDARD_DEVIATION,
+}
+
+
+def split_inline_uncertainty(cell: Any) -> tuple[Any, Optional[str]]:
+    """Split ``"416.0 ± 2.4"`` into its value and its uncertainty.
+
+    Publication tables print both in one cell. Splitting them in code preserves
+    the rule that no measured number is ever retyped: the mapping only says the
+    column is written this way, and both parts come from the cell.
+    """
+    if not isinstance(cell, str):
+        return cell, None
+    parts = _PLUS_MINUS.split(cell.strip(), maxsplit=1)
+    if len(parts) != 2:
+        return cell, None
+    return parts[0], parts[1]
+
+
+def _uncertainty_type(s: ColumnSpec) -> UncertaintyType:
+    if not s.uncertainty_type:
+        return UncertaintyType.STANDARD_UNCERTAINTY
+    key = str(s.uncertainty_type).strip().lower()
+    if key not in _UNCERTAINTY_TYPES:
+        raise TabularIngestError(
+            f"unknown uncertainty_type {s.uncertainty_type!r}; "
+            f"expected one of {sorted(_UNCERTAINTY_TYPES)}"
+        )
+    return _UNCERTAINTY_TYPES[key]
+
+
+def _uncertainty(
+    row: pd.Series, s: ColumnSpec, row_no: int, column: Optional[str] = None
+) -> Optional[Uncertainty]:
+    if s.inline_uncertainty:
+        _, reported = split_inline_uncertainty(row.get(column))
+        if reported is None:
+            return None
+        value = _number(reported, column=column or "", row=row_no)
+        return None if value is None else Uncertainty(value=abs(value), type=_uncertainty_type(s))
+
     if not s.uncertainty:
         return None
     value = _number(row.get(s.uncertainty), column=s.uncertainty, row=row_no)
     if value is None:
         return None
-    return Uncertainty(value=abs(value), type=UncertaintyType.STANDARD_UNCERTAINTY)
+    return Uncertainty(value=abs(value), type=_uncertainty_type(s))
 
 
 def _series_label(group_cols: list[str], key: Any) -> Optional[str]:

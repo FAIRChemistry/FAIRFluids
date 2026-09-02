@@ -143,6 +143,16 @@ a numeric round trip against the parsed cells, and offline identity checks befor
 anyone trusts it. Nothing is promoted past `reviewStatus: unreviewed` without a
 human.
 
+An article and its supporting information are one paper in two files, and the
+measurements are usually in the second. Both go into the same workspace as
+separate sources, sharing one citation and one set of compounds while each keeps
+its own text, tables and content hash:
+
+```python
+ingest_pdf("paper.pdf",    name="wang2024")                 # source "paper"
+ingest_pdf("paper_si.pdf", name="wang2024", source="si")    # source "si"
+```
+
 ## Notebooks
 
 [`notebooks/thermoml_ingest_demo.ipynb`](notebooks/thermoml_ingest_demo.ipynb)

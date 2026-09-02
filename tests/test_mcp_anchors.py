@@ -112,3 +112,46 @@ def test_normalize_keeps_meaning_and_drops_typography():
     assert normalize("ﬁltered") == "filtered"
     # digits and words survive untouched
     assert "0.98" in normalize("purity 0.98")
+
+
+# ---------------------------------------------------------------------------
+# What MinerU does to numbers in tables
+# ---------------------------------------------------------------------------
+
+
+def test_a_number_spaced_out_by_the_formula_recogniser_is_readable_again():
+    # MinerU runs table cells through a formula recogniser, which returns LaTeX
+    # even for ordinary numbers. Left alone the whole column reads as missing.
+    from fairfluids.mcp.parse import clean_latex
+
+    assert clean_latex(r"$4 1 6 . 0 \pm 2 . 4$") == "416.0 ± 2.4"
+    assert clean_latex(r"$2 4 . 0 \pm 0 . 5$") == "24.0 ± 0.5"
+
+
+def test_digits_are_only_joined_inside_math_mode():
+    # Inside $…$ whitespace separates LaTeX tokens and carries no meaning.
+    # Outside it, a space between two numbers separates two numbers, and
+    # closing that gap would invent a value.
+    from fairfluids.mcp.parse import clean_latex
+
+    assert clean_latex("10 20") == "10 20"
+    assert clean_latex("1.3486 ± 0.0003") == "1.3486 ± 0.0003"
+    assert clean_latex("3.17 @30℃") == "3.17 @30℃"
+
+
+def test_decoding_a_cell_never_changes_its_digits():
+    # Joining is a decoding step, not a correction: the digits that come out
+    # must be the digits that went in, in the same order.
+    from fairfluids.mcp.parse import clean_latex
+
+    for raw in (r"$6 6 2 . 0 \pm 9 . 9$", r"$1 . 2 5 3 3$", "1.1371 ± 0.0005"):
+        assert [c for c in clean_latex(raw) if c.isdigit()] == [
+            c for c in raw if c.isdigit()
+        ]
+
+
+def test_greek_letters_survive_a_header():
+    from fairfluids.mcp.parse import clean_latex
+
+    assert clean_latex(r"$\rho / g \mathrm { c m } ^ { - 3 }$").startswith("ρ")
+    assert "σ" in clean_latex(r"$\sigma / \mathrm { m } S \mathrm { c m } ^ { - 1 }$")

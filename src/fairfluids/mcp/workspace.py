@@ -6,17 +6,25 @@ Everything therefore lives in plain files on disk — readable, diffable,
 resumable, and inspectable without the server running. There is no hidden state
 in the process.
 
+A paper is frequently **more than one file**: the article carries the methods
+and the compounds, while the measurements sit in the supporting information. So
+a workspace holds several *sources*, each parsed separately and each keeping its
+own identity. Table ids are prefixed with their source (``si_t1``), quotes
+record which source they were found in, and every dataset carries the hash of
+the file its numbers came from. Nothing is pooled into an anonymous blob,
+because "which file did this come from" is exactly the question an auditor asks.
+
 Layout::
 
     <root>/<slug>/
-      source.json              # where the PDF came from, and its sha256
-      parsed/markdown.md       # the parsed text — what anchors are checked against
-      parsed/tables.json       # table blocks: caption, page, cells
-      tables/<id>.csv          # one parsed table, as the mapping engine reads it
-      mappings/<id>.yaml       # a TableSpec (see fairfluids.ingest.tabular)
-      fragments/<id>.json      # one extracted fact + its source anchor
-      document.json            # the assembled document
-      report.json              # validator report + the deterministic checks
+      sources.json               # one entry per parsed file, in order
+      parsed/<source>/markdown.md    # the parsed text — what anchors are checked against
+      parsed/<source>/tables.json    # table blocks: caption, page, cells
+      tables/<source>_<id>.csv       # one parsed table, as the mapping engine reads it
+      mappings/<source>_<id>.yaml    # a TableSpec (see fairfluids.ingest.tabular)
+      fragments/<id>.json            # one extracted fact + its source anchor
+      document.json                  # the assembled document
+      report.json                    # validator report + the deterministic checks
 """
 
 from __future__ import annotations
@@ -24,7 +32,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+import shutil
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -33,6 +42,12 @@ from .fragments import Fragment
 #: Where workspaces live unless the caller says otherwise.
 ENV_ROOT = "FAIRFLUIDS_MCP_WORKSPACE"
 DEFAULT_ROOT = Path("~/.fairfluids/workspaces").expanduser()
+
+#: The source id given to the first file registered in a workspace.
+PRIMARY_SOURCE = "paper"
+
+#: ``<source>_t<n>`` — how :meth:`Workspace.add_source` namespaces a table id.
+_TABLE_ID = re.compile(r"(.+)_t\d+")
 
 
 def workspace_root() -> Path:
@@ -58,6 +73,22 @@ def _read_json(path: Path, default: Any = None) -> Any:
 def _write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+@dataclass
+class Source:
+    """One parsed file: the article, its supporting information, an erratum."""
+
+    source_id: str
+    path: Optional[str] = None
+    sha256: Optional[str] = None
+    backend: str = "mineru"
+    label: Optional[str] = None
+    n_tables: int = 0
+    n_chars: int = 0
+
+    def as_dict(self) -> dict:
+        return asdict(self)
 
 
 @dataclass
@@ -90,35 +121,123 @@ class Workspace:
     def name(self) -> str:
         return self.path.name
 
-    # -- source ----------------------------------------------------------
+    # -- sources ----------------------------------------------------------
 
     @property
-    def source(self) -> dict:
-        return _read_json(self.path / "source.json", {}) or {}
+    def sources_path(self) -> Path:
+        return self.path / "sources.json"
 
-    @source.setter
-    def source(self, value: dict) -> None:
-        _write_json(self.path / "source.json", value)
+    def sources(self) -> list[Source]:
+        """Every parsed file, in registration order. The first is the primary."""
+        return [Source(**entry) for entry in _read_json(self.sources_path, []) or []]
+
+    def source_ids(self) -> list[str]:
+        return [s.source_id for s in self.sources()]
+
+    def get_source(self, source_id: str) -> Optional[Source]:
+        return next((s for s in self.sources() if s.source_id == source_id), None)
+
+    def primary_source(self) -> Optional[Source]:
+        sources = self.sources()
+        return sources[0] if sources else None
+
+    def _write_sources(self, sources: list[Source]) -> None:
+        _write_json(self.sources_path, [s.as_dict() for s in sources])
+
+    def parsed_dir(self, source_id: str) -> Path:
+        return self.path / "parsed" / slugify(source_id)
+
+    def markdown_path(self, source_id: str) -> Path:
+        return self.parsed_dir(source_id) / "markdown.md"
+
+    def markdown(self, source_id: str) -> str:
+        path = self.markdown_path(source_id)
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def add_source(self, source: Source, markdown: str, tables: list[dict]) -> Source:
+        """Store one parsed file, replacing that source if it already exists.
+
+        Table ids are prefixed with the source id here rather than at parse
+        time, so the parser stays unaware of workspaces and two files can both
+        contain a "Table 1" without colliding.
+        """
+        sid = slugify(source.source_id)
+        source.source_id = sid
+
+        namespaced = []
+        for table in tables:
+            table = dict(table)
+            table["table_id"] = f"{sid}_{table['table_id']}"
+            table["source"] = sid
+            namespaced.append(table)
+
+        source.n_tables = len(namespaced)
+        source.n_chars = len(markdown)
+
+        self.parsed_dir(sid).mkdir(parents=True, exist_ok=True)
+        self.markdown_path(sid).write_text(markdown, encoding="utf-8")
+        _write_json(self.parsed_dir(sid) / "tables.json", namespaced)
+
+        # Replacing a source keeps its position. Order decides which file is
+        # primary, and re-parsing the article must not quietly promote the
+        # supporting information to stand for the whole document.
+        sources = self.sources()
+        at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
+        if at is None:
+            sources.append(source)
+        else:
+            sources[at] = source
+        self._write_sources(sources)
+        return source
+
+    def purge_source_files(self, source_id: str) -> dict:
+        """Delete a source's parsed text, tables and mappings, keeping its slot.
+
+        The mappings go too: a mapping names columns of a specific parsed table,
+        and after a re-parse those columns may have moved. Silently keeping it
+        is how a mapping ends up describing a different table — the failure this
+        whole layout exists to prevent.
+        """
+        sid = slugify(source_id)
+        removed_tables = sorted(p.stem for p in (self.path / "tables").glob(f"{sid}_*.csv"))
+        removed_mappings = sorted(p.stem for p in (self.path / "mappings").glob(f"{sid}_*.yaml"))
+
+        shutil.rmtree(self.parsed_dir(sid), ignore_errors=True)
+        for stem in removed_tables:
+            (self.path / "tables" / f"{stem}.csv").unlink(missing_ok=True)
+        for stem in removed_mappings:
+            (self.path / "mappings" / f"{stem}.yaml").unlink(missing_ok=True)
+        return {"source": sid, "tables": removed_tables, "mappings": removed_mappings}
+
+    def drop_source(self, source_id: str) -> dict:
+        """Remove a source and everything derived from it."""
+        removed = self.purge_source_files(source_id)
+        self._write_sources([s for s in self.sources() if s.source_id != removed["source"]])
+        return removed
 
     # -- parsed artifacts -------------------------------------------------
 
-    @property
-    def markdown_path(self) -> Path:
-        return self.path / "parsed" / "markdown.md"
+    def tables(self, source_id: Optional[str] = None) -> list[dict]:
+        """Parsed tables — of one source, or of all sources in source order."""
+        if source_id is not None:
+            return _read_json(self.parsed_dir(source_id) / "tables.json", []) or []
+        out: list[dict] = []
+        for source in self.sources():
+            out.extend(_read_json(self.parsed_dir(source.source_id) / "tables.json", []) or [])
+        return out
 
-    @property
-    def markdown(self) -> str:
-        p = self.markdown_path
-        return p.read_text(encoding="utf-8") if p.exists() else ""
+    def get_table(self, table_id: str) -> Optional[dict]:
+        return next((t for t in self.tables() if t["table_id"] == table_id), None)
 
-    def write_parsed(self, markdown: str, tables: list[dict]) -> None:
-        self.markdown_path.parent.mkdir(parents=True, exist_ok=True)
-        self.markdown_path.write_text(markdown, encoding="utf-8")
-        _write_json(self.path / "parsed" / "tables.json", tables)
-
-    @property
-    def tables(self) -> list[dict]:
-        return _read_json(self.path / "parsed" / "tables.json", []) or []
+    def source_of_table(self, table_id: str) -> Optional[str]:
+        """Which source a table id belongs to."""
+        table = self.get_table(table_id)
+        if table is not None and table.get("source"):
+            return str(table["source"])
+        # Fall back to the id's prefix, which still resolves after the source
+        # was dropped — a dangling mapping has to be able to name what it lost.
+        match = _TABLE_ID.fullmatch(table_id)
+        return match.group(1) if match else None
 
     def table_csv_path(self, table_id: str) -> Path:
         return self.path / "tables" / f"{slugify(table_id)}.csv"
@@ -203,3 +322,8 @@ class Workspace:
     @property
     def report(self) -> Optional[dict]:
         return _read_json(self.report_path)
+
+    def texts(self, source_id: Optional[str] = None) -> dict[str, str]:
+        """``{source_id: parsed text}`` — what a quote is checked against."""
+        ids = [source_id] if source_id is not None else self.source_ids()
+        return {sid: self.markdown(sid) for sid in ids}

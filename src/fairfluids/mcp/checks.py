@@ -5,6 +5,9 @@ runs without an LLM and either passes or names the value, field or rule that
 failed:
 
 ``validator``        the full L1–L7 semantic validator, as a hard gate.
+``sources``          every mapping still names a table of a registered file, so
+                     a re-parse cannot leave a mapping describing a different
+                     table than the one it was written for.
 ``round_trip``       every measured value in the document must occur in a
                      parsed table cell — the check that turns "the code copies
                      the numbers" from a claim into something verified.
@@ -24,12 +27,13 @@ and why nothing is promoted past ``unreviewed`` automatically.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from fairfluids.ingest.tabular import read_table
 
-from .anchors import verify_quote
+from .anchors import verify_across
 from .workspace import Workspace
 
 
@@ -172,13 +176,27 @@ def _datapoint_values(document: dict) -> list[float]:
     return out
 
 
-def _numbers_in_frame(df: Any) -> list[float]:
-    import pandas as pd
+_CELL_NUMBER = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
 
+
+def _numbers_in_frame(df: Any) -> list[float]:
+    """Every number appearing in a parsed table, including inside a cell.
+
+    A published cell is often not just a number: ``416.0 ± 2.4`` carries the
+    uncertainty with the value, ``3.17 @30°C`` carries a condition. Coercing the
+    column would read all of those as missing, and then every genuine value
+    would look invented — a check that fails on correct input gets switched off.
+    So numbers are read out of the cell's text.
+    """
     out: list[float] = []
     for column in df.columns:
-        series = pd.to_numeric(df[column], errors="coerce")
-        out.extend(float(v) for v in series.dropna().tolist())
+        for cell in df[column].tolist():
+            if isinstance(cell, (int, float)):
+                if cell == cell:  # not NaN
+                    out.append(float(cell))
+                continue
+            if isinstance(cell, str):
+                out.extend(float(t) for t in _CELL_NUMBER.findall(cell))
     return out
 
 
@@ -206,30 +224,97 @@ def check_validator(document: dict, *, allow_external: bool = False) -> CheckRes
 
 
 def check_anchors(workspace: Workspace) -> CheckResult:
-    """Re-verify every fragment's quote against the parsed source."""
-    source = workspace.markdown
+    """Re-verify every fragment's quote against the file it was found in.
+
+    Against *that* file specifically, not against the workspace at large. A
+    fragment records which source it came from, so re-parsing or replacing that
+    source must invalidate it rather than let a quote drift to a coincidental
+    match elsewhere in the submission.
+    """
+    texts = workspace.texts()
     findings: list[dict] = []
     n = 0
     for fragment in workspace.fragments():
         if fragment.review == "rejected":
             continue
         n += 1
-        result = verify_quote(fragment.anchor.quote, source)
+        claimed = fragment.anchor.source
+        if claimed is not None and claimed not in texts:
+            findings.append(
+                {
+                    "fragment": fragment.fragmentID,
+                    "kind": fragment.kind,
+                    "issue": f"anchored in source {claimed!r}, which is no longer registered",
+                    "score": 0.0,
+                }
+            )
+            continue
+
+        scope = {claimed: texts[claimed]} if claimed else texts
+        _, result = verify_across(fragment.anchor.quote, scope)
         if not result.verified:
             findings.append(
                 {
                     "fragment": fragment.fragmentID,
                     "kind": fragment.kind,
+                    "source": claimed,
                     "issue": result.reason,
                     "score": round(result.score, 3),
                 }
             )
+
     return CheckResult(
         "anchors",
         not findings,
-        f"{n - len(findings)}/{n} fragment(s) anchored in the source",
+        f"{n - len(findings)}/{n} fragment(s) anchored in the source they name",
         findings,
     )
+
+
+# ---------------------------------------------------------------------------
+# Sources
+# ---------------------------------------------------------------------------
+
+
+def check_sources(workspace: Workspace) -> CheckResult:
+    """Every mapping must still name a table of a registered source.
+
+    A mapping describes the columns of one specific parsed table. If its source
+    is gone or was re-parsed, the mapping may now be reading a *different*
+    table — the article's densities replaced by the supporting information's
+    viscosities, with the old column names still attached. No numeric check can
+    see that afterwards, because the values are all genuinely present in a
+    parsed cell. So it is caught structurally, here.
+    """
+    findings: list[dict] = []
+    known = set(t["table_id"] for t in workspace.tables())
+    registered = set(workspace.source_ids())
+
+    for table_id in workspace.mapped_tables():
+        if table_id in known:
+            continue
+        source_id = workspace.source_of_table(table_id)
+        findings.append(
+            {
+                "table": table_id,
+                "issue": "mapped, but no such table exists"
+                + (
+                    f"; its source {source_id!r} is not registered"
+                    if source_id and source_id not in registered
+                    else " in any registered source"
+                ),
+            }
+        )
+
+    unmapped_sources = [
+        s.source_id
+        for s in workspace.sources()
+        if s.n_tables and not any(m.startswith(f"{s.source_id}_") for m in workspace.mapped_tables())
+    ]
+    detail = f"{len(workspace.mapped_tables())} mapping(s) over {len(registered)} source(s)"
+    if unmapped_sources and not findings:
+        detail += f"; nothing mapped from {unmapped_sources} yet"
+    return CheckResult("sources", not findings, detail, findings)
 
 
 # ---------------------------------------------------------------------------
@@ -314,6 +399,7 @@ def run_all(
     """Run every check and summarise. ``passed`` is the gate for publishing."""
     results = [
         check_validator(document, allow_external=allow_external),
+        check_sources(workspace),
         check_round_trip(workspace, document),
         check_declared_values(workspace, document),
         check_anchors(workspace),

@@ -29,6 +29,28 @@ _TD = re.compile(r"<t[dh][^>]*>(.*?)</t[dh]>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 _LATEX_JUNK = ("mathbf", "mathrm", "mathit", "left", "right", "text")
 
+#: Inline math, which MinerU's formula recogniser emits for numbers in tables.
+_MATH = re.compile(r"\$(.+?)\$", re.S)
+#: A LaTeX control word: ``\pm``, ``\rho``, ``\begin`` …
+_COMMAND = re.compile(r"\\([a-zA-Z]+)")
+#: Whitespace between the pieces of one number, inside math mode only.
+_SPLIT_NUMBER = re.compile(r"(?<=[\d.])\s+(?=[\d.])")
+
+#: LaTeX names for characters that carry meaning in a thermophysical table.
+#: Everything not listed is dropped as markup rather than guessed at.
+_SYMBOLS = {
+    "pm": "±", "mp": "∓", "times": "×", "cdot": "·", "percent": "%",
+    "circ": "°", "degree": "°", "approx": "≈", "sim": "~",
+    "leq": "≤", "geq": "≥", "neq": "≠", "infty": "∞", "pm0": "±",
+    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε",
+    "zeta": "ζ", "eta": "η", "theta": "θ", "iota": "ι", "kappa": "κ",
+    "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "rho": "ρ",
+    "sigma": "σ", "tau": "τ", "upsilon": "υ", "phi": "φ", "chi": "χ",
+    "psi": "ψ", "omega": "ω",
+    "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ",
+    "Pi": "Π", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+}
+
 
 class ParseError(RuntimeError):
     """The PDF could not be parsed."""
@@ -70,8 +92,37 @@ class ParsedDocument:
     source_hash: str
 
 
+def _demath(match: re.Match) -> str:
+    """Render one ``$…$`` span as plain text.
+
+    MinerU runs table cells through a formula recogniser, which returns LaTeX
+    even for ordinary numbers: ``416.0 ± 2.4`` comes back as
+    ``$4 1 6 . 0 \\pm 2 . 4$``. Left alone the cell is not a number and the whole
+    column reads as missing.
+
+    Rejoining the digits is only safe *inside* math mode, where whitespace
+    separates LaTeX tokens and carries no meaning. Outside it, a space between
+    two numbers may well separate two numbers, and closing that gap would
+    invent a value — so this deliberately does nothing there.
+    """
+    body = match.group(1)
+    body = _COMMAND.sub(lambda m: _SYMBOLS.get(m.group(1), " "), body)
+    body = body.replace("{", " ").replace("}", " ").replace("^", "^").replace("$", "")
+    body = re.sub(r"\s+", " ", body)
+    # ``4 1 6 . 0`` -> ``416.0``; applied repeatedly since each pass joins one gap.
+    previous = None
+    while previous != body:
+        previous, body = body, _SPLIT_NUMBER.sub("", body)
+    return f" {body.strip()} "
+
+
 def clean_latex(text: str) -> str:
-    """Strip the LaTeX/MathML wrapping parsers emit (``$\\mathbf{AC}$`` → ``AC``)."""
+    """Strip the LaTeX/MathML wrapping parsers emit (``$\\mathbf{AC}$`` → ``AC``).
+
+    Inline math is rendered first (see :func:`_demath`), so a number that the
+    formula recogniser spaced out comes back as a number.
+    """
+    text = _MATH.sub(_demath, text)
     text = re.sub(r"[\\${}]", "", text)
     for junk in _LATEX_JUNK:
         text = text.replace(junk, "")
@@ -196,11 +247,19 @@ def _caption(block: dict) -> str:
 
 
 def table_cells(block: dict) -> list[list[str]]:
-    """Parse a table block's HTML body into row-major string cells."""
+    """Parse a table block's HTML body into row-major string cells.
+
+    Inline math is rendered to plain text, because MinerU returns LaTeX for
+    perfectly ordinary numbers and a column of ``$4 1 6 . 0 \\pm 2 . 4$`` reads
+    as entirely missing. That is a decoding step, not a correction: no digit is
+    added, removed or reordered.
+    """
     body = block.get("table_body", "") or ""
     rows: list[list[str]] = []
     for tr in _TR.findall(body):
-        rows.append([html.unescape(_TAG.sub("", cell)).strip() for cell in _TD.findall(tr)])
+        rows.append(
+            [clean_latex(html.unescape(_TAG.sub("", cell))) for cell in _TD.findall(tr)]
+        )
     return [r for r in rows if any(c for c in r)]
 
 

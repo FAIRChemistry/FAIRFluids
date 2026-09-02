@@ -33,27 +33,77 @@ mcp = FastMCP("fairfluids-pdf")
 
 
 @mcp.tool()
-def ingest_pdf(pdf_path: str, name: Optional[str] = None) -> dict:
-    """Parse a PDF into a new workspace with MinerU. Start here.
+def ingest_pdf(
+    pdf_path: str,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+) -> dict:
+    """Parse a PDF into a workspace with MinerU. Start here.
 
     Runs locally — nothing leaves the machine. Produces the markdown that all
     later quotes are checked against, and one CSV per detected table.
 
+    **A paper is often two files.** The article carries the methods, compounds
+    and citation; the supporting information usually carries the measurement
+    tables. Put both in the *same* workspace under different ``source`` ids, so
+    they share one citation and one set of compounds while each keeps its own
+    text, tables and content hash::
+
+        ingest_pdf("paper.pdf",  name="wang2024")                 # -> source "paper"
+        ingest_pdf("paper_si.pdf", name="wang2024", source="si")  # -> source "si"
+
+    Table ids are prefixed with their source (``si_t1``), so the two files
+    cannot collide.
+
     Args:
-        pdf_path: Path to the PDF (main text or SI).
-        name: Workspace name; defaults to the file stem.
+        pdf_path: Path to the PDF.
+        name: Workspace name; defaults to the file stem. Use the *same* name for
+            an article and its supporting information.
+        source: Slot for this file. Defaults to ``paper`` for the first file in
+            a workspace; required for any further file.
+        label: Human description, e.g. "supporting information".
+        replace: Re-parse an already-registered source. Its mappings are dropped,
+            since a re-parse may move the columns they name.
     """
-    return pipeline.ingest_pdf(pdf_path, name=name)
+    return pipeline.ingest_pdf(
+        pdf_path, name=name, source=source, label=label, replace=replace
+    )
 
 
 @mcp.tool()
-def register_parsed(content_list_path: str, name: Optional[str] = None) -> dict:
+def register_parsed(
+    content_list_path: str,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+) -> dict:
     """Register a MinerU ``*_content_list.json`` produced elsewhere.
 
     Use instead of :func:`ingest_pdf` when MinerU was run separately or its
-    output is cached.
+    output is cached. Same ``source`` semantics.
     """
-    return pipeline.register_parsed(content_list_path, name=name)
+    return pipeline.register_parsed(
+        content_list_path, name=name, source=source, label=label, replace=replace
+    )
+
+
+@mcp.tool()
+def list_sources(name: str) -> dict:
+    """The files a workspace was built from, and what each contributed.
+
+    Check this when measurements seem to be missing: they are frequently only
+    in the supporting information, which may not have been registered yet.
+    """
+    return pipeline.list_sources(name)
+
+
+@mcp.tool()
+def drop_source(name: str, source: str) -> dict:
+    """Remove one parsed file, together with its tables and mappings."""
+    return pipeline.drop_source(name, source)
 
 
 @mcp.tool()
@@ -67,9 +117,13 @@ def workspace_status(name: Optional[str] = None) -> dict:
 
 
 @mcp.tool()
-def list_tables(name: str) -> dict:
-    """List the parsed tables of a workspace, and which are already mapped."""
-    return pipeline.list_tables(name)
+def list_tables(name: str, source: Optional[str] = None) -> dict:
+    """List the parsed tables of a workspace, and which are already mapped.
+
+    Covers every registered file unless ``source`` narrows it to one. Table ids
+    carry their source as a prefix (``paper_t1``, ``si_t1``).
+    """
+    return pipeline.list_tables(name, source=source)
 
 
 @mcp.tool()
@@ -83,19 +137,26 @@ def describe_table(name: str, table_id: str, max_rows: int = 20) -> dict:
 
 
 @mcp.tool()
-def read_source(name: str, start: int = 0, length: int = 4000) -> dict:
-    """Read a slice of the parsed text — the exact wording quotes must match."""
-    return pipeline.read_source(name, start=start, length=length)
+def read_source(
+    name: str, source: Optional[str] = None, start: int = 0, length: int = 4000
+) -> dict:
+    """Read a slice of one parsed file — the exact wording quotes must match.
+
+    Defaults to the primary file; pass ``source="si"`` for the supporting
+    information.
+    """
+    return pipeline.read_source(name, source=source, start=start, length=length)
 
 
 @mcp.tool()
-def find_in_source(name: str, query: str) -> dict:
-    """Find a phrase in the parsed text, to copy a quote exactly.
+def find_in_source(name: str, query: str, source: Optional[str] = None) -> dict:
+    """Find a phrase across the parsed files, to copy a quote exactly.
 
     Use this before :func:`register_extraction` when unsure of the wording: a
-    quote that is not in the source is refused.
+    quote that is not in the source is refused. Each hit names the file it is
+    in, so the fact can be attributed to the article or its SI correctly.
     """
-    return pipeline.find_in_source(name, query)
+    return pipeline.find_in_source(name, query, source=source)
 
 
 @mcp.tool()
@@ -148,6 +209,7 @@ def register_extraction(
     kind: str,
     payload: dict,
     quote: str,
+    source: Optional[str] = None,
     page: Optional[int] = None,
     section: Optional[str] = None,
     extractor: Optional[str] = None,
@@ -163,11 +225,16 @@ def register_extraction(
     exactly — a paraphrase, a translation or an altered value is refused. Use
     :func:`find_in_source` to copy the wording.
 
+    All registered files are searched. Which one the quote was found in is
+    recorded on the fragment, so a method stated in the supporting information
+    is attributed there rather than to the article.
+
     Args:
         name: Workspace name.
         kind: Which kind of fact this is.
         payload: The fields for that kind.
         quote: Verbatim supporting text from the paper.
+        source: Restrict the search to one file, if you know which states it.
         page: 1-based page number, if known.
         section: Section heading, if known.
         extractor: Your model identifier, recorded as provenance.
@@ -175,7 +242,8 @@ def register_extraction(
     """
     return pipeline.register_extraction(
         name, kind, payload, quote,
-        page=page, section=section, extractor=extractor, confidence=confidence,
+        source=source, page=page, section=section,
+        extractor=extractor, confidence=confidence,
     )
 
 

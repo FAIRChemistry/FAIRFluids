@@ -144,6 +144,36 @@ def verify_quote(
     )
 
 
+def verify_across(
+    quote: str,
+    sources: dict[str, str],
+    *,
+    threshold: float = DEFAULT_THRESHOLD,
+    min_chars: int = MIN_QUOTE_CHARS,
+) -> tuple[Optional[str], AnchorResult]:
+    """Find *quote* among several parsed files, returning which one holds it.
+
+    A paper is often an article plus its supporting information, and a fact may
+    be stated in either. Searching all of them and *recording which one matched*
+    keeps the provenance specific: "supporting information, page 3" rather than
+    an anonymous "somewhere in the submission".
+
+    On failure the best near-miss across all sources is returned, so the reason
+    still names what the source actually says.
+    """
+    if not sources:
+        return None, AnchorResult(False, 0.0, "the workspace has no parsed source yet")
+
+    best_id, best = None, AnchorResult(False, 0.0, "the parsed source is empty")
+    for source_id, text in sources.items():
+        result = verify_quote(quote, text, threshold=threshold, min_chars=min_chars)
+        if result.verified:
+            return source_id, result
+        if result.score > best.score or best_id is None:
+            best_id, best = source_id, result
+    return None, best
+
+
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 

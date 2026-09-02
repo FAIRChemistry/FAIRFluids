@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 from typing import Any, Optional
 
 from fairfluids.export.roundtrip import merge_documents
@@ -104,6 +105,7 @@ def assemble(workspace: Workspace, *, document_id: Optional[str] = None) -> dict
 
         data = json.loads(doc.model_dump_json(by_alias=True, exclude_none=True))
         _namespace_ids(data, table_id)
+        _stamp_source(data, workspace, table_id)
         per_table.append(data)
 
     merged = merge_documents(per_table)
@@ -139,6 +141,29 @@ def _namespace_ids(doc: dict, table_id: str) -> None:
             series["seriesID"] = f"{table_id}_{series['seriesID']}"
             for point in series.get("datapoint", []) or []:
                 point["datapointID"] = f"{table_id}_{point['datapointID']}"
+
+
+def _stamp_source(doc: dict, workspace: Workspace, table_id: str) -> None:
+    """Record on each dataset which file its numbers were read from.
+
+    A paper and its supporting information are different artifacts with
+    different hashes, and the measurements are frequently only in the second
+    one. ``Curation`` is overridable per DataSet precisely so a document
+    assembled from several files can stay honest about which is which; the
+    document-level record names the article.
+    """
+    source_id = workspace.source_of_table(table_id)
+    source = workspace.get_source(source_id) if source_id else None
+    if source is None:
+        return
+    for dataset in doc.get("dataset", []) or []:
+        curation = dict(dataset.get("curation") or {})
+        curation["sourceHash"] = source.sha256
+        curation["description"] = (
+            f"table {table_id} of {source.label or source.source_id}"
+            + (f" ({Path(source.path).name})" if source.path else "")
+        )
+        dataset["curation"] = curation
 
 
 def _apply_authors(doc: dict, citation: Optional[dict]) -> None:
@@ -190,21 +215,29 @@ def _curation(workspace: Workspace) -> dict:
     verified = [f for f in fragments if f.review == "verified"]
     extractors = sorted({f.extractor for f in fragments if f.extractor})
     scores = [f.confidence for f in fragments if f.confidence is not None]
+    sources = workspace.sources()
+    primary = sources[0] if sources else None
+
+    # The document-level hash is the article's; each dataset carries the hash of
+    # the file its own numbers came from (see _stamp_source), because a single
+    # string cannot honestly stand for two artifacts.
+    described = ", ".join(f"{s.source_id} ({s.n_tables} table(s))" for s in sources)
 
     return {
         "extractionMethod": "llm_extracted",
         "tool": "fairfluids.mcp" + (f" ({', '.join(extractors)})" if extractors else ""),
         "toolVersion": _version(),
         "date": date.today().isoformat(),
-        "sourceHash": workspace.source.get("sha256"),
+        "sourceHash": primary.sha256 if primary else None,
         # Only a human (or the full check suite) may promote this further.
         "reviewStatus": "human_reviewed"
         if fragments and len(verified) == len(fragments)
         else "unreviewed",
         "confidence": round(sum(scores) / len(scores), 3) if scores else None,
         "description": (
-            f"{len(workspace.mapped_tables())} table(s) mapped, "
-            f"{len(fragments)} fragment(s) extracted, {len(verified)} verified."
+            f"{len(workspace.mapped_tables())} table(s) mapped from {len(sources)} source(s)"
+            + (f" [{described}]" if described else "")
+            + f", {len(fragments)} fragment(s) extracted, {len(verified)} verified."
         ),
     }
 

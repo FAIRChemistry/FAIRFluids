@@ -113,6 +113,26 @@ composition:
   entry: {water: 0.2, glycerol: 0.8}
 ```
 
+### Uncertainty printed in the cell
+
+Published tables rarely give the uncertainty its own column — they print
+`1.3486 ± 0.0003` in one cell. Say so, and the split happens in code:
+
+```yaml
+columns:
+  "rho / g cm-3": {role: output, quantity: density, unit: g/cm3,
+                   inline_uncertainty: true}
+```
+
+Both numbers still come out of the cell; the mapping only says how the cell is
+written. `±`, `+/-` and `+-` are all recognised, and a cell without one is read
+as a plain value with no uncertainty.
+
+The kind of uncertainty defaults to *standard*, which is what most tables
+report. Set `uncertainty_type` to `expanded`, `combined` or `standard_deviation`
+only when the paper states which it means — guessing here would put a number in
+the document that the source does not support.
+
 ## Mixtures of any order
 
 Nothing in the engine is binary-specific. A mixture has as many

@@ -640,3 +640,79 @@ def test_an_unknown_quantity_suggests_the_right_one():
     spec["columns"]["density"]["quantity"] = "densty"
     with pytest.raises(TabularIngestError, match="Did you mean density"):
         build_document(WIDE_BY_COMPOSITION, spec)
+
+
+# ---------------------------------------------------------------------------
+# Uncertainty printed inside the cell
+# ---------------------------------------------------------------------------
+
+# How real papers print it. Splitting this in code keeps the rule that no
+# measured number is retyped: the mapping only says the column is written this
+# way, and both parts come out of the cell.
+PUBLISHED = pd.DataFrame(
+    {
+        "sample": ["BETCl:GA", "BETCl:MEG", "BETCl:GLY"],
+        "rho": ["1.3486 ± 0.0003", "1.1371 ± 0.0005", "1.2533 ± 0.0005"],
+        "eta": ["416.0 ± 2.4", "24.0 ± 0.5", "662.0 ± 9.9"],
+    }
+)
+
+INLINE_SPEC = {
+    "compounds": {"betcl": {}},
+    "series": {"key": ["sample"]},
+    "columns": {
+        "sample": {"role": "series_key"},
+        "rho": {"role": "output", "quantity": "density", "unit": "g/cm3",
+                "inline_uncertainty": True},
+        "eta": {"role": "output", "quantity": "viscosity", "unit": "mPa.s",
+                "inline_uncertainty": True},
+    },
+}
+
+
+def test_a_value_and_its_uncertainty_are_split_out_of_one_cell():
+    doc = build_document(PUBLISHED, INLINE_SPEC)
+    values = {
+        s.description: {v.dimensionID: (v.value, v.uncertainty.value) for v in
+                        s.datapoint[0].outputValue}
+        for s in doc.dataset[0].series
+    }
+    assert values["sample=BETCl:GA"]["density"] == (1.3486, 0.0003)
+    assert values["sample=BETCl:GA"]["viscosity"] == (416.0, 2.4)
+    assert values["sample=BETCl:GLY"]["viscosity"] == (662.0, 9.9)
+
+
+def test_the_uncertainty_kind_defaults_to_standard_and_can_be_stated():
+    doc = build_document(PUBLISHED, INLINE_SPEC)
+    assert doc.dataset[0].series[0].datapoint[0].outputValue[0].uncertainty.type.value == (
+        "standard_uncertainty"
+    )
+
+    spec = json.loads(json.dumps(INLINE_SPEC))
+    spec["columns"]["rho"]["uncertainty_type"] = "expanded"
+    doc = build_document(PUBLISHED, spec)
+    assert doc.dataset[0].series[0].datapoint[0].outputValue[0].uncertainty.type.value == (
+        "expanded_uncertainty"
+    )
+
+
+def test_an_unknown_uncertainty_kind_is_refused():
+    spec = json.loads(json.dumps(INLINE_SPEC))
+    spec["columns"]["rho"]["uncertainty_type"] = "vibes"
+    with pytest.raises(TabularIngestError, match="unknown uncertainty_type"):
+        build_document(PUBLISHED, spec)
+
+
+def test_a_cell_without_a_pm_is_still_read_as_a_plain_value():
+    df = PUBLISHED.copy()
+    df.loc[0, "rho"] = "1.3486"
+    doc = build_document(df, INLINE_SPEC)
+    density = doc.dataset[0].series[0].datapoint[0].outputValue[0]
+    assert density.value == 1.3486 and density.uncertainty is None
+
+
+def test_declaring_both_uncertainty_forms_is_refused():
+    spec = json.loads(json.dumps(INLINE_SPEC))
+    spec["columns"]["rho"]["uncertainty"] = "eta"
+    with pytest.raises(ValueError, match="not both"):
+        build_document(PUBLISHED, spec)

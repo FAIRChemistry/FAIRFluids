@@ -57,6 +57,18 @@ class ColumnSpec(BaseModel):
     uncertainty: Optional[str] = Field(
         default=None, description="Name of the column holding this column's uncertainty."
     )
+    inline_uncertainty: bool = Field(
+        default=False,
+        description="Cells hold 'value ± uncertainty' in one field, as published "
+        "tables usually print them. The split is done in code; do not retype "
+        "the parts into separate columns.",
+    )
+    uncertainty_type: Optional[str] = Field(
+        default=None,
+        description="What the reported uncertainty means: 'standard', 'expanded', "
+        "'combined' or 'repeatability'. Only set it if the paper says which — the "
+        "default records it as standard, which is what most tables report.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "ColumnSpec":
@@ -66,6 +78,11 @@ class ColumnSpec(BaseModel):
             raise ValueError(f"role={self.role!r} needs a `unit` (UCUM code)")
         if self.role == "composition" and not self.compound:
             raise ValueError("role='composition' needs a `compound`")
+        if self.inline_uncertainty and self.uncertainty:
+            raise ValueError(
+                "set either `uncertainty` (a separate column) or `inline_uncertainty` "
+                "(one cell holding both), not both"
+            )
         return self
 
 

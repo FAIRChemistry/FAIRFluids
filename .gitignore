@@ -23,3 +23,9 @@ fairfluids-neo4j/batch-runs/
 # Semantics build cache
 semantics/.qudt_cache/
 src/fairfluids/semantics/.qudt_cache/
+
+# Test papers: publisher PDFs, not redistributable
+papers/
+
+# MCP extraction workspaces (parsed PDFs, MinerU output)
+workspaces/

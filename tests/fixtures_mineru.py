@@ -64,6 +64,41 @@ DENSITY_ROWS = [
 ]
 
 
+#: The supporting information: the methods are in the article, the measurements
+#: are here. This split is the normal shape of a JCED-style paper.
+SI_APPARATUS = (
+    "Viscosities were determined with an Anton Paar MCR 302 rotational "
+    "rheometer using a cone-plate geometry, with a combined standard "
+    "uncertainty of 2 % of the reported value."
+)
+
+VISCOSITY_ROWS = [
+    ["T / K", "x1 = 0.25", "x1 = 0.20"],
+    ["293.15", "376.2", "412.8"],
+    ["303.15", "198.4", "221.5"],
+    ["313.15", "115.7", "128.3"],
+]
+
+
+def si_content_list(path: Path) -> Path:
+    """A supporting-information file holding the viscosity table."""
+    blocks = [
+        text_block("Supporting Information", level=1),
+        text_block(
+            "Density of choline chloride/glycerol deep eutectic solvents", level=2
+        ),
+        text_block("S2. Viscosity measurements", level=2, page=0),
+        text_block(SI_APPARATUS, page=0),
+        table_block(
+            "Table S1. Viscosities eta (mPa s) of ChCl/glycerol at x1 = 0.25 and 0.20.",
+            VISCOSITY_ROWS,
+            page=0,
+        ),
+    ]
+    path.write_text(json.dumps(blocks, indent=1), encoding="utf-8")
+    return path
+
+
 def content_list(path: Path) -> Path:
     """Write a small but realistically shaped MinerU content list."""
     blocks = [

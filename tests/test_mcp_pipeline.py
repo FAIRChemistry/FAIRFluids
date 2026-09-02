@@ -73,7 +73,7 @@ def parsed(tmp_path):
 
 @pytest.fixture
 def mapped(parsed):
-    assert "error" not in p.map_table(WS, "t1", DENSITY_SPEC, root=parsed)
+    assert "error" not in p.map_table(WS, "paper_t1", DENSITY_SPEC, root=parsed)
     return parsed
 
 
@@ -94,14 +94,14 @@ def extracted(mapped):
 
 def test_parsing_produces_markdown_and_one_csv_per_table(parsed):
     ws = Workspace.open(WS, root=parsed)
-    assert "Karl Fischer" in ws.markdown
-    csv = ws.table_csv_path("t1")
+    assert "Karl Fischer" in ws.markdown("paper")
+    csv = ws.table_csv_path("paper_t1")
     assert csv.exists()
     assert csv.read_text().splitlines()[0] == "T / K,x1 = 0.25,x1 = 0.20"
 
 
 def test_describe_table_shows_the_surrounding_text(parsed):
-    described = p.describe_table(WS, "t1", root=parsed)
+    described = p.describe_table(WS, "paper_t1", root=parsed)
     assert described["header"] == ["T / K", "x1 = 0.25", "x1 = 0.20"]
     assert "Densities were measured" in described["context"]
 
@@ -118,7 +118,7 @@ def test_status_lists_what_is_missing(parsed):
 
 
 def test_a_wide_table_becomes_one_series_per_mixture(mapped):
-    result = p.map_table(WS, "t1", DENSITY_SPEC, root=mapped)
+    result = p.map_table(WS, "paper_t1", DENSITY_SPEC, root=mapped)
     assert result["n_series"] == 2
     assert result["n_datapoints"] == 6
 
@@ -126,14 +126,14 @@ def test_a_wide_table_becomes_one_series_per_mixture(mapped):
 def test_a_broken_mapping_is_refused_and_not_stored(parsed):
     spec = json.loads(json.dumps(DENSITY_SPEC))
     spec["columns"]["density"]["quantity"] = "not_a_quantity"
-    result = p.map_table(WS, "t1", spec, root=parsed)
+    result = p.map_table(WS, "paper_t1", spec, root=parsed)
     assert "error" in result
     assert not Workspace.open(WS, root=parsed).mapped_tables()
 
 
 def test_a_mapping_may_name_compounds_before_they_are_described(parsed):
     # compound identity arrives as fragments later; the two steps are independent
-    assert "error" not in p.map_table(WS, "t1", DENSITY_SPEC, root=parsed)
+    assert "error" not in p.map_table(WS, "paper_t1", DENSITY_SPEC, root=parsed)
 
 
 # ---------------------------------------------------------------------------
@@ -282,7 +282,7 @@ def test_a_mistyped_header_reading_is_caught(parsed):
         "mole_fraction(chcl)": 0.35,  # the header says 0.25
         "mole_fraction(glycerol)": 0.65,
     }
-    p.map_table(WS, "t1", spec, root=parsed)
+    p.map_table(WS, "paper_t1", spec, root=parsed)
     result = check_declared_values(Workspace.open(WS, root=parsed), {})
     assert not result.passed
     assert "0.35" in result.findings[0]["issue"]
