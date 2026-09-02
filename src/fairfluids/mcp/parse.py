@@ -280,5 +280,13 @@ def parse_pdf(
     pdf = Path(pdf).expanduser().resolve()
     if not pdf.exists():
         raise ParseError(f"PDF not found: {pdf}")
+    if pdf.suffix.lower() != ".pdf":
+        raise ParseError(
+            f"{pdf.name} is not a PDF. MinerU reads PDFs; for a Word supporting "
+            "information, convert it first — `pandoc file.docx -t markdown` keeps "
+            "real Word tables as tables, which is better than rendering to PDF and "
+            "recognising the layout again. Many Elsevier .docx supplements hold only "
+            "figures, in which case there is nothing tabular to ingest."
+        )
     content_list = run_mineru(pdf, work_dir, backend=backend, device=device, lang=lang)
     return read_content_list(content_list, source_hash=sha256_of(pdf))

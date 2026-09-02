@@ -130,6 +130,38 @@ round trip cannot see it — the values really are in a parsed cell.
 If `workspace_status` lists a source with tables but none mapped, that is usually
 the SI, and usually where the measurements are.
 
+### What a sample *is*, when the paper says it elsewhere
+
+A measurement table names its samples and leaves it at that: "BETCl⁻:GLY,
+1.2533 g/cm³". Which compounds that is, and at which ratio, sits in a
+formulation table pages earlier. Join the two and let code do the arithmetic:
+
+```json
+{
+  "lookup": {"table": "paper_t1", "on": "NADES",
+             "columns": ["HBA", "HBD", "Molar ratio (HBA: HBD)"]},
+  "compound_names": {"Betaine hydrochloride": "betcl",
+                     "Glycerol (propane-1,2,3- triol)": "gly"},
+  "columns": {
+    "Molar ratio (HBA: HBD)": {"role": "composition_ratio",
+                               "component_columns": ["HBA", "HBD"]}
+  }
+}
+```
+
+`map_table` reports the mole fractions it derived, per series, so the conversion
+is reviewed rather than trusted. See [`tabular-ingest.md`](tabular-ingest.md)
+for the rules the join refuses to bend.
+
+### Word supporting information
+
+MinerU reads PDFs, and `ingest_pdf` refuses anything else rather than failing
+obscurely. If a `.docx` supplement holds real Word tables, `pandoc file.docx -t
+markdown` keeps them *as tables* — better than rendering to PDF and recognising
+the layout again, which throws away structure the file already has. Check first
+whether there is anything tabular in it at all: Elsevier `mmc*.docx` supplements
+are frequently figures only.
+
 ### Mapping a published table
 
 Publication tables are usually *wide*: one column per composition, with the

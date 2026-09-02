@@ -33,9 +33,13 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .lookup import LookupSpec
 from .reshape import ReshapeSpec
 
-Role = Literal["input", "output", "composition", "series_key", "uncertainty", "ignore"]
+Role = Literal[
+    "input", "output", "composition", "composition_ratio",
+    "series_key", "uncertainty", "ignore",
+]
 
 
 class ColumnSpec(BaseModel):
@@ -69,6 +73,18 @@ class ColumnSpec(BaseModel):
         "'combined' or 'repeatability'. Only set it if the paper says which — the "
         "default records it as standard, which is what most tables report.",
     )
+    components: Optional[list[str]] = Field(
+        default=None,
+        description="For role='composition_ratio': the compoundID at each position "
+        "of the ratio, in order. '1:8' with [betcl, gly] means one part betcl to "
+        "eight parts glycerol.",
+    )
+    component_columns: Optional[list[str]] = Field(
+        default=None,
+        description="For role='composition_ratio' when the components differ per "
+        "row: the columns holding their names, in the ratio's order. The names are "
+        "resolved to compoundIDs through the mapping's `compound_names` block.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "ColumnSpec":
@@ -78,6 +94,18 @@ class ColumnSpec(BaseModel):
             raise ValueError(f"role={self.role!r} needs a `unit` (UCUM code)")
         if self.role == "composition" and not self.compound:
             raise ValueError("role='composition' needs a `compound`")
+        if self.role == "composition_ratio":
+            if bool(self.components) == bool(self.component_columns):
+                raise ValueError(
+                    "role='composition_ratio' needs either `components` (the same "
+                    "compounds in every row) or `component_columns` (their names "
+                    "read per row), and not both"
+                )
+        elif self.components or self.component_columns:
+            raise ValueError(
+                "`components`/`component_columns` only apply to "
+                "role='composition_ratio'"
+            )
         if self.inline_uncertainty and self.uncertainty:
             raise ValueError(
                 "set either `uncertainty` (a separate column) or `inline_uncertainty` "
@@ -201,6 +229,12 @@ class TableSpec(BaseModel):
     series: SeriesSpec = Field(default_factory=SeriesSpec)
     method: Optional[MethodSpec] = None
     compounds: dict[str, CompoundSpec] = Field(default_factory=dict)
+    compound_names: dict[str, str] = Field(
+        default_factory=dict,
+        description="Compound names as *printed in the table* → compoundID, e.g. "
+        "{'Glycolic acid (hydroxyacetic acid)': 'ga'}. Needed when a "
+        "composition_ratio column reads its components from other columns.",
+    )
     columns: dict[str, ColumnSpec] = Field(default_factory=dict)
     constants: list[ConstantSpec] = Field(default_factory=list)
     composition: Optional[CompositionSpec] = None
@@ -209,6 +243,13 @@ class TableSpec(BaseModel):
         description="For a table whose header encodes a coordinate (one column per "
         "composition, say): melt it to long form before mapping. `columns` then "
         "describes the melted table, not the file's.",
+    )
+    lookup: Optional["LookupSpec"] = Field(
+        default=None,
+        description="Bring columns from another table of the same paper alongside "
+        "the measurements, matched on a shared sample label — the usual case being "
+        "a formulation table that states what each sample is. `columns` then "
+        "describes the joined table.",
     )
 
     # -- derived views ---------------------------------------------------
@@ -219,6 +260,10 @@ class TableSpec(BaseModel):
     @property
     def composition_columns(self) -> dict[str, ColumnSpec]:
         return self.by_role("composition")
+
+    @property
+    def ratio_columns(self) -> dict[str, ColumnSpec]:
+        return self.by_role("composition_ratio")
 
     @model_validator(mode="after")
     def _check(self) -> "TableSpec":
@@ -237,6 +282,28 @@ class TableSpec(BaseModel):
                     f"column {col!r} refers to compound {s.compound!r}, "
                     f"which is not declared in `compounds` ({sorted(self.compounds)})"
                 )
+            for cid in s.components or []:
+                if cid not in self.compounds:
+                    raise ValueError(
+                        f"column {col!r} names ratio component {cid!r}, "
+                        f"which is not declared in `compounds` ({sorted(self.compounds)})"
+                    )
+            for other in s.component_columns or []:
+                if other not in known:
+                    raise ValueError(
+                        f"column {col!r} reads its components from {other!r}, "
+                        "which is not in `columns`"
+                    )
+        unknown_names = set(self.compound_names.values()) - set(self.compounds)
+        if unknown_names:
+            raise ValueError(
+                f"`compound_names` maps to undeclared compound(s) {sorted(unknown_names)}"
+            )
+        if self.ratio_columns and self.composition_columns:
+            raise ValueError(
+                "the mapping gives both composition fractions and a composition "
+                "ratio — the schema allows exactly one encoding per fact"
+            )
         for c in self.constants:
             if c.compound and c.compound not in self.compounds:
                 raise ValueError(f"constant refers to undeclared compound {c.compound!r}")

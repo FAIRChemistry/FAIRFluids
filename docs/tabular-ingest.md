@@ -100,6 +100,7 @@ constants:
 | `input` | a state coordinate that varies down the table |
 | `output` | a measured property |
 | `composition` | one component's fraction; several make up a mixture |
+| `composition_ratio` | a molar ratio ("1:8"), converted to mole fractions in code |
 | `uncertainty` | the standard uncertainty of another column |
 | `series_key` | a sample label — distinct values are distinct samples |
 | `ignore` | carried in the file, not in the document |
@@ -112,6 +113,63 @@ composition:
   type: mole_fraction
   entry: {water: 0.2, glycerol: 0.8}
 ```
+
+### Composition given as a molar ratio
+
+Papers on eutectic solvents almost never print mole fractions. They print the
+ratio the mixture was prepared at — "BETCl:GLY 1:8". Converting is arithmetic
+(`x_i = r_i / Σr`), so it happens in code:
+
+```yaml
+columns:
+  "Molar ratio": {role: composition_ratio, components: [betcl, gly]}
+```
+
+`components` names the compound at each position of the ratio. Ratios of any
+order work — `1:4:2.5` with three components.
+
+This matters more than it looks. A mapping that declares `mole_fraction: 0.1111`
+states the result of a calculation that nobody can check against the paper; a
+mapping that declares "position one is betcl" states a claim the paper's
+formulation table either supports or does not.
+
+When the components differ per row — one column of hydrogen-bond acceptors, one
+of donors — read them from those columns instead, and say once what the printed
+names mean:
+
+```yaml
+compound_names:
+  "Betaine hydrochloride": betcl
+  "Glycerol (propane-1,2,3- triol)": gly
+columns:
+  HBA: {role: ignore}
+  HBD: {role: ignore}
+  "Molar ratio (HBA: HBD)": {role: composition_ratio,
+                             component_columns: [HBA, HBD]}
+```
+
+A name with no `compound_names` entry is an error listing it — deciding that
+"Glycolic acid (hydroxyacetic acid)" is the `ga` of the mapping is a judgement,
+and it stays with the person making it.
+
+### Joining the formulation table
+
+The measurements and the formulation are usually in *different* tables: one says
+"BETCl⁻:GLY, 1.2533 g/cm³", the other says what BETCl⁻:GLY is. Neither alone
+says what was measured. Join them on the sample label:
+
+```yaml
+lookup:
+  table: paper_t1                # another parsed table, or a CSV path
+  on: NADES                      # or "sample=NADES" if spelled differently
+  columns: [HBA, HBD, "Molar ratio (HBA: HBD)"]
+```
+
+`columns:` then describes the joined table. Labels match up to case and
+whitespace, because `BETCl⁻: GA` and `BETCl⁻:GA` are the same sample; everything
+else is refused. A label with no row in the other table, a label listed twice
+there, and a column that would overwrite a measurement column are all errors —
+each of them would otherwise make a composition quietly disappear.
 
 ### Uncertainty printed in the cell
 

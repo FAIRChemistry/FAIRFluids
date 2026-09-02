@@ -388,7 +388,7 @@ def map_table(
         return {"error": f"the mapping is not a valid TableSpec: {exc}"}
 
     try:
-        doc = build_document(read_csv(csv_path), spec)
+        doc = build_document(read_csv(csv_path), spec, related=_related_tables(workspace))
     except TabularIngestError as exc:
         return {"error": str(exc), "hint": "Correct the mapping and call map_table again."}
 
@@ -400,13 +400,38 @@ def map_table(
         "n_series": len(series),
         "n_datapoints": sum(len(s.datapoint) for s in series),
         "series": [
-            {"seriesID": s.seriesID, "description": s.description,
-             "n_datapoints": len(s.datapoint)}
+            {
+                "seriesID": s.seriesID,
+                "description": s.description,
+                "n_datapoints": len(s.datapoint),
+                # What the mapping *derived*, spelled out: a molar ratio turned
+                # into mole fractions is the one place the document says
+                # something the paper does not print, so it is shown for review.
+                "composition": _series_composition(s),
+            }
             for s in series[:preview]
         ],
         "next": "Map the remaining tables, register the citation/compounds/method "
                 "fragments, then call build_document.",
     }
+
+
+def _related_tables(workspace: Workspace) -> dict[str, Path]:
+    """The workspace's other parsed tables, for a `lookup` to join against."""
+    return {
+        t["table_id"]: workspace.table_csv_path(t["table_id"])
+        for t in workspace.tables()
+        if workspace.table_csv_path(t["table_id"]).exists()
+    }
+
+
+def _series_composition(series: Any) -> Optional[dict]:
+    for condition in series.condition or []:
+        if condition.composition and condition.composition.entry:
+            return {
+                e.compoundID: round(e.value, 6) for e in condition.composition.entry
+            }
+    return None
 
 
 def _with_placeholder_compounds(spec: Any) -> Any:

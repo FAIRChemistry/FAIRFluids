@@ -48,6 +48,12 @@ from fairfluids.core.lib import (
 )
 from fairfluids.core.precision import rounding_budget
 
+from .ratio import (
+    RatioError,
+    mole_fractions_from_ratio,
+    parse_ratio,
+    resolve_components,
+)
 from .spec import ColumnSpec, load_spec
 
 logger = logging.getLogger(__name__)
@@ -208,6 +214,48 @@ def _composition_for(
     return Composition(type=_FRACTION_KIND[kind], entry=entries)
 
 
+def _composition_from_ratios(
+    row: pd.Series, ratio_cols: dict[str, ColumnSpec], spec: Any, *, row_no: int
+) -> Optional[Composition]:
+    """Build a Composition from a molar ratio cell such as ``"1:8"``.
+
+    Papers on eutectic solvents state the ratio the mixture was prepared at,
+    not its mole fractions. Converting is arithmetic (``x_i = r_i / Σr``), so it
+    is done here rather than being typed into the mapping: a declared 0.1111 is
+    a calculation nobody can check against the paper, while a declared "position
+    one is betcl" is a claim the formulation table settles.
+    """
+    if not ratio_cols:
+        return None
+    if len(ratio_cols) > 1:
+        raise TabularIngestError(
+            f"row {row_no}: {sorted(ratio_cols)} are both composition ratios; "
+            "one mixture has one ratio"
+        )
+
+    col, s = next(iter(ratio_cols.items()))
+    where = f"row {row_no}, column {col!r}"
+    try:
+        parts = parse_ratio(row.get(col))
+        if s.components:
+            components = list(s.components)
+        else:
+            names = [row.get(c) for c in s.component_columns or []]
+            components = resolve_components(names, spec.compound_names, where=where)
+        fractions = mole_fractions_from_ratio(parts, components)
+    except RatioError as exc:
+        raise TabularIngestError(f"{where}: {exc}") from exc
+
+    entries = [
+        CompositionEntry(compoundID=cid, value=value)
+        for cid, value in fractions.items()
+        if value > 0  # absence encodes zero (design principle 5)
+    ]
+    if not entries:
+        return None
+    return Composition(type=CompositionType.MOLE_FRACTION, entry=entries)
+
+
 def _check_closure(values: list[float], floor: float, *, where: str) -> None:
     """Fractions must sum to 1 within the precision they were reported at.
 
@@ -239,14 +287,37 @@ def build_document(
     *,
     source_path: Optional[Path] = None,
     composition_tolerance: float = 1e-6,
+    related: Optional[dict[str, Any]] = None,
 ) -> FAIRFluidsDocument:
     """Map *table* onto a :class:`FAIRFluidsDocument` using *spec*.
 
     Identifiers are derived from the mapping, not from row order, so ingesting
     the same table twice yields an identical document.
+
+    *related* holds the other tables of the same paper by id, for a ``lookup``
+    that pulls a sample's formulation alongside its measurements. A plain path
+    is resolved from disk, so the CSV path needs no extra plumbing.
     """
     spec = load_spec(spec)
     df = read_table(table)
+
+    if spec.lookup is not None:
+        # The formulation is joined on before anything else, so `columns` and
+        # `reshape` describe one table regardless of which file each part
+        # of it came from.
+        from .lookup import apply_lookup
+
+        other = (related or {}).get(spec.lookup.table)
+        try:
+            other = read_table(other if other is not None else spec.lookup.table)
+        except (OSError, ValueError) as exc:
+            raise TabularIngestError(
+                f"lookup names table {spec.lookup.table!r}, which could not be read: {exc}"
+            ) from exc
+        try:
+            df, _ = apply_lookup(df, other, spec.lookup)
+        except ValueError as exc:
+            raise TabularIngestError(str(exc)) from exc
 
     if spec.reshape is not None:
         # A wide table is melted first, so `columns` always describes one row per
@@ -268,6 +339,7 @@ def build_document(
     inputs = spec.by_role("input")
     outputs = spec.by_role("output")
     comp_cols = spec.composition_columns
+    ratio_cols = spec.ratio_columns
     if not outputs:
         raise TabularIngestError(
             "the mapping declares no output column — nothing is measured. "
@@ -380,6 +452,12 @@ def build_document(
     group_cols = list(spec.series.key)
     if not spec.series.in_situ:
         group_cols += [c for c in comp_cols if c not in group_cols]
+        # A different ratio — or the same ratio between different compounds —
+        # is a different prepared mixture, so it is a different sample.
+        for col, s in ratio_cols.items():
+            for c in [col, *(s.component_columns or [])]:
+                if c not in group_cols:
+                    group_cols.append(c)
 
     if group_cols:
         grouped = df.groupby(group_cols, dropna=False, sort=False)
@@ -392,11 +470,13 @@ def build_document(
         first = chunk.iloc[0]
         conditions = list(const_conditions)
         if not spec.series.in_situ:
-            comp = _fixed_composition(spec, composition_tolerance) or _composition_for(
-                first,
-                comp_cols,
-                row_no=int(chunk.index[0]) + 2,
-                tolerance=composition_tolerance,
+            row_no = int(chunk.index[0]) + 2
+            comp = (
+                _fixed_composition(spec, composition_tolerance)
+                or _composition_for(
+                    first, comp_cols, row_no=row_no, tolerance=composition_tolerance
+                )
+                or _composition_from_ratios(first, ratio_cols, spec, row_no=row_no)
             )
             if comp is not None:
                 conditions.append(Condition(conditionID="composition", composition=comp))

@@ -70,6 +70,14 @@ def assemble(workspace: Workspace, *, document_id: Optional[str] = None) -> dict
     system = _single(workspace, "system") or {}
     document_id = document_id or _document_id(workspace, citation)
 
+    # Every parsed table is available to a `lookup`: the formulation table that
+    # says what a sample is usually holds no measurements and is never mapped.
+    related = {
+        t["table_id"]: workspace.table_csv_path(t["table_id"])
+        for t in workspace.tables()
+        if workspace.table_csv_path(t["table_id"]).exists()
+    }
+
     per_table: list[dict] = []
     for table_id in mappings:
         spec = load_spec(workspace.mapping_path(table_id))
@@ -99,7 +107,7 @@ def assemble(workspace: Workspace, *, document_id: Optional[str] = None) -> dict
         if not csv_path.exists():
             raise AssemblyError(f"table {table_id!r} is mapped but its CSV is missing")
         try:
-            doc = build_document(read_table(csv_path), spec)
+            doc = build_document(read_table(csv_path), spec, related=related)
         except TabularIngestError as exc:
             raise AssemblyError(f"table {table_id!r}: {exc}") from exc
 

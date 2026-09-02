@@ -716,3 +716,141 @@ def test_declaring_both_uncertainty_forms_is_refused():
     spec["columns"]["rho"]["uncertainty"] = "eta"
     with pytest.raises(ValueError, match="not both"):
         build_document(PUBLISHED, spec)
+
+
+# ---------------------------------------------------------------------------
+# Molar ratios, and the formulation table that states them
+# ---------------------------------------------------------------------------
+
+# How a DES paper actually reports composition: the ratio it was prepared at,
+# in a formulation table, while the measurements sit in another one.
+FORMULATION = pd.DataFrame(
+    {
+        "NADES": ["BETCl⁻: GA", "BETCl⁻: MEG", "BETCl⁻: GLY"],
+        "HBA": ["Betaine hydrochloride"] * 3,
+        "HBD": [
+            "Glycolic acid (hydroxyacetic acid)",
+            "Ethylene glycol (ethane-1,2- diol)",
+            "Glycerol (propane-1,2,3- triol)",
+        ],
+        "Molar ratio (HBA: HBD)": ["1:8", "1:8", "1:8"],
+    }
+)
+
+MEASUREMENTS = pd.DataFrame(
+    {
+        "NADES": ["BETCl⁻:GA", "BETCl⁻:MEG", "BETCl⁻:GLY"],
+        "rho": [1.3486, 1.1371, 1.2533],
+    }
+)
+
+RATIO_SPEC = {
+    "lookup": {"table": "t1", "on": "NADES",
+               "columns": ["HBA", "HBD", "Molar ratio (HBA: HBD)"]},
+    "compounds": {"betcl": {}, "ga": {}, "meg": {}, "gly": {}},
+    "compound_names": {
+        "Betaine hydrochloride": "betcl",
+        "Glycolic acid (hydroxyacetic acid)": "ga",
+        "Ethylene glycol (ethane-1,2- diol)": "meg",
+        "Glycerol (propane-1,2,3- triol)": "gly",
+    },
+    "series": {"key": ["NADES"]},
+    "columns": {
+        "NADES": {"role": "series_key"},
+        "HBA": {"role": "ignore"},
+        "HBD": {"role": "ignore"},
+        "Molar ratio (HBA: HBD)": {"role": "composition_ratio",
+                                   "component_columns": ["HBA", "HBD"]},
+        "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+    },
+}
+
+
+def _compositions(doc):
+    out = {}
+    for s in doc.dataset[0].series:
+        comp = next((c.composition for c in s.condition if c.composition), None)
+        out[s.datapoint[0].outputValue[0].value] = (
+            {e.compoundID: round(e.value, 6) for e in comp.entry} if comp else None
+        )
+    return out
+
+
+def test_a_molar_ratio_becomes_mole_fractions():
+    doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    assert _compositions(doc) == {
+        1.3486: {"betcl": 0.111111, "ga": 0.888889},
+        1.1371: {"betcl": 0.111111, "meg": 0.888889},
+        1.2533: {"betcl": 0.111111, "gly": 0.888889},
+    }
+    assert validate(as_dict(doc)).ok()
+
+
+def test_a_ratio_of_more_than_two_components():
+    from fairfluids.ingest.tabular.ratio import mole_fractions_from_ratio
+
+    fracs = mole_fractions_from_ratio([1.0, 4.0, 2.5], ["betcl", "urea", "meg"])
+    assert sum(fracs.values()) == pytest.approx(1.0)
+    assert fracs["betcl"] == pytest.approx(1 / 7.5)
+    assert fracs["urea"] == pytest.approx(4 / 7.5)
+
+
+def test_the_ratio_and_the_components_must_line_up():
+    from fairfluids.ingest.tabular.ratio import RatioError, mole_fractions_from_ratio
+
+    with pytest.raises(RatioError, match="2 part.*3 component"):
+        mole_fractions_from_ratio([1.0, 8.0], ["a", "b", "c"])
+
+
+def test_an_unreadable_ratio_names_the_cell():
+    df = MEASUREMENTS.copy()
+    formulation = FORMULATION.copy()
+    formulation.loc[0, "Molar ratio (HBA: HBD)"] = "eutectic"
+    with pytest.raises(TabularIngestError, match="not a molar ratio"):
+        build_document(df, RATIO_SPEC, related={"t1": formulation})
+
+
+def test_a_component_name_with_no_compoundID_is_refused():
+    spec = json.loads(json.dumps(RATIO_SPEC))
+    del spec["compound_names"]["Glycerol (propane-1,2,3- triol)"]
+    with pytest.raises(TabularIngestError, match="no compoundID declared"):
+        build_document(MEASUREMENTS, spec, related={"t1": FORMULATION})
+
+
+# --- the join itself --------------------------------------------------------
+
+
+def test_the_join_tolerates_a_stray_space_in_the_label():
+    # The measurement table writes "BETCl⁻:GA", the formulation "BETCl⁻: GA".
+    doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    assert len(doc.dataset[0].series) == 3
+
+
+def test_a_sample_missing_from_the_formulation_table_is_refused():
+    # Silently dropping the composition is the failure worth preventing.
+    df = MEASUREMENTS.copy()
+    df.loc[0, "NADES"] = "BETCl⁻:XYZ"
+    with pytest.raises(TabularIngestError, match="BETCl⁻:XYZ"):
+        build_document(df, RATIO_SPEC, related={"t1": FORMULATION})
+
+
+def test_a_duplicated_label_in_the_formulation_table_is_refused():
+    formulation = pd.concat([FORMULATION, FORMULATION.iloc[[0]]], ignore_index=True)
+    with pytest.raises(TabularIngestError, match="more than once"):
+        build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": formulation})
+
+
+def test_a_lookup_may_not_overwrite_a_measurement_column():
+    spec = json.loads(json.dumps(RATIO_SPEC))
+    spec["lookup"]["columns"] = ["HBA", "HBD", "Molar ratio (HBA: HBD)"]
+    formulation = FORMULATION.rename(columns={"HBA": "rho"})
+    spec["lookup"]["columns"] = ["rho"]
+    with pytest.raises(TabularIngestError, match="would overwrite"):
+        build_document(MEASUREMENTS, spec, related={"t1": formulation})
+
+
+def test_fractions_and_a_ratio_cannot_both_be_given():
+    spec = json.loads(json.dumps(RATIO_SPEC))
+    spec["columns"]["x_betcl"] = {"role": "composition", "compound": "betcl"}
+    with pytest.raises(ValueError, match="exactly one encoding"):
+        build_document(MEASUREMENTS, spec, related={"t1": FORMULATION})
