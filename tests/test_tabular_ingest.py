@@ -768,11 +768,12 @@ RATIO_SPEC = {
 
 def _compositions(doc):
     out = {}
-    for s in doc.dataset[0].series:
-        comp = next((c.composition for c in s.condition if c.composition), None)
-        out[s.datapoint[0].outputValue[0].value] = (
-            {e.compoundID: round(e.value, 6) for e in comp.entry} if comp else None
-        )
+    for ds in doc.dataset:
+        for s in ds.series:
+            comp = next((c.composition for c in s.condition if c.composition), None)
+            out[s.datapoint[0].outputValue[0].value] = (
+                {e.compoundID: round(e.value, 6) for e in comp.entry} if comp else None
+            )
     return out
 
 
@@ -823,7 +824,7 @@ def test_a_component_name_with_no_compoundID_is_refused():
 def test_the_join_tolerates_a_stray_space_in_the_label():
     # The measurement table writes "BETCl⁻:GA", the formulation "BETCl⁻: GA".
     doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
-    assert len(doc.dataset[0].series) == 3
+    assert sum(len(ds.series) for ds in doc.dataset) == 3
 
 
 def test_a_sample_missing_from_the_formulation_table_is_refused():
@@ -854,3 +855,87 @@ def test_fractions_and_a_ratio_cannot_both_be_given():
     spec["columns"]["x_betcl"] = {"role": "composition", "compound": "betcl"}
     with pytest.raises(ValueError, match="exactly one encoding"):
         build_document(MEASUREMENTS, spec, related={"t1": FORMULATION})
+
+
+# ---------------------------------------------------------------------------
+# One table, several systems
+# ---------------------------------------------------------------------------
+
+
+def test_a_table_of_several_mixtures_gets_one_system_each():
+    # A System declares membership, and systemID sits on the DataSet. One system
+    # over all four compounds would name a fluid that was never prepared.
+    doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+
+    members = {s.systemID: {c.compoundID for c in s.component} for s in doc.system}
+    assert members == {
+        "sys_betcl_ga": {"betcl", "ga"},
+        "sys_betcl_meg": {"betcl", "meg"},
+        "sys_betcl_gly": {"betcl", "gly"},
+    }
+    assert {ds.systemID for ds in doc.dataset} == set(members)
+    assert validate(as_dict(doc)).ok()
+
+
+def test_every_component_of_a_system_is_actually_in_its_samples():
+    # The failure this prevents: a system listing compounds no sample contains.
+    doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    systems = {s.systemID: {c.compoundID for c in s.component} for s in doc.system}
+
+    for ds in doc.dataset:
+        for series in ds.series:
+            comp = next(c.composition for c in series.condition if c.composition)
+            assert {e.compoundID for e in comp.entry} == systems[ds.systemID]
+
+
+def test_the_compounds_stay_shared_across_the_systems():
+    # Splitting systems must not split the paper: one citation, one compound
+    # list, one document. betcl belongs to all three mixtures.
+    doc = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    assert {c.compoundID for c in doc.compound} == {"betcl", "ga", "meg", "gly"}
+    assert len(doc.stateSpace) == 1
+    assert {ds.stateSpaceID for ds in doc.dataset} == {"ss"}
+
+
+def test_one_mixture_at_many_states_stays_one_system():
+    # The ordinary case: same components, different amounts — one system.
+    doc = build_document(WIDE_BY_COMPOSITION, RESHAPE_SPEC)
+    assert [s.systemID for s in doc.system] == ["sys_chcl_glycerol"]
+    assert len(doc.dataset) == 1
+    assert len(doc.dataset[0].series) == 2
+
+
+def test_the_system_identifier_says_what_the_system_is():
+    # Two tables of one paper on the same mixture must merge onto one system,
+    # and two on different mixtures must not. A constant id did neither.
+    from fairfluids.export.roundtrip import merge_documents
+
+    same = build_document(WIDE_BY_COMPOSITION, RESHAPE_SPEC)
+    other = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    merged = merge_documents([as_dict(same), as_dict(other)])
+
+    ids = {s["systemID"] for s in merged["system"]}
+    assert ids == {"sys_chcl_glycerol", "sys_betcl_ga", "sys_betcl_meg", "sys_betcl_gly"}
+    assert len(merge_documents([as_dict(same), as_dict(same)])["system"]) == 1
+
+
+def test_a_table_without_composition_keeps_the_declared_system():
+    # Nothing distinguishes the samples, so nothing may be invented.
+    df = pd.DataFrame({"T [K]": [293.15, 303.15], "rho": [1.05, 1.04]})
+    spec = {
+        "compounds": {"water": {}, "glycerol": {}},
+        "columns": {
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        },
+    }
+    doc = build_document(df, spec)
+    assert [s.systemID for s in doc.system] == ["sys_water_glycerol"]
+    assert {c.compoundID for c in doc.system[0].component} == {"water", "glycerol"}
+
+
+def test_system_identifiers_do_not_depend_on_row_order():
+    reversed_rows = MEASUREMENTS.iloc[::-1].reset_index(drop=True)
+    a = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
+    b = build_document(reversed_rows, RATIO_SPEC, related={"t1": FORMULATION})
+    assert sorted(s.systemID for s in a.system) == sorted(s.systemID for s in b.system)

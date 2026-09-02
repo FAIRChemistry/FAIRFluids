@@ -124,6 +124,16 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
 - `CMP002` alle Entries > 0 (R2.2); kein Null-Compound explizit (R2.1).
 - `CMP003` genau ein gültiger `CompositionType` je Composition (R2.4).
 - `CMP004` `compoundID` ∈ System-Komponenten (R2.5).
+- `CMP005` **ein System = eine Mischung** (R2.5, Gegenrichtung zu CMP004) →
+  WARNING. Ein System, dessen Series-Mengen **unvergleichbar** sind (keine ist
+  Teilmenge der anderen), beschreibt mehrere Mischungen: drei DES unter einem
+  System über alle vier Verbindungen behaupten im einzigen Feld, das sagt *was*
+  gemessen wurde, eine quaternäre Mischung, die niemand angesetzt hat. Nicht
+  geprüft wird „jede Komponente kommt vor" — bei drei DES kommt jede vor, nur
+  nie gemeinsam. Geschachtelte Mengen ({water,glycerol} ⊂ {water,glycerol,chcl})
+  sind legitim: Abwesenheit kodiert Null (Designprinzip 5). Abhilfe ist je ein
+  System, referenziert über `DataSet.systemID` — der Tabellen-Ingest tut das
+  automatisch und leitet die `systemID` aus der Zugehörigkeit ab.
 
 **L4 — Einheiten & Unsicherheit**
 - `UNI001` `ucumCode` UCUM-parsebar (keine Klammern) (R5.1).

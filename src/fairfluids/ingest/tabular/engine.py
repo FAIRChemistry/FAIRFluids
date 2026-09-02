@@ -346,17 +346,11 @@ def build_document(
             "Give at least one column `role: output`."
         )
 
-    # -- compounds & system ---------------------------------------------
+    # -- compounds --------------------------------------------------------
     compounds = [
         Compound(compoundID=cid, **c.model_dump(exclude_none=True))
         for cid, c in spec.compounds.items()
     ]
-    system = System(
-        systemID="sys",
-        name=spec.system.name,
-        description=spec.system.description,
-        component=[Component(compoundID=c.compoundID) for c in compounds],
-    )
     if not compounds:
         logger.warning(
             "the mapping declares no compounds, so the document does not say which "
@@ -536,27 +530,116 @@ def build_document(
 
         citation = Citation(**spec.document.citation.model_dump(exclude_none=True))
 
+    systems, datasets = _split_by_system(
+        series_list, compounds, spec, state_space, method
+    )
+
     return FAIRFluidsDocument(
         documentID=spec.document.documentID,
         version="3.2.1",
         citation=citation,
         curation=_curation(source_path),
         compound=compounds,
-        system=[system],
+        system=systems,
         stateSpace=[state_space],
         method=[method] if method else [],
-        dataset=[
+        dataset=datasets,
+    )
+
+
+def _series_members(series: Series) -> Optional[frozenset[str]]:
+    """Which compounds a sample actually contains, from its composition."""
+    for condition in series.condition or []:
+        if condition.composition and condition.composition.entry:
+            return frozenset(
+                e.compoundID for e in condition.composition.entry if e.compoundID
+            )
+    return None
+
+
+def _split_by_system(
+    series_list: list[Series],
+    compounds: list[Compound],
+    spec: Any,
+    state_space: StateSpace,
+    method: Optional[Method],
+) -> tuple[list[System], list[DataSet]]:
+    """One System per distinct set of components, and a DataSet for each.
+
+    A System declares *membership* — which compounds are present — and the
+    schema puts ``systemID`` on the DataSet. So a table listing three different
+    eutectic solvents describes three systems, not one: a single System over all
+    four compounds would claim a fluid that was never prepared, and it would
+    claim it in the one field that says what was measured.
+
+    Membership is not asked for: it follows from each Series' composition, which
+    the mapping already had to state. Series without a composition cannot be
+    told apart this way and stay together under the declared compounds.
+
+    The identifier is derived from the membership rather than fixed, so that two
+    tables of one paper measuring the *same* mixture land on one system when
+    their documents are merged, and two measuring different mixtures do not.
+    A constant ``"sys"`` made the second case collapse into the first silently.
+    """
+    grouped: dict[Optional[frozenset[str]], list[Series]] = {}
+    for series in series_list:
+        grouped.setdefault(_series_members(series), []).append(series)
+    if not grouped:
+        grouped = {None: []}
+
+    single = len(grouped) == 1
+    systems: list[System] = []
+    datasets: list[DataSet] = []
+    taken: set[str] = set()
+
+    for members, group in grouped.items():
+        ids = _ordered(members, compounds) if members else [c.compoundID for c in compounds]
+        label = "/".join(ids)
+        suffix = "_".join(ids)
+        system_id = _unique(f"sys_{suffix}" if suffix else "sys", taken)
+        systems.append(
+            System(
+                systemID=system_id,
+                # With one system the mapping's name stands on its own; with
+                # several it says what they have in common, so each is qualified.
+                name=spec.system.name
+                if single or not spec.system.name
+                else f"{spec.system.name} — {label}",
+                description=spec.system.description,
+                component=[Component(compoundID=cid) for cid in ids],
+            )
+        )
+        datasets.append(
             DataSet(
-                datasetID="dataset",
-                name=spec.dataset.name,
+                datasetID=_unique(f"dataset_{suffix}" if suffix else "dataset", taken),
+                name=spec.dataset.name
+                if single or not spec.dataset.name
+                else f"{spec.dataset.name} — {label}",
                 description=spec.dataset.description,
-                systemID=system.systemID,
+                systemID=system_id,
                 stateSpaceID=state_space.stateSpaceID,
                 methodID=method.methodID if method else None,
-                series=series_list,
+                series=group,
             )
-        ],
-    )
+        )
+    return systems, datasets
+
+
+def _ordered(members: Optional[frozenset[str]], compounds: list[Compound]) -> list[str]:
+    """Members in the mapping's declaration order, so ids are reproducible."""
+    if not members:
+        return []
+    declared = [c.compoundID for c in compounds]
+    known = [cid for cid in declared if cid in members]
+    return known + sorted(members - set(known))
+
+
+def _unique(candidate: str, taken: set[str]) -> str:
+    name, n = candidate, 2
+    while name in taken:
+        name, n = f"{candidate}_{n}", n + 1
+    taken.add(name)
+    return name
 
 
 def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:

@@ -171,6 +171,33 @@ else is refused. A label with no row in the other table, a label listed twice
 there, and a column that would overwrite a measurement column are all errors —
 each of them would otherwise make a composition quietly disappear.
 
+### One table, several mixtures
+
+A table that lists three eutectic solvents describes **three systems**, not one.
+A `System` declares which compounds are present, and `systemID` sits on the
+`DataSet`, so the ingest emits one System and one DataSet per distinct set of
+components — while the compounds, the citation, the method and the state space
+stay shared. It is one paper and one document.
+
+Nothing extra is declared for this. Membership follows from each Series'
+composition, which the mapping already had to state:
+
+```
+system  sys_betcl_ga    [betcl, ga]     dataset_betcl_ga
+system  sys_betcl_meg   [betcl, meg]    dataset_betcl_meg
+system  sys_betcl_gly   [betcl, gly]    dataset_betcl_gly
+```
+
+The identifier is derived from the membership rather than fixed, so two tables
+of one paper measuring the *same* mixture land on one system when their
+documents are merged, and two measuring different mixtures do not.
+
+The validator's `CMP005` reports the mistake this prevents: a system whose
+samples have **incomparable** memberships — neither contained in the other — is
+several mixtures filed as one. Nested memberships are fine, because absence
+encodes zero: a ternary study whose samples are sometimes binary is still one
+mixture.
+
 ### Uncertainty printed in the cell
 
 Published tables rarely give the uncertainty its own column — they print

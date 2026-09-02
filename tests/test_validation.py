@@ -328,6 +328,70 @@ def test_cmp004_compound_outside_system():
 
 
 # ---------------------------------------------------------------------------
+# CMP005 — one system, one mixture
+# ---------------------------------------------------------------------------
+
+
+def _two_series(doc: dict, first: list[str], second: list[str]) -> dict:
+    """Two series of one system, each an equimolar mixture of the named compounds."""
+    series = []
+    for i, members in enumerate((first, second), start=1):
+        value = round(1 / len(members), 6)
+        series.append(
+            {
+                "seriesID": f"s{i}",
+                "condition": [
+                    {
+                        "conditionID": "c1",
+                        "composition": {
+                            "type": "mole_fraction",
+                            "entry": [{"compoundID": c, "value": value} for c in members],
+                        },
+                    }
+                ],
+                "datapoint": [
+                    {
+                        "datapointID": f"p{i}",
+                        "outputValue": [{"dimensionID": "rho", "value": 1.0}],
+                    }
+                ],
+            }
+        )
+    doc["dataset"][0]["series"] = series
+    return doc
+
+
+def test_cmp005_several_mixtures_under_one_system():
+    # What a table of three eutectic solvents produces if they share a system:
+    # one membership over all their compounds, naming a mixture nobody prepared.
+    doc = base_doc()
+    doc["compound"].append({"compoundID": "glycerol"})
+    doc["system"][0]["component"].append({"compoundID": "glycerol"})
+    _two_series(doc, ["water", "urea"], ["water", "glycerol"])
+
+    report = validate(doc)
+    assert "CMP005" in codes(report)
+    issue = by_code(report, "CMP005")[0]
+    assert issue.severity is Severity.WARNING
+    assert "neither contained in the other" in issue.message
+
+
+def test_cmp005_allows_a_component_absent_from_some_samples():
+    # Absence encodes zero: a ternary study whose samples are sometimes binary
+    # has nested memberships, which is one mixture and not several.
+    doc = base_doc()
+    doc["compound"].append({"compoundID": "glycerol"})
+    doc["system"][0]["component"].append({"compoundID": "glycerol"})
+    _two_series(doc, ["water", "urea"], ["water", "urea", "glycerol"])
+
+    assert "CMP005" not in codes(validate(doc))
+
+
+def test_cmp005_is_silent_without_composition():
+    assert "CMP005" not in codes(validate(base_doc()))
+
+
+# ---------------------------------------------------------------------------
 # REF005 — provenance sources
 # ---------------------------------------------------------------------------
 

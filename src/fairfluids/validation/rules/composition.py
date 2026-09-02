@@ -226,6 +226,71 @@ def cmp003_single_type(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     return issues
 
 
+@rule("CMP005", level=3, severity=Severity.WARNING)
+def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """One System should describe one mixture, not a family of them (R2.5).
+
+    CMP004 guards one direction — a composition may not name a compound outside
+    its system. This is the other, and it is how a table of several mixtures
+    goes wrong: three eutectic solvents (betcl/ga, betcl/meg, betcl/gly) filed
+    under one system over all four compounds passes every other rule, including
+    "each component occurs somewhere", while claiming in the one field that says
+    what was measured a quaternary mixture nobody prepared.
+
+    What separates that from legitimate modelling is not which compounds occur
+    but *how the samples' memberships relate*. Leaving a component out of some
+    samples is fine — absence encodes zero, and a ternary study whose samples
+    are sometimes binary has memberships that nest: {water, glycerol} ⊂
+    {water, glycerol, chcl}. Two memberships that are **incomparable** — neither
+    contained in the other — are not one mixture measured at different amounts.
+    They are different mixtures, and the schema has a place for that: a System
+    each, referenced by ``DataSet.systemID``.
+
+    A warning rather than an error: it is a modelling judgement, and a document
+    that never recorded composition has nothing to judge.
+    """
+    sev = cfg.severity_for("CMP005", Severity.WARNING)
+    memberships: dict[Optional[str], list[frozenset[str]]] = defaultdict(list)
+    for _, comp, sysid in _iter_composition_objects(doc):
+        members = frozenset(
+            e["compoundID"]
+            for e in comp.get("entry", []) or []
+            if e.get("compoundID") is not None
+        )
+        if members and members not in memberships[sysid]:
+            memberships[sysid].append(members)
+
+    issues: list[Issue] = []
+    for si, system in enumerate(doc.get("system", []) or []):
+        sysid = system.get("systemID")
+        distinct = memberships.get(sysid, [])
+        incomparable = [
+            (a, b)
+            for i, a in enumerate(distinct)
+            for b in distinct[i + 1 :]
+            if not (a <= b or b <= a)
+        ]
+        if not incomparable:
+            continue
+        a, b = incomparable[0]
+        issues.append(
+            Issue(
+                "CMP005",
+                sev,
+                json_pointer("system", si),
+                f"system {sysid!r} is measured on mixtures of different composition "
+                f"({sorted(a)} and {sorted(b)}, neither contained in the other), so it "
+                f"describes {len(distinct)} mixtures rather than one. Give each its own "
+                "System and point the DataSets at them.",
+                {
+                    "systemID": sysid,
+                    "memberships": [sorted(m) for m in distinct],
+                },
+            )
+        )
+    return issues
+
+
 @rule("CMP004", level=3, severity=Severity.ERROR)
 def cmp004_compound_in_system(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """Each entry ``compoundID`` is a component of the Series' system (R2.5)."""
