@@ -1,0 +1,70 @@
+[project]
+name = "fairfluids"
+version = "3.2.0"
+description = "FAIRFluids v3.2 — schema, ThermoML ingest, tidy visualization, QUDT/JSON-LD semantics, and a frequentist + Bayesian analysis stack for thermophysical fluid data."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Sascha Gabriel", email = "sascha.michael.gabriel@gmail.com" }]
+keywords = ["thermophysical", "fluids", "thermoml", "fair", "json-ld", "qudt", "bayesian"]
+
+# Core runtime: schema + ThermoML ingest + tidy dataframes + unit conversion.
+dependencies = [
+    "pydantic>=2.5",
+    "pandas>=2.0",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+# Plotting (viz.plot_property, analysis.bayesian.plots).
+viz = ["matplotlib>=3.7"]
+# Ontology binding + QUDT crosswalk generation/verification.
+semantics = ["rdflib>=7.0"]
+# Frequentist analysis: symbolic models + least-squares fits.
+analysis = ["scipy>=1.10", "sympy>=1.12"]
+# Bayesian analysis: NumPyro/NUTS + ArviZ diagnostics + plots.
+bayesian = [
+    "fairfluids[analysis,viz]",
+    "jax>=0.4",
+    "numpyro>=0.13",
+    "arviz>=1.0",
+    "arviz-plots>=1.0",
+]
+# Hand-authoring marimo notebook (notebooks/authoring.py).
+authoring = ["marimo>=0.9", "openpyxl>=3.1"]
+# Everything.
+all = ["fairfluids[viz,semantics,analysis,bayesian]"]
+
+[project.urls]
+Homepage = "https://github.com/FAIRChemistry/FAIRFluids"
+Repository = "https://github.com/FAIRChemistry/FAIRFluids"
+
+[project.scripts]
+# ThermoML XML -> FAIRFluids v3.2 JSON-LD
+thermoml-to-fairfluids = "ingest.thermoml.main:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Flat top-level packages (notebooks/, schemes/, specifications/ are not packages).
+packages = [
+    "core",
+    "ingest",
+    "ingest.thermoml",
+    "viz",
+    "semantics",
+    "analysis",
+    "analysis.models",
+    "analysis.fit",
+    "analysis.regression",
+    "analysis.bayesian",
+    "validation",
+    "validation.rules",
+]
+
+[tool.setuptools.package-data]
+# Ship the symbolic model store and the generated QUDT unit table.
+"analysis.models" = ["store/*.json"]
+"semantics" = ["qudt_units.json"]

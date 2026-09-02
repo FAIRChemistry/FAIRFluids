@@ -1,0 +1,572 @@
+```mermaid
+classDiagram
+    %% Class definitions with attributes
+    class FAIRFluidsDocument {
+        +documentID?: string
+        +version?: string
+        +citation?: Citation
+        +curation?: Curation
+        +compound[0..*]: Compound
+        +system[0..*]: System
+        +stateSpace[0..*]: StateSpace
+        +method[0..*]: Method
+        +dataset[0..*]: DataSet
+        +externalReference[0..*]: ExternalReference
+    }
+
+    class Citation {
+        +doi?: string
+        +litType?: LitType
+        +title?: string
+        +author[0..*]: Author
+        +publicationYear?: string
+        +pubName?: string
+        +volume?: string
+        +page?: string
+        +url?: string
+        +identifier[0..*]: KeyValue
+    }
+
+    class Author {
+        +givenName?: string
+        +familyName?: string
+        +orcid?: string
+        +email?: string
+        +affiliation?: string
+    }
+
+    class Compound {
+        +compoundID?: string
+        +standardInChIKey?: string
+        +standardInChI?: string
+        +smiles?: string
+        +selfies?: string
+        +iupacName?: string
+        +commonName?: string
+        +pubChemID?: integer
+        +casNumber?: string
+        +molecularFormula?: string
+        +molecularWeight?: float
+        +charge?: integer
+        +tag[0..*]: string
+    }
+
+    class System {
+        +systemID?: string
+        +name?: string
+        +description?: string
+        +component[0..*]: Component
+    }
+
+    class Component {
+        +compoundID?: string
+        +role?: ComponentRole
+    }
+
+    class StateSpace {
+        +stateSpaceID?: string
+        +name?: string
+        +inputDimension[0..*]: Dimension
+        +outputDimension[0..*]: Dimension
+    }
+
+    class Dimension {
+        +dimensionID?: string
+        +axisIndex?: integer
+        +quantity?: QuantityKind
+        +unit?: UnitDefinition
+        +appliesTo?: string
+        +phase?: Phase
+        +phaseOf?: string
+        +referenceState?: ReferenceState
+        +domain?: Domain
+        +methodID?: string
+    }
+
+    class Domain {
+        +min?: float
+        +max?: float
+        +discreteValues[0..*]: float
+    }
+
+    class ReferenceState {
+        +temperature?: float
+        +temperatureUnit?: UnitDefinition
+        +pressure?: float
+        +pressureUnit?: UnitDefinition
+        +standardState?: string
+    }
+
+    class DataSet {
+        +datasetID?: string
+        +name?: string
+        +description?: string
+        +systemID?: string
+        +stateSpaceID?: string
+        +methodID?: string
+        +citation?: Citation
+        +series[0..*]: Series
+        +fittedModel[0..*]: FittedModel
+        +curation?: Curation
+        +externalReference[0..*]: ExternalReference
+    }
+
+    class Series {
+        +seriesID?: string
+        +description?: string
+        +condition[0..*]: Condition
+        +replicateGroup?: string
+        +phase?: Phase
+        +preparation?: Preparation
+        +sampleStorage?: SampleStorage
+        +externalReference[0..*]: ExternalReference
+        +datapoint[0..*]: DataPoint
+    }
+
+    class Condition {
+        +conditionID?: string
+        +dimensionID?: string
+        +quantity?: QuantityKind
+        +value?: float
+        +unit?: UnitDefinition
+        +uncertainty?: Uncertainty
+        +appliesTo?: string
+        +composition?: Composition
+    }
+
+    class Composition {
+        +compositionID?: string
+        +type?: CompositionType
+        +entry[0..*]: CompositionEntry
+    }
+
+    class CompositionEntry {
+        +compoundID?: string
+        +value?: float
+        +uncertainty?: Uncertainty
+    }
+
+    class DataPoint {
+        +datapointID?: string
+        +inputValue[0..*]: DimensionValue
+        +outputValue[0..*]: DimensionValue
+        +phaseGroup?: string
+        +observedPhase?: Phase
+        +observedPhaseOf?: string
+        +derivation?: Derivation
+    }
+
+    class DimensionValue {
+        +dimensionID?: string
+        +value?: float
+        +limitType?: LimitType
+        +reportedDigits?: integer
+        +uncertainty?: Uncertainty
+    }
+
+    class Method {
+        +methodID?: string
+        +type?: MethodType
+        +name?: string
+        +description?: string
+        +software?: string
+    }
+
+    class Derivation {
+        +derivationID?: string
+        +operationType?: OperationType
+        +operationName?: string
+        +sourceDatapoint[0..*]: string
+        +sourceSeries[0..*]: string
+        +sourceFittedModel[0..*]: string
+        +externalSource[0..*]: ExternalReference
+        +parameter[0..*]: KeyValue
+        +qualityMetric[0..*]: KeyValue
+        +software?: string
+        +softwareVersion?: string
+        +description?: string
+    }
+
+    class KeyValue {
+        +name?: string
+        +value?: string
+        +numericValue?: float
+        +unit?: UnitDefinition
+    }
+
+    class ExternalReference {
+        +referenceID?: string
+        +type?: ReferenceType
+        +identifier?: string
+        +description?: string
+    }
+
+    class Preparation {
+        +method?: string
+        +description?: string
+        +temperature?: float
+        +temperatureUnit?: UnitDefinition
+        +atmosphere?: string
+        +dryingProcedure?: string
+        +waterContent?: float
+        +waterContentUnit?: UnitDefinition
+        +purityControl?: string
+        +componentPurity[0..*]: ComponentPurity
+        +externalReference[0..*]: ExternalReference
+    }
+
+    class ComponentPurity {
+        +compoundID?: string
+        +value?: float
+        +basis?: CompositionType
+        +waterContent?: float
+        +waterContentUnit?: UnitDefinition
+        +analysisMethod?: string
+        +purificationMethod?: string
+        +supplier?: string
+    }
+
+    class SampleStorage {
+        +container?: string
+        +atmosphere?: string
+        +temperature?: float
+        +temperatureUnit?: UnitDefinition
+        +lightExposure?: string
+        +duration?: float
+        +durationUnit?: UnitDefinition
+        +waterContent?: float
+        +waterContentUnit?: UnitDefinition
+        +stabilityObservation?: string
+    }
+
+    class UnitDefinition {
+        +ucumCode?: string
+        +name?: string
+        +baseUnit[0..*]: BaseUnit
+    }
+
+    class BaseUnit {
+        +kind?: string
+        +exponent?: integer
+        +multiplier?: float
+        +scale?: float
+    }
+
+    class Uncertainty {
+        +value?: float
+        +lowerValue?: float
+        +upperValue?: float
+        +type?: UncertaintyType
+        +coverageFactor?: float
+        +coverageProbability?: float
+        +evaluationType?: EvaluationType
+        +degreesOfFreedom?: float
+        +source?: string
+    }
+
+    class FittedModel {
+        +modelID?: string
+        +name?: string
+        +modelEquation?: string
+        +fittedQuantity?: QuantityKind
+        +operationType?: OperationType
+        +parameter[0..*]: FittedParameter
+        +covariance[0..*]: float
+        +appliesTo[0..*]: Condition
+        +domain?: Domain
+        +sourceSeries[0..*]: string
+        +sourceDatapoint[0..*]: string
+        +parameterDefinition[0..*]: KeyValue
+        +qualityMetric[0..*]: KeyValue
+        +nPoints?: integer
+        +software?: string
+        +softwareVersion?: string
+        +description?: string
+    }
+
+    class FittedParameter {
+        +name?: string
+        +value?: float
+        +unit?: UnitDefinition
+        +quantity?: QuantityKind
+        +uncertainty?: Uncertainty
+        +distribution?: string
+    }
+
+    class Curation {
+        +curator?: string
+        +curatorOrcid?: string
+        +date?: string
+        +extractionMethod?: ExtractionMethod
+        +tool?: string
+        +toolVersion?: string
+        +sourceHash?: string
+        +reviewStatus?: ReviewStatus
+        +confidence?: float
+        +description?: string
+    }
+
+    %% Enum definitions
+    class LitType {
+        <<enumeration>>
+        BOOK
+        CONFERENCE_PROCEEDINGS
+        JOURNAL
+        PATENT
+        PERSONAL_CORRESPONDENCE
+        REPORT
+        THESIS
+        UNSPECIFIED
+    }
+
+    class ComponentRole {
+        <<enumeration>>
+        COSOLVENT
+        DISPERSED_PHASE
+        ELECTROLYTE
+        ION
+        SOLUTE
+        SOLVENT_MAJOR
+        SOLVENT_MINOR
+        UNSPECIFIED
+    }
+
+    class Phase {
+        <<enumeration>>
+        BIPHASIC_LIQUID
+        CRYSTALLIZED
+        DECOMPOSED
+        EMULSION
+        GAS
+        GEL
+        GLASSY
+        LIQUID
+        PRECIPITATED
+        SOLID
+        SUPERCRITICAL
+        SUSPENSION
+        UNSPECIFIED
+        UNSTABLE
+    }
+
+    class CompositionType {
+        <<enumeration>>
+        MASS_FRACTION
+        MOLE_FRACTION
+        VOLUME_FRACTION
+    }
+
+    class MethodType {
+        <<enumeration>>
+        CORRELATION
+        EXPERIMENTAL
+        LITERATURE
+        PREDICTION
+        SIMULATION
+    }
+
+    class OperationType {
+        <<enumeration>>
+        AVERAGING
+        BAYESIAN_INFERENCE
+        EXTRAPOLATION
+        INTERPOLATION
+        LEAST_SQUARES_FIT
+        ML_PREDICTION
+        NONLINEAR_REGRESSION
+        OTHER
+        REPLICATE_AGGREGATION
+        UNIT_CONVERSION
+        WEIGHTED_LEAST_SQUARES_FIT
+    }
+
+    class ReferenceType {
+        <<enumeration>>
+        CHEBI
+        DOI
+        ENZYMEML
+        MODEL_REPOSITORY
+        OTHER
+        PHASE_EQUILIBRIUM
+        PUBCHEM
+        RHEA
+        SPECTRAL
+        STRENDA
+        UNIPROT
+        URL
+    }
+
+    class UncertaintyType {
+        <<enumeration>>
+        COMBINED_STANDARD_UNCERTAINTY
+        CONFIDENCE_INTERVAL
+        CREDIBLE_INTERVAL
+        EXPANDED_UNCERTAINTY
+        FIT_RESIDUAL
+        STANDARD_DEVIATION
+        STANDARD_UNCERTAINTY
+    }
+
+    class EvaluationType {
+        <<enumeration>>
+        MIXED
+        NOT_SPECIFIED
+        TYPE_A
+        TYPE_B
+    }
+
+    class LimitType {
+        <<enumeration>>
+        EXACT
+        LOWER_BOUND
+        UPPER_BOUND
+    }
+
+    class ExtractionMethod {
+        <<enumeration>>
+        LLM_EXTRACTED
+        MANUAL
+        OTHER
+        PROGRAMMATIC
+        THERMOML_IMPORT
+    }
+
+    class ReviewStatus {
+        <<enumeration>>
+        AUTO_VALIDATED
+        HUMAN_REVIEWED
+        PUBLISHED
+        UNREVIEWED
+    }
+
+    class QuantityKind {
+        <<enumeration>>
+        ACTIVITY_COEFFICIENT
+        BOILING_POINT
+        DENSITY
+        DIFFUSION_COEFFICIENT
+        ELECTRICAL_CONDUCTIVITY
+        ET30
+        EUTECTIC_TEMPERATURE
+        EXCESS_MOLAR_ENTHALPY
+        EXCESS_MOLAR_VOLUME
+        GLASS_TRANSITION_TEMPERATURE
+        INTERFACIAL_TENSION
+        ISOBARIC_EXPANSION_COEFFICIENT
+        ISOTHERMAL_COMPRESSIBILITY
+        KAMLET_TAFT_ALPHA
+        KAMLET_TAFT_BETA
+        KAMLET_TAFT_PI_STAR
+        KINEMATIC_VISCOSITY
+        MASS_CONCENTRATION
+        MASS_FRACTION
+        MELTING_POINT
+        MOLALITY
+        MOLAR_CONCENTRATION
+        MOLAR_ENTHALPY
+        MOLAR_ENTROPY
+        MOLAR_GIBBS_ENERGY
+        MOLAR_HEAT_CAPACITY
+        MOLAR_VOLUME
+        MOLARITY
+        MOLE_FRACTION
+        OSMOTIC_COEFFICIENT
+        PARTIAL_PRESSURE
+        PH
+        PRESSURE
+        REFRACTIVE_INDEX
+        RELATIVE_PERMITTIVITY
+        SELF_DIFFUSION_COEFFICIENT
+        SPECIFIC_HEAT_CAPACITY
+        SPECIFIC_VOLUME
+        SPEED_OF_SOUND
+        SURFACE_TENSION
+        TEMPERATURE
+        THERMAL_CONDUCTIVITY
+        VAPOR_PRESSURE
+        VISCOSITY
+        VOLUME_FRACTION
+        WATER_ACTIVITY
+        WATER_CONTENT_MASS
+        WATER_CONTENT_MOLE
+    }
+
+    %% Relationships
+    FAIRFluidsDocument "1" <|-- "1" Citation
+    FAIRFluidsDocument "1" <|-- "1" Curation
+    FAIRFluidsDocument "1" <|-- "*" Compound
+    FAIRFluidsDocument "1" <|-- "*" System
+    FAIRFluidsDocument "1" <|-- "*" StateSpace
+    FAIRFluidsDocument "1" <|-- "*" Method
+    FAIRFluidsDocument "1" <|-- "*" DataSet
+    FAIRFluidsDocument "1" <|-- "*" ExternalReference
+    Citation "1" <|-- "1" LitType
+    Citation "1" <|-- "*" Author
+    Citation "1" <|-- "*" KeyValue
+    System "1" <|-- "*" Component
+    Component "1" <|-- "1" ComponentRole
+    StateSpace "1" <|-- "*" Dimension
+    StateSpace "1" <|-- "*" Dimension
+    Dimension "1" <|-- "1" QuantityKind
+    Dimension "1" <|-- "1" UnitDefinition
+    Dimension "1" <|-- "1" Phase
+    Dimension "1" <|-- "1" ReferenceState
+    Dimension "1" <|-- "1" Domain
+    ReferenceState "1" <|-- "1" UnitDefinition
+    ReferenceState "1" <|-- "1" UnitDefinition
+    DataSet "1" <|-- "1" Citation
+    DataSet "1" <|-- "*" Series
+    DataSet "1" <|-- "*" FittedModel
+    DataSet "1" <|-- "1" Curation
+    DataSet "1" <|-- "*" ExternalReference
+    Series "1" <|-- "*" Condition
+    Series "1" <|-- "1" Phase
+    Series "1" <|-- "1" Preparation
+    Series "1" <|-- "1" SampleStorage
+    Series "1" <|-- "*" ExternalReference
+    Series "1" <|-- "*" DataPoint
+    Condition "1" <|-- "1" QuantityKind
+    Condition "1" <|-- "1" UnitDefinition
+    Condition "1" <|-- "1" Uncertainty
+    Condition "1" <|-- "1" Composition
+    Composition "1" <|-- "1" CompositionType
+    Composition "1" <|-- "*" CompositionEntry
+    CompositionEntry "1" <|-- "1" Uncertainty
+    DataPoint "1" <|-- "*" DimensionValue
+    DataPoint "1" <|-- "*" DimensionValue
+    DataPoint "1" <|-- "1" Phase
+    DataPoint "1" <|-- "1" Derivation
+    DimensionValue "1" <|-- "1" LimitType
+    DimensionValue "1" <|-- "1" Uncertainty
+    Method "1" <|-- "1" MethodType
+    Derivation "1" <|-- "1" OperationType
+    Derivation "1" <|-- "*" ExternalReference
+    Derivation "1" <|-- "*" KeyValue
+    Derivation "1" <|-- "*" KeyValue
+    KeyValue "1" <|-- "1" UnitDefinition
+    ExternalReference "1" <|-- "1" ReferenceType
+    Preparation "1" <|-- "1" UnitDefinition
+    Preparation "1" <|-- "1" UnitDefinition
+    Preparation "1" <|-- "*" ComponentPurity
+    Preparation "1" <|-- "*" ExternalReference
+    ComponentPurity "1" <|-- "1" CompositionType
+    ComponentPurity "1" <|-- "1" UnitDefinition
+    SampleStorage "1" <|-- "1" UnitDefinition
+    SampleStorage "1" <|-- "1" UnitDefinition
+    SampleStorage "1" <|-- "1" UnitDefinition
+    UnitDefinition "1" <|-- "*" BaseUnit
+    Uncertainty "1" <|-- "1" UncertaintyType
+    Uncertainty "1" <|-- "1" EvaluationType
+    FittedModel "1" <|-- "1" QuantityKind
+    FittedModel "1" <|-- "1" OperationType
+    FittedModel "1" <|-- "*" FittedParameter
+    FittedModel "1" <|-- "*" Condition
+    FittedModel "1" <|-- "1" Domain
+    FittedModel "1" <|-- "*" KeyValue
+    FittedModel "1" <|-- "*" KeyValue
+    FittedParameter "1" <|-- "1" UnitDefinition
+    FittedParameter "1" <|-- "1" QuantityKind
+    FittedParameter "1" <|-- "1" Uncertainty
+    Curation "1" <|-- "1" ExtractionMethod
+    Curation "1" <|-- "1" ReviewStatus
+```

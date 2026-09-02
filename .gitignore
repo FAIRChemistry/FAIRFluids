@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+__marimo__/
+
+# Neo4j runtime state (docker volumes, ~12 GB) — not source
+fairfluids-neo4j/data/
+fairfluids-neo4j/logs/
+fairfluids-neo4j/import/
+fairfluids-neo4j/batch-runs/
+
+# Semantics build cache
+semantics/.qudt_cache/
+src/fairfluids/semantics/.qudt_cache/

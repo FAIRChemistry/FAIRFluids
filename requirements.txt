@@ -1,0 +1,8 @@
+# Convenience requirements for plain pip users.
+# pyproject.toml is the single source of truth; this installs the project
+# (editable) with the non-Bayesian extras. For the Bayesian stack, use
+# requirements-bayesian.txt instead.
+#
+#   pip install -r requirements.txt
+#
+-e .[analysis,viz,semantics]

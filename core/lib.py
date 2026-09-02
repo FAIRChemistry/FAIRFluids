@@ -1,0 +1,5787 @@
+"""
+This file contains Pydantic model definitions for data validation.
+
+Pydantic is a data validation library that uses Python type annotations.
+It allows you to define data models with type hints that are validated
+at runtime while providing static type checking.
+
+Usage example:
+```python
+from my_model import MyModel
+
+# Validates data at runtime
+my_model = MyModel(name="John", age=30)
+
+# Type-safe - my_model has correct type hints
+print(my_model.name)
+
+# Will raise error if validation fails
+try:
+    MyModel(name="", age=30)
+except ValidationError as e:
+    print(e)
+```
+
+For more information see:
+https://docs.pydantic.dev/
+
+WARNING: This is an auto-generated file.
+Do not edit directly - any changes will be overwritten.
+"""
+
+
+## This is a generated file. Do not modify it manually!
+
+from __future__ import annotations
+from pydantic import BaseModel, Field, ConfigDict
+from typing import Optional, Generic, TypeVar, Union
+from enum import Enum
+from uuid import uuid4
+from datetime import date, datetime
+
+# Filter Wrapper definition used to filter a list of objects
+# based on their attributes
+Cls = TypeVar("Cls")
+
+class FilterWrapper(Generic[Cls]):
+    """Wrapper class to filter a list of objects based on their attributes"""
+
+    def __init__(self, collection: list[Cls], **kwargs):
+        self.collection = collection
+        self.kwargs = kwargs
+
+    def filter(self) -> list[Cls]:
+        for key, value in self.kwargs.items():
+            self.collection = [
+                item for item in self.collection if self._fetch_attr(key, item) == value
+            ]
+        return self.collection
+
+    def _fetch_attr(self, name: str, item: Cls):
+        try:
+            return getattr(item, name)
+        except AttributeError:
+            raise AttributeError(f"{item} does not have attribute {name}")
+
+
+# JSON-LD Helper Functions
+def add_namespace(obj, prefix: str | None, iri: str | None):
+    """Adds a namespace to the JSON-LD context
+
+    Args:
+        prefix (str): The prefix to add
+        iri (str): The IRI to add
+    """
+    if prefix is None and iri is None:
+        return
+    elif prefix and iri is None:
+        raise ValueError("If prefix is provided, iri must also be provided")
+    elif iri and prefix is None:
+        raise ValueError("If iri is provided, prefix must also be provided")
+
+    obj.ld_context[prefix] = iri # type: ignore
+
+def validate_prefix(term: str | dict, prefix: str):
+    """Validates that a term is prefixed with a given prefix
+
+    Args:
+        term (str): The term to validate
+        prefix (str): The prefix to validate against
+
+    Returns:
+        bool: True if the term is prefixed with the prefix, False otherwise
+    """
+
+    if isinstance(term, dict) and not term["@id"].startswith(prefix + ":"):
+        raise ValueError(f"Term {term} is not prefixed with {prefix}")
+    elif isinstance(term, str) and not term.startswith(prefix + ":"):
+        raise ValueError(f"Term {term} is not prefixed with {prefix}")
+
+# Model Definitions
+
+class FAIRFluidsDocument(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    documentID: Optional[str] = Field(
+        default=None,
+        description="""Globally unique identifier for this document (e.g.
+        a DOI-derived slug or UUID). Namespaces
+        all local identifiers when multiple
+        documents are merged into one store or
+        knowledge graph.""",
+    )
+    version: Optional[str] = Field(
+        default=None,
+        description="""Schema version this document conforms to, as a
+        semantic version string (e.g. '3.2').""",
+    )
+    citation: Optional[Citation] = Field(
+        default=None,
+        description="""Default bibliographic source for the whole
+        document. Individual datasets may override
+        it.""",
+    )
+    curation: Optional[Curation] = Field(
+        default=None,
+        description="""Default data-provenance / curation context for
+        the whole document (who produced this
+        record, how, with which tool, review
+        status). Individual datasets may override
+        it. Distinct from (the scientific source)
+        and from (how the data themselves were
+        measured): this describes how the record
+        came to exist.""",
+    )
+    compound: list[Compound] = Field(
+        default_factory=list,
+        description="""Every chemical entity referenced anywhere in the
+        document. Compounds are defined once here
+        and referenced by ID.""",
+    )
+    system: list[System] = Field(
+        default_factory=list,
+        description="""Every chemical system (compositional identity)
+        referenced in the document. Systems are
+        defined once here and referenced by ID.""",
+    )
+    stateSpace: list[StateSpace] = Field(
+        default_factory=list,
+        description="""Reusable state-space definitions. A dataset
+        references one of these by ID rather than
+        declaring it inline, so that datasets
+        sharing an identical function signature
+        share one definition.""",
+    )
+    method: list[Method] = Field(
+        default_factory=list,
+        description="""Every method referenced in the document. Methods
+        are defined once here and referenced
+        by methodID, mirroring the define-once
+        pattern of compounds, systems, and state
+        spaces.""",
+    )
+    dataset: list[DataSet] = Field(
+        default_factory=list,
+        description="""The measured data, grouped into datasets.""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Document-level links to records in other data
+        models.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:FAIRFluidsDocument/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:FAIRFluidsDocument",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "documentID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_compound(self, **kwargs) -> list[Compound]:
+        """Filters the compound attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Compound]: The filtered list of Compound objects
+        """
+
+        return FilterWrapper[Compound](self.compound, **kwargs).filter()
+
+    def filter_system(self, **kwargs) -> list[System]:
+        """Filters the system attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[System]: The filtered list of System objects
+        """
+
+        return FilterWrapper[System](self.system, **kwargs).filter()
+
+    def filter_stateSpace(self, **kwargs) -> list[StateSpace]:
+        """Filters the stateSpace attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[StateSpace]: The filtered list of StateSpace objects
+        """
+
+        return FilterWrapper[StateSpace](self.stateSpace, **kwargs).filter()
+
+    def filter_method(self, **kwargs) -> list[Method]:
+        """Filters the method attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Method]: The filtered list of Method objects
+        """
+
+        return FilterWrapper[Method](self.method, **kwargs).filter()
+
+    def filter_dataset(self, **kwargs) -> list[DataSet]:
+        """Filters the dataset attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[DataSet]: The filtered list of DataSet objects
+        """
+
+        return FilterWrapper[DataSet](self.dataset, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_compound(
+        self,
+        compoundID: Optional[str]= None,
+        standardInChIKey: Optional[str]= None,
+        standardInChI: Optional[str]= None,
+        smiles: Optional[str]= None,
+        selfies: Optional[str]= None,
+        iupacName: Optional[str]= None,
+        commonName: Optional[str]= None,
+        pubChemID: Optional[int]= None,
+        casNumber: Optional[str]= None,
+        molecularFormula: Optional[str]= None,
+        molecularWeight: Optional[float]= None,
+        charge: Optional[int]= None,
+        tag: list[str]= [],
+        **kwargs,
+    ):
+        params = {
+            "compoundID": compoundID,
+            "standardInChIKey": standardInChIKey,
+            "standardInChI": standardInChI,
+            "smiles": smiles,
+            "selfies": selfies,
+            "iupacName": iupacName,
+            "commonName": commonName,
+            "pubChemID": pubChemID,
+            "casNumber": casNumber,
+            "molecularFormula": molecularFormula,
+            "molecularWeight": molecularWeight,
+            "charge": charge,
+            "tag": tag
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.compound.append(
+            Compound(**params)
+        )
+
+        return self.compound[-1]
+
+
+    def add_to_system(
+        self,
+        systemID: Optional[str]= None,
+        name: Optional[str]= None,
+        description: Optional[str]= None,
+        component: list[Component]= [],
+        **kwargs,
+    ):
+        params = {
+            "systemID": systemID,
+            "name": name,
+            "description": description,
+            "component": component
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.system.append(
+            System(**params)
+        )
+
+        return self.system[-1]
+
+
+    def add_to_stateSpace(
+        self,
+        stateSpaceID: Optional[str]= None,
+        name: Optional[str]= None,
+        inputDimension: list[Dimension]= [],
+        outputDimension: list[Dimension]= [],
+        **kwargs,
+    ):
+        params = {
+            "stateSpaceID": stateSpaceID,
+            "name": name,
+            "inputDimension": inputDimension,
+            "outputDimension": outputDimension
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.stateSpace.append(
+            StateSpace(**params)
+        )
+
+        return self.stateSpace[-1]
+
+
+    def add_to_method(
+        self,
+        methodID: Optional[str]= None,
+        type: Optional[MethodType]= None,
+        name: Optional[str]= None,
+        description: Optional[str]= None,
+        software: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "methodID": methodID,
+            "type": type,
+            "name": name,
+            "description": description,
+            "software": software
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.method.append(
+            Method(**params)
+        )
+
+        return self.method[-1]
+
+
+    def add_to_dataset(
+        self,
+        datasetID: Optional[str]= None,
+        name: Optional[str]= None,
+        description: Optional[str]= None,
+        systemID: Optional[str]= None,
+        stateSpaceID: Optional[str]= None,
+        methodID: Optional[str]= None,
+        citation: Optional[Citation]= None,
+        series: list[Series]= [],
+        fittedModel: list[FittedModel]= [],
+        curation: Optional[Curation]= None,
+        externalReference: list[ExternalReference]= [],
+        **kwargs,
+    ):
+        params = {
+            "datasetID": datasetID,
+            "name": name,
+            "description": description,
+            "systemID": systemID,
+            "stateSpaceID": stateSpaceID,
+            "methodID": methodID,
+            "citation": citation,
+            "series": series,
+            "fittedModel": fittedModel,
+            "curation": curation,
+            "externalReference": externalReference
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.dataset.append(
+            DataSet(**params)
+        )
+
+        return self.dataset[-1]
+
+
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+class Citation(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    doi: Optional[str] = Field(
+        default=None,
+        description="""Digital Object Identifier. The preferred
+        persistent identifier; provide it whenever
+        one exists.""",
+    )
+    litType: Optional[LitType] = Field(
+        default=None,
+        description="""Type of source document.""",
+    )
+    title: Optional[str] = Field(
+        default=None,
+        description="""Title of the cited work.""",
+    )
+    author: list[Author] = Field(
+        default_factory=list,
+        description="""Ordered list of authors.""",
+    )
+    publicationYear: Optional[str] = Field(
+        default=None,
+        description="""Year of publication (ISO 8601 year, e.g. '2024').""",
+    )
+    pubName: Optional[str] = Field(
+        default=None,
+        description="""Name of the journal, book, or conference.""",
+    )
+    volume: Optional[str] = Field(
+        default=None,
+        description="""Volume identifier, if applicable.""",
+    )
+    page: Optional[str] = Field(
+        default=None,
+        description="""Page range, e.g. '123-135'.""",
+    )
+    url: Optional[str] = Field(
+        default=None,
+        description="""Direct URL to the publication landing page.""",
+    )
+    identifier: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Additional source identifiers without a dedicated
+        field (e.g. TRCRefID, CODEN, ISSN,
+        ISBN, patent number). Preserves ThermoML
+        bibliographic detail without widening
+        the core.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Citation/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Citation",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "doi": "schema:identifier",
+            "title": "schema:name",
+        }
+    )
+
+    def filter_author(self, **kwargs) -> list[Author]:
+        """Filters the author attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Author]: The filtered list of Author objects
+        """
+
+        return FilterWrapper[Author](self.author, **kwargs).filter()
+
+    def filter_identifier(self, **kwargs) -> list[KeyValue]:
+        """Filters the identifier attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.identifier, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_author(
+        self,
+        givenName: Optional[str]= None,
+        familyName: Optional[str]= None,
+        orcid: Optional[str]= None,
+        email: Optional[str]= None,
+        affiliation: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "givenName": givenName,
+            "familyName": familyName,
+            "orcid": orcid,
+            "email": email,
+            "affiliation": affiliation
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.author.append(
+            Author(**params)
+        )
+
+        return self.author[-1]
+
+
+    def add_to_identifier(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.identifier.append(
+            KeyValue(**params)
+        )
+
+        return self.identifier[-1]
+
+class Author(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    givenName: Optional[str] = Field(
+        default=None,
+        description="""Given (first) name.""",
+    )
+    familyName: Optional[str] = Field(
+        default=None,
+        description="""Family (last) name.""",
+    )
+    orcid: Optional[str] = Field(
+        default=None,
+        description="""ORCID iD in the canonical form '0000-0000-0000-
+        0000'.""",
+    )
+    email: Optional[str] = Field(
+        default=None,
+        description="""Contact email.""",
+    )
+    affiliation: Optional[str] = Field(
+        default=None,
+        description="""Institutional affiliation at time of publication.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Author/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Author",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "givenName": "schema:givenName",
+            "familyName": "schema:familyName",
+            "orcid": "schema:identifier",
+            "email": "schema:email",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Compound(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compoundID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier. Stable, human-readable
+        recommended (e.g. 'water', 'chcl'). MUST
+        be unique among all compounds in the
+        document.""",
+    )
+    standardInChIKey: Optional[str] = Field(
+        default=None,
+        description="""The InChIKey — the canonical identity anchor for
+        this compound. Two compounds with the same
+        InChIKey are the same substance. Strongly
+        recommended as the primary chemical
+        identity.""",
+    )
+    standardInChI: Optional[str] = Field(
+        default=None,
+        description="""Full standard InChI string.""",
+    )
+    smiles: Optional[str] = Field(
+        default=None,
+        description="""Canonical SMILES.""",
+    )
+    selfies: Optional[str] = Field(
+        default=None,
+        description="""SELFIES encoding. Recommended for ML pipelines.""",
+    )
+    iupacName: Optional[str] = Field(
+        default=None,
+        description="""Standardized IUPAC name.""",
+    )
+    commonName: Optional[str] = Field(
+        default=None,
+        description="""Short human-readable name.""",
+    )
+    pubChemID: Optional[int] = Field(
+        default=None,
+        description="""PubChem CID for external cross-reference.""",
+    )
+    casNumber: Optional[str] = Field(
+        default=None,
+        description="""CAS Registry Number (e.g. '67-48-1'). Strongly
+        recommended: ThermoML/TRC records are
+        keyed by CAS RegNum, so this field makes
+        ThermoML ingest lossless and offline.""",
+    )
+    molecularFormula: Optional[str] = Field(
+        default=None,
+        description="""Molecular formula in Hill notation (e.g.
+        'C5H14ClNO').""",
+    )
+    molecularWeight: Optional[float] = Field(
+        default=None,
+        description="""Molar mass in g/mol. Enables mass↔mole conversion
+        and ML feature extraction.""",
+    )
+    charge: Optional[int] = Field(
+        default=None,
+        description="""Net molecular charge. Defaults to 0. Required
+        for ions.""",
+    )
+    tag: list[str] = Field(
+        default_factory=list,
+        description="""Free-form descriptors, not interpreted by the
+        schema. Useful for grouping and ML
+        features (e.g. 'hbd', 'hba', 'ionic',
+        'protic'). Vocabulary agreed per project.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Compound/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Compound",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "compoundID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class System(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    systemID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier. MUST be unique among
+        all systems in the document.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Optional human-readable name (e.g. 'Glyceline',
+        'ChCl/water'). For browsing and display;
+        carries no semantics.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Optional free-text description of the system.""",
+    )
+    component: list[Component] = Field(
+        default_factory=list,
+        description="""One entry per compound that participates in this
+        system. A pure substance has exactly one
+        component; a mixture has two or more.
+        A compound appears at most once in a
+        system's component list.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:System/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:System",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "systemID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_component(self, **kwargs) -> list[Component]:
+        """Filters the component attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Component]: The filtered list of Component objects
+        """
+
+        return FilterWrapper[Component](self.component, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_component(
+        self,
+        compoundID: Optional[str]= None,
+        role: Optional[ComponentRole]= None,
+        **kwargs,
+    ):
+        params = {
+            "compoundID": compoundID,
+            "role": role
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.component.append(
+            Component(**params)
+        )
+
+        return self.component[-1]
+
+class Component(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compoundID: Optional[str] = Field(
+        default=None,
+        description="""References Compound.compoundID. MUST resolve to a
+        compound defined in the document.""",
+    )
+    role: Optional[ComponentRole] = Field(
+        default=None,
+        description="""Optional, nominal/advisory only . A human
+        orientation hint, never consumed by
+        analysis: roles are composition-dependent
+        (in a DES/water mixture, water is a minor
+        cosolvent at low water content and the
+        dominant solvent at high water content)
+        and often undefined for n-ary fluids. The
+        dominant component is derivable from the
+        composition when needed. Domain-specific
+        semantics (substrate, catalyst, drug, …)
+        belong in linked external documents, not
+        here.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Component/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Component",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "compoundID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class StateSpace(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    stateSpaceID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier. MUST be unique among
+        all state spaces in the document.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Optional human-readable name (e.g. 'T-scan ->
+        density, viscosity').""",
+    )
+    inputDimension: list[Dimension] = Field(
+        default_factory=list,
+        description="""The independent axes — the n in R^n. At least
+        one input dimension is required. Array
+        position carries NO meaning; the canonical
+        input-vector ordering for ML is given by
+        each Dimension's (or, if unset, by sorting
+        on ).""",
+    )
+    outputDimension: list[Dimension] = Field(
+        default_factory=list,
+        description="""The observed properties — the m in R^m. At least
+        one output dimension is required. As for
+        inputs, ordering is carried by , not by
+        array position.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:StateSpace/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:StateSpace",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "stateSpaceID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_inputDimension(self, **kwargs) -> list[Dimension]:
+        """Filters the inputDimension attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Dimension]: The filtered list of Dimension objects
+        """
+
+        return FilterWrapper[Dimension](self.inputDimension, **kwargs).filter()
+
+    def filter_outputDimension(self, **kwargs) -> list[Dimension]:
+        """Filters the outputDimension attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Dimension]: The filtered list of Dimension objects
+        """
+
+        return FilterWrapper[Dimension](self.outputDimension, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_inputDimension(
+        self,
+        dimensionID: Optional[str]= None,
+        axisIndex: Optional[int]= None,
+        quantity: Optional[QuantityKind]= None,
+        unit: Optional[UnitDefinition]= None,
+        appliesTo: Optional[str]= None,
+        phase: Optional[Phase]= None,
+        phaseOf: Optional[str]= None,
+        referenceState: Optional[ReferenceState]= None,
+        domain: Optional[Domain]= None,
+        methodID: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "dimensionID": dimensionID,
+            "axisIndex": axisIndex,
+            "quantity": quantity,
+            "unit": unit,
+            "appliesTo": appliesTo,
+            "phase": phase,
+            "phaseOf": phaseOf,
+            "referenceState": referenceState,
+            "domain": domain,
+            "methodID": methodID
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.inputDimension.append(
+            Dimension(**params)
+        )
+
+        return self.inputDimension[-1]
+
+
+    def add_to_outputDimension(
+        self,
+        dimensionID: Optional[str]= None,
+        axisIndex: Optional[int]= None,
+        quantity: Optional[QuantityKind]= None,
+        unit: Optional[UnitDefinition]= None,
+        appliesTo: Optional[str]= None,
+        phase: Optional[Phase]= None,
+        phaseOf: Optional[str]= None,
+        referenceState: Optional[ReferenceState]= None,
+        domain: Optional[Domain]= None,
+        methodID: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "dimensionID": dimensionID,
+            "axisIndex": axisIndex,
+            "quantity": quantity,
+            "unit": unit,
+            "appliesTo": appliesTo,
+            "phase": phase,
+            "phaseOf": phaseOf,
+            "referenceState": referenceState,
+            "domain": domain,
+            "methodID": methodID
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.outputDimension.append(
+            Dimension(**params)
+        )
+
+        return self.outputDimension[-1]
+
+class Dimension(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    dimensionID: Optional[str] = Field(
+        default=None,
+        description="""Identifier unique within its StateSpace. Used to
+        bind values in DataPoints to this axis.""",
+    )
+    axisIndex: Optional[int] = Field(
+        default=None,
+        description="""Optional explicit ordinal for canonical vector
+        assembly (0-based). Within a StateSpace,
+        input dimensions and output dimensions
+        are indexed independently; where present,
+        indices MUST be unique and contiguous
+        within their group. When omitted for all
+        dimensions of a group, consumers order
+        that group by . Replaces reliance on array
+        position.""",
+    )
+    quantity: Optional[QuantityKind] = Field(
+        default=None,
+        description="""The physical quantity this axis represents.""",
+    )
+    unit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""The unit of values along this axis.""",
+    )
+    appliesTo: Optional[str] = Field(
+        default=None,
+        description="""For component-specific quantities (mole fraction,
+        mass fraction, partial pressure,
+        …), references the Compound the axis
+        describes. REQUIRED for such quantities;
+        forbidden otherwise.""",
+    )
+    phase: Optional[Phase] = Field(
+        default=None,
+        description="""For phase-resolved data (VLE / LLE / SLE), the
+        phase in which this quantity is measured.
+        Two dimensions may share the same quantity
+        and appliesTo but differ in phase (e.g.
+        liquid-phase vs vapor-phase mole fraction
+        of the same compound). Omit for single-
+        phase data.""",
+    )
+    phaseOf: Optional[str] = Field(
+        default=None,
+        description="""Optional. For phases that consist of (or are
+        dominated by) one compound — e.g. the
+        crystal of a specific component in
+        SLE — references that Compound. Only
+        valid together with . Maps ThermoML
+        PhaseID.nCompIndex.""",
+    )
+    referenceState: Optional[ReferenceState] = Field(
+        default=None,
+        description="""Optional. For properties reported relative to
+        a reference or standard state (excess,
+        relative, and apparent quantities).
+        REQUIRED for quantities whose value is
+        undefined without it.""",
+    )
+    domain: Optional[Domain] = Field(
+        default=None,
+        description="""Optional declared validity range. Advisory only
+        — points outside it produce warnings, not
+        errors. Mainly useful for correlation/
+        model datasets.""",
+    )
+    methodID: Optional[str] = Field(
+        default=None,
+        description="""Optional per-axis override of the dataset's
+        default Method (e.g. densimetry for
+        the density axis and rheometry for the
+        viscosity axis of the same dataset). This
+        is the only override level: effective
+        method = Dimension.methodID if set, else
+        DataSet.methodID. A series that used a
+        genuinely different instrument is modelled
+        as its own DataSet.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Dimension/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Dimension",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+                "@type": "@id",
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+                "@type": "@id",
+            },
+            "phaseOf": {
+                "@type": "@id",
+            },
+            "methodID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Domain(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    min: Optional[float] = Field(
+        default=None,
+        description="""Lower bound (inclusive).""",
+    )
+    max: Optional[float] = Field(
+        default=None,
+        description="""Upper bound (inclusive).""",
+    )
+    discreteValues: list[float] = Field(
+        default_factory=list,
+        description="""Optional explicit set of allowed values for a
+        discrete axis. Mutually exclusive with
+        min/max.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Domain/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Domain",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class ReferenceState(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    temperature: Optional[float] = Field(
+        default=None,
+        description="""Reference temperature.""",
+    )
+    temperatureUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    pressure: Optional[float] = Field(
+        default=None,
+        description="""Reference pressure.""",
+    )
+    pressureUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    standardState: Optional[str] = Field(
+        default=None,
+        description="""Standard-state convention (e.g. 'pure liquid',
+        'infinite dilution', 'ideal gas, 1 bar').""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:ReferenceState/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:ReferenceState",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class DataSet(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    datasetID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Optional human-readable name (e.g. 'Densities of
+        Glyceline/water, Table 2').""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Optional free-text description; also the place
+        for source metadata without a dedicated
+        field (compiler, contributor, experimental
+        purpose).""",
+    )
+    systemID: Optional[str] = Field(
+        default=None,
+        description="""References the System characterized. MUST resolve.""",
+    )
+    stateSpaceID: Optional[str] = Field(
+        default=None,
+        description="""References the StateSpace this dataset samples.
+        MUST resolve to a document-level
+        StateSpace.""",
+    )
+    methodID: Optional[str] = Field(
+        default=None,
+        description="""References the document-level Method that is the
+        default context for all measurements in
+        this dataset. Overridable per Dimension
+        (Dimension.methodID) for property-specific
+        instruments.""",
+    )
+    citation: Optional[Citation] = Field(
+        default=None,
+        description="""Optional. Overrides the document-level citation
+        for this dataset's data.""",
+    )
+    series: list[Series] = Field(
+        default_factory=list,
+        description="""One or more series, each a set of measurements on
+        one physical sample.""",
+    )
+    fittedModel: list[FittedModel] = Field(
+        default_factory=list,
+        description="""Optional. Empirical property correlations fitted
+        to measurements in this dataset (per-
+        composition or across several series),
+        with their jointly estimated parameters,
+        covariance, and diagnostics. See the
+        Analysis layer.""",
+    )
+    curation: Optional[Curation] = Field(
+        default=None,
+        description="""Optional. Overrides the document-level curation
+        context for this dataset (e.g. this table
+        was LLM-extracted while the rest of the
+        document was imported from ThermoML).""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""DataSet-level links (e.g. to a parent campaign).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:DataSet/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:DataSet",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "datasetID": {
+                "@type": "@id",
+            },
+            "systemID": {
+                "@type": "@id",
+            },
+            "stateSpaceID": {
+                "@type": "@id",
+            },
+            "methodID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_series(self, **kwargs) -> list[Series]:
+        """Filters the series attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Series]: The filtered list of Series objects
+        """
+
+        return FilterWrapper[Series](self.series, **kwargs).filter()
+
+    def filter_fittedModel(self, **kwargs) -> list[FittedModel]:
+        """Filters the fittedModel attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[FittedModel]: The filtered list of FittedModel objects
+        """
+
+        return FilterWrapper[FittedModel](self.fittedModel, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_series(
+        self,
+        seriesID: Optional[str]= None,
+        description: Optional[str]= None,
+        condition: list[Condition]= [],
+        replicateGroup: Optional[str]= None,
+        phase: Optional[Phase]= None,
+        preparation: Optional[Preparation]= None,
+        sampleStorage: Optional[SampleStorage]= None,
+        externalReference: list[ExternalReference]= [],
+        datapoint: list[DataPoint]= [],
+        **kwargs,
+    ):
+        params = {
+            "seriesID": seriesID,
+            "description": description,
+            "condition": condition,
+            "replicateGroup": replicateGroup,
+            "phase": phase,
+            "preparation": preparation,
+            "sampleStorage": sampleStorage,
+            "externalReference": externalReference,
+            "datapoint": datapoint
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.series.append(
+            Series(**params)
+        )
+
+        return self.series[-1]
+
+
+    def add_to_fittedModel(
+        self,
+        modelID: Optional[str]= None,
+        name: Optional[str]= None,
+        modelEquation: Optional[str]= None,
+        fittedQuantity: Optional[QuantityKind]= None,
+        operationType: Optional[OperationType]= None,
+        parameter: list[FittedParameter]= [],
+        covariance: list[float]= [],
+        appliesTo: list[Condition]= [],
+        domain: Optional[Domain]= None,
+        sourceSeries: list[str]= [],
+        sourceDatapoint: list[str]= [],
+        parameterDefinition: list[KeyValue]= [],
+        qualityMetric: list[KeyValue]= [],
+        nPoints: Optional[int]= None,
+        software: Optional[str]= None,
+        softwareVersion: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "modelID": modelID,
+            "name": name,
+            "modelEquation": modelEquation,
+            "fittedQuantity": fittedQuantity,
+            "operationType": operationType,
+            "parameter": parameter,
+            "covariance": covariance,
+            "appliesTo": appliesTo,
+            "domain": domain,
+            "sourceSeries": sourceSeries,
+            "sourceDatapoint": sourceDatapoint,
+            "parameterDefinition": parameterDefinition,
+            "qualityMetric": qualityMetric,
+            "nPoints": nPoints,
+            "software": software,
+            "softwareVersion": softwareVersion,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.fittedModel.append(
+            FittedModel(**params)
+        )
+
+        return self.fittedModel[-1]
+
+
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+class Series(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    seriesID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Optional free-text note on this sample.""",
+    )
+    condition: list[Condition] = Field(
+        default_factory=list,
+        description="""The quantities held fixed across every DataPoint
+        in this series — always including the
+        sample's composition, and any state
+        variable not varied within the series
+        (e.g. pressure for an isobaric T-scan). A
+        quantity that appears here MUST NOT also
+        appear as an input dimension used with
+        varying values in this series' DataPoints.""",
+    )
+    replicateGroup: Optional[str] = Field(
+        default=None,
+        description="""Optional grouping key. Series sharing the
+        same replicateGroup are independent
+        realizations of nominally the same
+        experiment (separate preparations of
+        the same composition and conditions).
+        Distinguishes sample-to-sample (epistemic)
+        from within-sample (aleatoric) variation.
+        Scope: unique within the enclosing
+        DataSet.""",
+    )
+    phase: Optional[Phase] = Field(
+        default=None,
+        description="""The macroscopic phase state of the sample in this
+        series. For a single-phase sample, set it
+        here. For coexisting phases (VLE / LLE /
+        SLE), leave unset and use per-DataPoint
+        phase coupling via .""",
+    )
+    preparation: Optional[Preparation] = Field(
+        default=None,
+        description="""How the sample was prepared. Optional but
+        recommended for reproducibility,
+        especially for moisture-sensitive systems.""",
+    )
+    sampleStorage: Optional[SampleStorage] = Field(
+        default=None,
+        description="""How the sample was stored between preparation and
+        measurement. Optional.""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Series-level links (e.g. to the EnzymeML run
+        performed in this exact medium, or a
+        spectral file for this sample).""",
+    )
+    datapoint: list[DataPoint] = Field(
+        default_factory=list,
+        description="""The individual equilibrium measurements.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Series/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Series",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "seriesID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_condition(self, **kwargs) -> list[Condition]:
+        """Filters the condition attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Condition]: The filtered list of Condition objects
+        """
+
+        return FilterWrapper[Condition](self.condition, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+    def filter_datapoint(self, **kwargs) -> list[DataPoint]:
+        """Filters the datapoint attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[DataPoint]: The filtered list of DataPoint objects
+        """
+
+        return FilterWrapper[DataPoint](self.datapoint, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_condition(
+        self,
+        conditionID: Optional[str]= None,
+        dimensionID: Optional[str]= None,
+        quantity: Optional[QuantityKind]= None,
+        value: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        appliesTo: Optional[str]= None,
+        composition: Optional[Composition]= None,
+        **kwargs,
+    ):
+        params = {
+            "conditionID": conditionID,
+            "dimensionID": dimensionID,
+            "quantity": quantity,
+            "value": value,
+            "unit": unit,
+            "uncertainty": uncertainty,
+            "appliesTo": appliesTo,
+            "composition": composition
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.condition.append(
+            Condition(**params)
+        )
+
+        return self.condition[-1]
+
+
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+
+    def add_to_datapoint(
+        self,
+        datapointID: Optional[str]= None,
+        inputValue: list[DimensionValue]= [],
+        outputValue: list[DimensionValue]= [],
+        phaseGroup: Optional[str]= None,
+        observedPhase: Optional[Phase]= None,
+        observedPhaseOf: Optional[str]= None,
+        derivation: Optional[Derivation]= None,
+        **kwargs,
+    ):
+        params = {
+            "datapointID": datapointID,
+            "inputValue": inputValue,
+            "outputValue": outputValue,
+            "phaseGroup": phaseGroup,
+            "observedPhase": observedPhase,
+            "observedPhaseOf": observedPhaseOf,
+            "derivation": derivation
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.datapoint.append(
+            DataPoint(**params)
+        )
+
+        return self.datapoint[-1]
+
+class Condition(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    conditionID: Optional[str] = Field(
+        default=None,
+        description="""Identifier unique within its Series.""",
+    )
+    dimensionID: Optional[str] = Field(
+        default=None,
+        description="""If the fixed quantity corresponds to a declared
+        input dimension of the dataset's
+        StateSpace, this reference is REQUIRED
+        and names it. Consumers assemble the full
+        input vector by joining condition values
+        and DataPoint input values on dimensionID
+        — no quantity-matching heuristics. Omitted
+        only for fixed quantities that are not
+        part of the state-space signature (pure
+        metadata conditions).""",
+    )
+    quantity: Optional[QuantityKind] = Field(
+        default=None,
+        description="""For the scalar form: the quantity held fixed.
+        Mutually exclusive with .""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""For the scalar form: the fixed value.""",
+    )
+    unit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""For the scalar form: the unit of . Required with
+        the scalar form.""",
+    )
+    uncertainty: Optional[Uncertainty] = Field(
+        default=None,
+        description="""Optional GUM-aligned uncertainty on the scalar
+        value.""",
+    )
+    appliesTo: Optional[str] = Field(
+        default=None,
+        description="""For the scalar form, when the quantity is
+        component-specific: the Compound it refers
+        to.""",
+    )
+    composition: Optional[Composition] = Field(
+        default=None,
+        description="""For the composition form: the full multi-component
+        composition. Mutually exclusive with
+        quantity/value/unit.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Condition/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Condition",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "conditionID": {
+                "@type": "@id",
+            },
+            "dimensionID": {
+                "@type": "@id",
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Composition(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compositionID: Optional[str] = Field(
+        default=None,
+        description="""Identifier unique within its Condition.""",
+    )
+    type: Optional[CompositionType] = Field(
+        default=None,
+        description="""The kind of fraction used by every entry (mole /
+        mass / volume fraction).""",
+    )
+    closure: Optional[CompositionClosure] = Field(
+        default=None,
+        description="""Completeness status of this composition. COMPLETE
+        (or absent) asserts the entries sum to 1
+        within tolerance. The other values mark
+        an intentionally partial composition the
+        ingest could not close — only one of n
+        mole fractions given (UNDER_DETERMINED),
+        missing densities for a volume/
+        concentration basis (NEEDS_DENSITY), or a
+        multi-solvent molality whose solvent split
+        is unknown (MULTI_SOLVENT_MOLALITY) — for
+        which the entries sum to less than one and
+        this MUST NOT be reported as an error.""",
+    )
+    entry: list[CompositionEntry] = Field(
+        default_factory=list,
+        description="""One entry per compound present with non-zero
+        fraction. The sum of all entry values MUST
+        equal 1 within tolerance when is COMPLETE
+        or absent. Every entry value MUST be > 0.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Composition/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Composition",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "compositionID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_entry(self, **kwargs) -> list[CompositionEntry]:
+        """Filters the entry attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[CompositionEntry]: The filtered list of CompositionEntry objects
+        """
+
+        return FilterWrapper[CompositionEntry](self.entry, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_entry(
+        self,
+        compoundID: Optional[str]= None,
+        value: Optional[float]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        sourceBasis: Optional[str]= None,
+        sourceValue: Optional[float]= None,
+        sourceUnit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "compoundID": compoundID,
+            "value": value,
+            "uncertainty": uncertainty,
+            "sourceBasis": sourceBasis,
+            "sourceValue": sourceValue,
+            "sourceUnit": sourceUnit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.entry.append(
+            CompositionEntry(**params)
+        )
+
+        return self.entry[-1]
+
+class CompositionEntry(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compoundID: Optional[str] = Field(
+        default=None,
+        description="""References a Compound. MUST be a component of the
+        Series' system. MUST be unique within the
+        Composition.""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""The fraction, in the units given by
+        Composition.type. MUST be > 0.""",
+    )
+    uncertainty: Optional[Uncertainty] = Field(
+        default=None,
+        description="""Optional GUM-aligned uncertainty on the fraction.""",
+    )
+    sourceBasis: Optional[str] = Field(
+        default=None,
+        description="""Provenance for a converted composition. When
+        this entry's value was derived from a
+        different basis (e.g. the source reported
+        a mass fraction or molality and it was
+        canonicalised to a mole fraction), this
+        records the original QuantityKind (e.g.
+        'mass_fraction', 'molality'). Absent
+        when the value was reported directly in
+        Composition.type.""",
+    )
+    sourceValue: Optional[float] = Field(
+        default=None,
+        description="""The original numeric value in the source basis,
+        preserved verbatim so the conversion is
+        auditable and reversible. Only meaningful
+        together with sourceBasis.""",
+    )
+    sourceUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of sourceValue when the source basis is
+        dimensional (e.g. 'mol/kg' for molality).
+        Omitted for dimensionless source bases.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:CompositionEntry/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:CompositionEntry",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "compoundID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class DataPoint(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    datapointID: Optional[str] = Field(
+        default=None,
+        description="""Identifier unique within its Series.""",
+    )
+    inputValue: list[DimensionValue] = Field(
+        default_factory=list,
+        description="""One entry per input dimension that VARIES within
+        this series. Input dimensions held fixed
+        for the series appear in Series.condition
+        instead, not here. Together, the condition
+        values and these input values fully locate
+        the point in state space.""",
+    )
+    outputValue: list[DimensionValue] = Field(
+        default_factory=list,
+        description="""One entry per measured output dimension. Sparse
+        output is allowed: not every property
+        need be measured at every point. An empty
+        list combined with a failure phase (e.g.
+        CRYSTALLIZED) records an attempted-but-
+        impossible measurement.""",
+    )
+    phaseGroup: Optional[str] = Field(
+        default=None,
+        description="""Optional. DataPoints sharing a phaseGroup
+        value are the coexisting phases of ONE
+        equilibrium state (VLE / LLE / SLE),
+        measured at the same conditions but
+        in different phases. The phase of each
+        such point is carried by its output
+        dimensions' . All DataPoints in a
+        phaseGroup MUST share identical input/
+        condition coordinates. Scope: within
+        one Series — coexisting phases of one
+        equilibrium state always belong to the
+        same physical sample.""",
+    )
+    observedPhase: Optional[Phase] = Field(
+        default=None,
+        description="""Optional. The phase state observed at this
+        specific point, overriding Series.phase
+        (e.g. CRYSTALLIZED at the lowest
+        temperatures of a T-scan). Combined with
+        an empty outputValue list, this records an
+        attempted-but-impossible measurement.""",
+    )
+    observedPhaseOf: Optional[str] = Field(
+        default=None,
+        description="""Optional. The Compound constituting the observed
+        phase (e.g. which component crystallized).
+        Only valid together with .""",
+    )
+    derivation: Optional[Derivation] = Field(
+        default=None,
+        description="""Optional. Present only for non-primary points
+        (values obtained by fitting, inference,
+        prediction, or aggregation rather than
+        direct measurement).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:DataPoint/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:DataPoint",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "datapointID": {
+                "@type": "@id",
+            },
+            "observedPhaseOf": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_inputValue(self, **kwargs) -> list[DimensionValue]:
+        """Filters the inputValue attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[DimensionValue]: The filtered list of DimensionValue objects
+        """
+
+        return FilterWrapper[DimensionValue](self.inputValue, **kwargs).filter()
+
+    def filter_outputValue(self, **kwargs) -> list[DimensionValue]:
+        """Filters the outputValue attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[DimensionValue]: The filtered list of DimensionValue objects
+        """
+
+        return FilterWrapper[DimensionValue](self.outputValue, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_inputValue(
+        self,
+        dimensionID: Optional[str]= None,
+        value: Optional[float]= None,
+        limitType: Optional[LimitType]= None,
+        reportedDigits: Optional[int]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        **kwargs,
+    ):
+        params = {
+            "dimensionID": dimensionID,
+            "value": value,
+            "limitType": limitType,
+            "reportedDigits": reportedDigits,
+            "uncertainty": uncertainty
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.inputValue.append(
+            DimensionValue(**params)
+        )
+
+        return self.inputValue[-1]
+
+
+    def add_to_outputValue(
+        self,
+        dimensionID: Optional[str]= None,
+        value: Optional[float]= None,
+        limitType: Optional[LimitType]= None,
+        reportedDigits: Optional[int]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        **kwargs,
+    ):
+        params = {
+            "dimensionID": dimensionID,
+            "value": value,
+            "limitType": limitType,
+            "reportedDigits": reportedDigits,
+            "uncertainty": uncertainty
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.outputValue.append(
+            DimensionValue(**params)
+        )
+
+        return self.outputValue[-1]
+
+
+class DimensionValue(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    dimensionID: Optional[str] = Field(
+        default=None,
+        description="""References a Dimension in the dataset's
+        StateSpace. MUST resolve.""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""The numerical value, in the unit declared by the
+        referenced Dimension.""",
+    )
+    limitType: Optional[LimitType] = Field(
+        default=None,
+        description="""Optional; defaults to EXACT. UPPER_BOUND /
+        LOWER_BOUND encode censored values
+        ('solubility < x'). Bounded values MUST
+        NOT be consumed as exact observations.""",
+    )
+    reportedDigits: Optional[int] = Field(
+        default=None,
+        description="""Optional. Significant digits as reported in the
+        source. Preserves reported precision for
+        faithful round-trip export (ThermoML n _ *
+        _ digits).""",
+    )
+    uncertainty: Optional[Uncertainty] = Field(
+        default=None,
+        description="""Optional GUM-aligned uncertainty.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:DimensionValue/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:DimensionValue",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Method(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    methodID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    type: Optional[MethodType] = Field(
+        default=None,
+        description="""Coarse classification of how the data were
+        generated.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Specific technique or instrument (e.g. 'Anton Paar
+        DMA 4500 M', 'PC-SAFT EoS').""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free text: instrument model, calibration, sample
+        cell, simulation protocol, fitting model,
+        etc.""",
+    )
+    software: Optional[str] = Field(
+        default=None,
+        description="""Software name and version, for computational
+        methods.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Method/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Method",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "methodID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Derivation(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    derivationID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    operationType: Optional[OperationType] = Field(
+        default=None,
+        description="""Coarse category of the operation.""",
+    )
+    operationName: Optional[str] = Field(
+        default=None,
+        description="""Specific operation (e.g. 'redlich_kister_fit',
+        'NUTS_posterior_mean',
+        'inverse_variance_weighted_mean').""",
+    )
+    sourceDatapoint: list[str] = Field(
+        default_factory=list,
+        description="""Internal datapointIDs consumed. MUST resolve.""",
+    )
+    sourceSeries: list[str] = Field(
+        default_factory=list,
+        description="""Internal seriesIDs whose points were consumed.
+        MUST resolve.""",
+    )
+    sourceFittedModel: list[str] = Field(
+        default_factory=list,
+        description="""Internal modelIDs of FittedModels this point
+        was produced from (e.g. a smoothed or
+        interpolated value evaluated from a fitted
+        correlation). MUST resolve.""",
+    )
+    externalSource: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""External data consumed (other publications, model
+        repositories, prediction services).""",
+    )
+    parameter: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Operation parameters and hyperparameters (model
+        formula, priors, weighting, MCMC settings,
+        …).""",
+    )
+    qualityMetric: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Fit / inference diagnostics (RMSE, R², reduced χ²,
+        R-hat, ESS, log-likelihood, …).""",
+    )
+    software: Optional[str] = Field(
+        default=None,
+        description="""Software used.""",
+    )
+    softwareVersion: Optional[str] = Field(
+        default=None,
+        description="""Version string.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text context.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Derivation/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Derivation",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "derivationID": {
+                "@type": "@id",
+            },
+            "sourceDatapoint": {
+                "@type": "@id",
+            },
+            "sourceSeries": {
+                "@type": "@id",
+            },
+            "sourceFittedModel": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_externalSource(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalSource attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalSource, **kwargs).filter()
+
+    def filter_parameter(self, **kwargs) -> list[KeyValue]:
+        """Filters the parameter attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.parameter, **kwargs).filter()
+
+    def filter_qualityMetric(self, **kwargs) -> list[KeyValue]:
+        """Filters the qualityMetric attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.qualityMetric, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_externalSource(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalSource.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalSource[-1]
+
+
+    def add_to_parameter(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.parameter.append(
+            KeyValue(**params)
+        )
+
+        return self.parameter[-1]
+
+
+    def add_to_qualityMetric(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.qualityMetric.append(
+            KeyValue(**params)
+        )
+
+        return self.qualityMetric[-1]
+
+
+class KeyValue(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    name: Optional[str] = Field(
+        default=None,
+        description="""Parameter or metric name.""",
+    )
+    value: Optional[str] = Field(
+        default=None,
+        description="""Value serialized as a string; numeric values use a
+        decimal point and ASCII digits.""",
+    )
+    numericValue: Optional[float] = Field(
+        default=None,
+        description="""Optional numeric mirror of when it is a number.
+        Enables typed, indexable queries on
+        parameters and quality metrics (e.g. R-hat
+        < 1.01) without string casting.""",
+    )
+    unit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Optional unit, when the value is a dimensional
+        quantity.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:KeyValue/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:KeyValue",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class ExternalReference(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    referenceID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    type: Optional[ReferenceType] = Field(
+        default=None,
+        description="""The target system / record type.""",
+    )
+    identifier: Optional[str] = Field(
+        default=None,
+        description="""The ID, URI, or URL in the target system.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Optional human-readable note.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:ExternalReference/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:ExternalReference",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "referenceID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Preparation(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    method: Optional[str] = Field(
+        default=None,
+        description="""Preparation procedure name (e.g. 'gravimetric
+        mixing').""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text step-by-step protocol.""",
+    )
+    temperature: Optional[float] = Field(
+        default=None,
+        description="""Temperature during preparation.""",
+    )
+    temperatureUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    atmosphere: Optional[str] = Field(
+        default=None,
+        description="""Atmosphere during preparation (e.g. 'N2', 'Ar',
+        'air', 'vacuum'). Important for moisture-
+        sensitive systems.""",
+    )
+    dryingProcedure: Optional[str] = Field(
+        default=None,
+        description="""Drying/purity treatment of components before
+        mixing.""",
+    )
+    waterContent: Optional[float] = Field(
+        default=None,
+        description="""Measured water content of the sample just after
+        preparation.""",
+    )
+    waterContentUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of (e.g. mass fraction, ppm).""",
+    )
+    purityControl: Optional[str] = Field(
+        default=None,
+        description="""Analytical checks performed (e.g. 'Karl Fischer
+        titration', 'NMR purity').""",
+    )
+    componentPurity: list[ComponentPurity] = Field(
+        default_factory=list,
+        description="""Structured purity of each source chemical used
+        to prepare the sample. One entry per
+        compound; a compound appears at most once.""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Link to a detailed external protocol.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Preparation/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Preparation",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+    def filter_componentPurity(self, **kwargs) -> list[ComponentPurity]:
+        """Filters the componentPurity attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ComponentPurity]: The filtered list of ComponentPurity objects
+        """
+
+        return FilterWrapper[ComponentPurity](self.componentPurity, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_componentPurity(
+        self,
+        compoundID: Optional[str]= None,
+        value: Optional[float]= None,
+        basis: Optional[CompositionType]= None,
+        waterContent: Optional[float]= None,
+        waterContentUnit: Optional[UnitDefinition]= None,
+        analysisMethod: Optional[str]= None,
+        purificationMethod: Optional[str]= None,
+        supplier: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "compoundID": compoundID,
+            "value": value,
+            "basis": basis,
+            "waterContent": waterContent,
+            "waterContentUnit": waterContentUnit,
+            "analysisMethod": analysisMethod,
+            "purificationMethod": purificationMethod,
+            "supplier": supplier
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.componentPurity.append(
+            ComponentPurity(**params)
+        )
+
+        return self.componentPurity[-1]
+
+
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+class ComponentPurity(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compoundID: Optional[str] = Field(
+        default=None,
+        description="""References the Compound. MUST resolve.""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""Purity value in percent. MUST be in (0, 100 .""",
+    )
+    basis: Optional[CompositionType] = Field(
+        default=None,
+        description="""Basis of the purity value (mole / mass / volume),
+        expressed in percent.""",
+    )
+    waterContent: Optional[float] = Field(
+        default=None,
+        description="""Water content of the source chemical.""",
+    )
+    waterContentUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    analysisMethod: Optional[str] = Field(
+        default=None,
+        description="""Analytical method (e.g. 'GC', 'Karl Fischer
+        titration').""",
+    )
+    purificationMethod: Optional[str] = Field(
+        default=None,
+        description="""Treatment before use (e.g. 'used as received',
+        'vacuum dried 48 h at 333 K').""",
+    )
+    supplier: Optional[str] = Field(
+        default=None,
+        description="""Source, supplier, and grade (e.g. 'Sigma-Aldrich',
+        at least 99 %).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:ComponentPurity/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:ComponentPurity",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "compoundID": {
+                "@type": "@id",
+            },
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class SampleStorage(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    container: Optional[str] = Field(
+        default=None,
+        description="""Storage vessel (e.g. 'sealed amber vial, PTFE
+        cap').""",
+    )
+    atmosphere: Optional[str] = Field(
+        default=None,
+        description="""Storage atmosphere.""",
+    )
+    temperature: Optional[float] = Field(
+        default=None,
+        description="""Storage temperature.""",
+    )
+    temperatureUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    lightExposure: Optional[str] = Field(
+        default=None,
+        description="""Light conditions (e.g. 'dark', 'amber vial').""",
+    )
+    duration: Optional[float] = Field(
+        default=None,
+        description="""Time between preparation and measurement.""",
+    )
+    durationUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of (e.g. 'h', 'd').""",
+    )
+    waterContent: Optional[float] = Field(
+        default=None,
+        description="""Measured water content just before measurement,
+        after storage. Comparing with
+        Preparation.waterContent quantifies
+        uptake.""",
+    )
+    waterContentUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    stabilityObservation: Optional[str] = Field(
+        default=None,
+        description="""Free-text observation about sample stability in
+        storage.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:SampleStorage/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:SampleStorage",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class UnitDefinition(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    ucumCode: Optional[str] = Field(
+        default=None,
+        description="""Unified Code for Units of Measure, e.g. 'K',
+        'Pa', 'Pa.s', 'kg/m3', 'mol/kg', 's',
+        '1' (dimensionless). The canonical unit
+        representation; provide it whenever
+        possible.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Optional human-readable label.""",
+    )
+    baseUnit: list[BaseUnit] = Field(
+        default_factory=list,
+        description="""Optional explicit SI decomposition.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:UnitDefinition/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:UnitDefinition",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "ucumCode": "qudt:ucumCode",
+        }
+    )
+
+    def filter_baseUnit(self, **kwargs) -> list[BaseUnit]:
+        """Filters the baseUnit attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[BaseUnit]: The filtered list of BaseUnit objects
+        """
+
+        return FilterWrapper[BaseUnit](self.baseUnit, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_baseUnit(
+        self,
+        kind: Optional[str]= None,
+        exponent: Optional[int]= None,
+        multiplier: Optional[float]= None,
+        scale: Optional[float]= None,
+        **kwargs,
+    ):
+        params = {
+            "kind": kind,
+            "exponent": exponent,
+            "multiplier": multiplier,
+            "scale": scale
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.baseUnit.append(
+            BaseUnit(**params)
+        )
+
+        return self.baseUnit[-1]
+
+class BaseUnit(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    kind: Optional[str] = Field(
+        default=None,
+        description="""Physical quantity (mass, length, time,
+        temperature, …).""",
+    )
+    exponent: Optional[int] = Field(
+        default=None,
+        description="""Exponent on the base unit.""",
+    )
+    multiplier: Optional[float] = Field(
+        default=None,
+        description="""Numerical multiplier (e.g. 1000 for g→kg).""",
+    )
+    scale: Optional[float] = Field(
+        default=None,
+        description="""Power-of-ten scale factor, applied as 10^scale.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:BaseUnit/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:BaseUnit",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Uncertainty(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    value: Optional[float] = Field(
+        default=None,
+        description="""The uncertainty magnitude, in the same unit as the
+        quantity it qualifies. MUST be ≥ 0. For
+        asymmetric uncertainties, use lowerValue/
+        upperValue instead.""",
+    )
+    lowerValue: Optional[float] = Field(
+        default=None,
+        description="""Optional. Magnitude of the downward component of
+        an asymmetric uncertainty. If set, MUST
+        also be set and is omitted.""",
+    )
+    upperValue: Optional[float] = Field(
+        default=None,
+        description="""Optional. Upward component of an asymmetric
+        uncertainty.""",
+    )
+    type: Optional[UncertaintyType] = Field(
+        default=None,
+        description="""Which kind of uncertainty this is.""",
+    )
+    coverageFactor: Optional[float] = Field(
+        default=None,
+        description="""The factor k for an expanded uncertainty
+        (U = k·u_c). Required when type is
+        EXPANDED_UNCERTAINTY.""",
+    )
+    coverageProbability: Optional[float] = Field(
+        default=None,
+        description="""Coverage probability in (0, 1), for confidence
+        and credible intervals. Required for those
+        types.""",
+    )
+    evaluationType: Optional[EvaluationType] = Field(
+        default=None,
+        description="""GUM Type A (statistical) vs Type B (a-priori)
+        vs mixed.""",
+    )
+    degreesOfFreedom: Optional[float] = Field(
+        default=None,
+        description="""Effective degrees of freedom, if known.""",
+    )
+    source: Optional[str] = Field(
+        default=None,
+        description="""Free-text provenance (e.g. 'replicate SD, n=5',
+        'calibration certificate', 'MCMC posterior
+        SD').""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Uncertainty/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Uncertainty",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class FittedModel(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    modelID: Optional[str] = Field(
+        default=None,
+        description="""Document-unique identifier.""",
+    )
+    name: Optional[str] = Field(
+        default=None,
+        description="""Short machine-readable model name (e.g.
+        'vft', 'litovitz', 'macedo_litovitz',
+        'redlich_kister', 'exp_density').""",
+    )
+    modelEquation: Optional[str] = Field(
+        default=None,
+        description="""Human-readable equation defining what the
+        parameters mean (e.g. 'ln(eta) = ln(A) +
+        B / (T - T0)').""",
+    )
+    fittedQuantity: Optional[QuantityKind] = Field(
+        default=None,
+        description="""The property the model describes (e.g. VISCOSITY),
+        linking the fit to the standard quantity
+        vocabulary.""",
+    )
+    operationType: Optional[OperationType] = Field(
+        default=None,
+        description="""How the parameters were obtained
+        (e.g. LEAST_SQUARES_FIT,
+        WEIGHTED_LEAST_SQUARES_FIT,
+        BAYESIAN_INFERENCE).""",
+    )
+    parameter: list[FittedParameter] = Field(
+        default_factory=list,
+        description="""The derived parameters, in a fixed order. This
+        order defines the row/column order of .""",
+    )
+    covariance: list[float] = Field(
+        default_factory=list,
+        description="""Optional parameter covariance matrix (posterior
+        covariance for Bayesian fits, the
+        estimated covariance of the estimator for
+        regression). Row/column order follows .
+        REQUIRED to correctly propagate correlated
+        parameters — e.g. the VFT B–T0 or the
+        E_a–V0 correlation — into predicted
+        quantities.""",
+    )
+    appliesTo: list[Condition] = Field(
+        default_factory=list,
+        description="""Optional fixed conditions the fit is pinned to
+        (e.g. the composition and pressure of
+        the series it summarizes). Uses the same
+        Condition form as a Series, so a fit's
+        location in state space is expressed
+        identically to a measurement's.""",
+    )
+    domain: Optional[Domain] = Field(
+        default=None,
+        description="""Optional validity range of the fit (e.g. the
+        temperature interval). Predictions
+        outside it are advisory-flagged, as for a
+        Dimension domain.""",
+    )
+    sourceSeries: list[str] = Field(
+        default_factory=list,
+        description="""Optional seriesIDs whose points entered the fit,
+        for traceability. MUST resolve.""",
+    )
+    sourceDatapoint: list[str] = Field(
+        default_factory=list,
+        description="""Optional datapointIDs used, when a fit is over
+        a subset finer than whole series. MUST
+        resolve.""",
+    )
+    parameterDefinition: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Fit configuration and hyperparameters (priors,
+        sampler settings, weighting scheme, fixed
+        constants, non-default options), mirroring
+        Derivation.parameter.""",
+    )
+    qualityMetric: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Goodness-of-fit / inference diagnostics (RMSE,
+        R², reduced χ², R-hat, ESS, LOO, WAIC,
+        log-likelihood, …). Use for typed queries
+        (e.g. R-hat < 1.01).""",
+    )
+    nPoints: Optional[int] = Field(
+        default=None,
+        description="""Optional number of measurement points used in
+        the fit.""",
+    )
+    software: Optional[str] = Field(
+        default=None,
+        description="""Software used (e.g. 'NumPyro').""",
+    )
+    softwareVersion: Optional[str] = Field(
+        default=None,
+        description="""Version string.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text context.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:FittedModel/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:FittedModel",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "modelID": {
+                "@type": "@id",
+            },
+            "fittedQuantity": "qudt:hasQuantityKind",
+            "sourceSeries": {
+                "@type": "@id",
+            },
+            "sourceDatapoint": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_parameter(self, **kwargs) -> list[FittedParameter]:
+        """Filters the parameter attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[FittedParameter]: The filtered list of FittedParameter objects
+        """
+
+        return FilterWrapper[FittedParameter](self.parameter, **kwargs).filter()
+
+    def filter_appliesTo(self, **kwargs) -> list[Condition]:
+        """Filters the appliesTo attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Condition]: The filtered list of Condition objects
+        """
+
+        return FilterWrapper[Condition](self.appliesTo, **kwargs).filter()
+
+    def filter_parameterDefinition(self, **kwargs) -> list[KeyValue]:
+        """Filters the parameterDefinition attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.parameterDefinition, **kwargs).filter()
+
+    def filter_qualityMetric(self, **kwargs) -> list[KeyValue]:
+        """Filters the qualityMetric attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.qualityMetric, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_parameter(
+        self,
+        name: Optional[str]= None,
+        value: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        quantity: Optional[QuantityKind]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        distribution: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "unit": unit,
+            "quantity": quantity,
+            "uncertainty": uncertainty,
+            "distribution": distribution
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.parameter.append(
+            FittedParameter(**params)
+        )
+
+        return self.parameter[-1]
+
+
+    def add_to_appliesTo(
+        self,
+        conditionID: Optional[str]= None,
+        dimensionID: Optional[str]= None,
+        quantity: Optional[QuantityKind]= None,
+        value: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        uncertainty: Optional[Uncertainty]= None,
+        appliesTo: Optional[str]= None,
+        composition: Optional[Composition]= None,
+        **kwargs,
+    ):
+        params = {
+            "conditionID": conditionID,
+            "dimensionID": dimensionID,
+            "quantity": quantity,
+            "value": value,
+            "unit": unit,
+            "uncertainty": uncertainty,
+            "appliesTo": appliesTo,
+            "composition": composition
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.appliesTo.append(
+            Condition(**params)
+        )
+
+        return self.appliesTo[-1]
+
+
+    def add_to_parameterDefinition(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.parameterDefinition.append(
+            KeyValue(**params)
+        )
+
+        return self.parameterDefinition[-1]
+
+
+    def add_to_qualityMetric(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.qualityMetric.append(
+            KeyValue(**params)
+        )
+
+        return self.qualityMetric[-1]
+
+
+class FittedParameter(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    name: Optional[str] = Field(
+        default=None,
+        description="""Parameter name as used in (e.g. 'Ea', 'lnA', 'B',
+        'T0', 'V0').""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""Best estimate — fitted coefficient, or posterior
+        mean/median.""",
+    )
+    unit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""The unit of the parameter value.""",
+    )
+    quantity: Optional[QuantityKind] = Field(
+        default=None,
+        description="""Optional link to a standard quantity when the
+        parameter is itself a physical property
+        (e.g. an activation energy), so derived
+        quantities stay discoverable through the
+        vocabulary.""",
+    )
+    uncertainty: Optional[Uncertainty] = Field(
+        default=None,
+        description="""Optional GUM-aligned marginal uncertainty on
+        this parameter (posterior SD or credible
+        interval for Bayesian fits, standard error
+        or confidence interval for regression).
+        The joint correlation between parameters
+        lives in FittedModel.covariance.""",
+    )
+    distribution: Optional[str] = Field(
+        default=None,
+        description="""Optional marginal distribution the estimate/
+        interval refers to (e.g. 'normal',
+        'lognormal', 'empirical_posterior'),
+        giving meaning to an asymmetric interval.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:FittedParameter/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:FittedParameter",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "quantity": "qudt:hasQuantityKind",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class Curation(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    curator: Optional[str] = Field(
+        default=None,
+        description="""Person or agent responsible for the record (name,
+        or a pipeline/service identifier).""",
+    )
+    curatorOrcid: Optional[str] = Field(
+        default=None,
+        description="""Optional ORCID iD of a human curator.""",
+    )
+    date: Optional[str] = Field(
+        default=None,
+        description="""Curation date (ISO 8601).""",
+    )
+    extractionMethod: Optional[ExtractionMethod] = Field(
+        default=None,
+        description="""How the record was produced (manual entry, LLM
+        extraction, ThermoML import, programmatic,
+        …).""",
+    )
+    tool: Optional[str] = Field(
+        default=None,
+        description="""Tool or pipeline used (e.g. 'FAIRFluids-extract',
+        'MinerU', an LLM model name).""",
+    )
+    toolVersion: Optional[str] = Field(
+        default=None,
+        description="""Version of the tool / pipeline / model.""",
+    )
+    sourceHash: Optional[str] = Field(
+        default=None,
+        description="""Optional content hash of the source artifact (PDF,
+        XML) the record was extracted from, for
+        reproducibility and audit.""",
+    )
+    reviewStatus: Optional[ReviewStatus] = Field(
+        default=None,
+        description="""Human/automated review state of the record.""",
+    )
+    confidence: Optional[float] = Field(
+        default=None,
+        description="""Optional extractor confidence in (0, 1).
+        Meaningful for LLM-extracted records;
+        enables triage of what needs human review.""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text curation note (e.g. which tables
+        were merged, known ambiguities left for
+        review).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Curation/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Curation",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class LitType(Enum):
+    BOOK = "book"
+    CONFERENCE_PROCEEDINGS = "conferenceProceedings"
+    JOURNAL = "journal"
+    PATENT = "patent"
+    PERSONAL_CORRESPONDENCE = "personalCorrespondence"
+    REPORT = "report"
+    THESIS = "thesis"
+    UNSPECIFIED = "unspecified"
+
+class ComponentRole(Enum):
+    COSOLVENT = "cosolvent"
+    DISPERSED_PHASE = "dispersed_phase"
+    ELECTROLYTE = "electrolyte"
+    ION = "ion"
+    SOLUTE = "solute"
+    SOLVENT_MAJOR = "solvent_major"
+    SOLVENT_MINOR = "solvent_minor"
+    UNSPECIFIED = "unspecified"
+
+class Phase(Enum):
+    BIPHASIC_LIQUID = "biphasic_liquid"
+    CRYSTALLIZED = "crystallized"
+    DECOMPOSED = "decomposed"
+    EMULSION = "emulsion"
+    GAS = "gas"
+    GEL = "gel"
+    GLASSY = "glassy"
+    LIQUID = "liquid"
+    PRECIPITATED = "precipitated"
+    SOLID = "solid"
+    SUPERCRITICAL = "supercritical"
+    SUSPENSION = "suspension"
+    UNSPECIFIED = "unspecified"
+    UNSTABLE = "unstable"
+
+class CompositionType(Enum):
+    MASS_FRACTION = "mass_fraction"
+    MOLE_FRACTION = "mole_fraction"
+    VOLUME_FRACTION = "volume_fraction"
+
+class CompositionClosure(Enum):
+    COMPLETE = "complete"
+    MULTI_SOLVENT_MOLALITY = "multi_solvent_molality"
+    NEEDS_DENSITY = "needs_density"
+    UNDER_DETERMINED = "under_determined"
+
+class MethodType(Enum):
+    CORRELATION = "correlation"
+    EXPERIMENTAL = "experimental"
+    LITERATURE = "literature"
+    PREDICTION = "prediction"
+    SIMULATION = "simulation"
+
+class OperationType(Enum):
+    AVERAGING = "averaging"
+    BAYESIAN_INFERENCE = "bayesian_inference"
+    EXTRAPOLATION = "extrapolation"
+    INTERPOLATION = "interpolation"
+    LEAST_SQUARES_FIT = "least_squares_fit"
+    ML_PREDICTION = "ml_prediction"
+    NONLINEAR_REGRESSION = "nonlinear_regression"
+    OTHER = "other"
+    REPLICATE_AGGREGATION = "replicate_aggregation"
+    UNIT_CONVERSION = "unit_conversion"
+    WEIGHTED_LEAST_SQUARES_FIT = "weighted_least_squares_fit"
+
+class ReferenceType(Enum):
+    CHEBI = "chebi"
+    DOI = "doi"
+    ENZYMEML = "enzymeml"
+    MODEL_REPOSITORY = "model_repository"
+    OTHER = "other"
+    PHASE_EQUILIBRIUM = "phase_equilibrium"
+    PUBCHEM = "pubchem"
+    RHEA = "rhea"
+    SPECTRAL = "spectral"
+    STRENDA = "strenda"
+    UNIPROT = "uniprot"
+    URL = "url"
+
+class UncertaintyType(Enum):
+    COMBINED_STANDARD_UNCERTAINTY = "combined_standard_uncertainty"
+    CONFIDENCE_INTERVAL = "confidence_interval"
+    CREDIBLE_INTERVAL = "credible_interval"
+    EXPANDED_UNCERTAINTY = "expanded_uncertainty"
+    FIT_RESIDUAL = "fit_residual"
+    STANDARD_DEVIATION = "standard_deviation"
+    STANDARD_UNCERTAINTY = "standard_uncertainty"
+
+class EvaluationType(Enum):
+    MIXED = "mixed"
+    NOT_SPECIFIED = "not_specified"
+    TYPE_A = "type_a"
+    TYPE_B = "type_b"
+
+class LimitType(Enum):
+    EXACT = "exact"
+    LOWER_BOUND = "lower_bound"
+    UPPER_BOUND = "upper_bound"
+
+class ExtractionMethod(Enum):
+    LLM_EXTRACTED = "llm_extracted"
+    MANUAL = "manual"
+    OTHER = "other"
+    PROGRAMMATIC = "programmatic"
+    THERMOML_IMPORT = "thermoml_import"
+
+class ReviewStatus(Enum):
+    AUTO_VALIDATED = "auto_validated"
+    HUMAN_REVIEWED = "human_reviewed"
+    PUBLISHED = "published"
+    UNREVIEWED = "unreviewed"
+
+class QuantityKind(Enum):
+    ACTIVITY_COEFFICIENT = "activity_coefficient"
+    BOILING_POINT = "boiling_point"
+    DENSITY = "density"
+    DIFFUSION_COEFFICIENT = "diffusion_coefficient"
+    ELECTRICAL_CONDUCTIVITY = "electrical_conductivity"
+    ET30 = "et30"
+    EUTECTIC_TEMPERATURE = "eutectic_temperature"
+    EXCESS_MOLAR_ENTHALPY = "excess_molar_enthalpy"
+    EXCESS_MOLAR_VOLUME = "excess_molar_volume"
+    GLASS_TRANSITION_TEMPERATURE = "glass_transition_temperature"
+    INTERFACIAL_TENSION = "interfacial_tension"
+    ISOBARIC_EXPANSION_COEFFICIENT = "isobaric_expansion_coefficient"
+    ISOTHERMAL_COMPRESSIBILITY = "isothermal_compressibility"
+    KAMLET_TAFT_ALPHA = "kamlet_taft_alpha"
+    KAMLET_TAFT_BETA = "kamlet_taft_beta"
+    KAMLET_TAFT_PI_STAR = "kamlet_taft_pi_star"
+    KINEMATIC_VISCOSITY = "kinematic_viscosity"
+    MASS_CONCENTRATION = "mass_concentration"
+    MASS_FRACTION = "mass_fraction"
+    MELTING_POINT = "melting_point"
+    MOLALITY = "molality"
+    MOLAR_CONCENTRATION = "molar_concentration"
+    MOLAR_ENTHALPY = "molar_enthalpy"
+    MOLAR_ENTROPY = "molar_entropy"
+    MOLAR_GIBBS_ENERGY = "molar_gibbs_energy"
+    MOLAR_HEAT_CAPACITY = "molar_heat_capacity"
+    MOLAR_VOLUME = "molar_volume"
+    MOLARITY = "molarity"
+    MOLE_FRACTION = "mole_fraction"
+    OSMOTIC_COEFFICIENT = "osmotic_coefficient"
+    PARTIAL_PRESSURE = "partial_pressure"
+    PH = "ph"
+    PRESSURE = "pressure"
+    REFRACTIVE_INDEX = "refractive_index"
+    RELATIVE_PERMITTIVITY = "relative_permittivity"
+    SELF_DIFFUSION_COEFFICIENT = "self_diffusion_coefficient"
+    SPECIFIC_HEAT_CAPACITY = "specific_heat_capacity"
+    SPECIFIC_VOLUME = "specific_volume"
+    SPEED_OF_SOUND = "speed_of_sound"
+    SURFACE_TENSION = "surface_tension"
+    TEMPERATURE = "temperature"
+    THERMAL_CONDUCTIVITY = "thermal_conductivity"
+    VAPOR_PRESSURE = "vapor_pressure"
+    VISCOSITY = "viscosity"
+    VOLUME_FRACTION = "volume_fraction"
+    WATER_ACTIVITY = "water_activity"
+    WATER_CONTENT_MASS = "water_content_mass"
+    WATER_CONTENT_MOLE = "water_content_mole"

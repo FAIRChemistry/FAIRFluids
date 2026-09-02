@@ -1,0 +1,6 @@
+# Full install including the Bayesian stack (NumPyro/JAX/ArviZ).
+# pyproject.toml is the single source of truth.
+#
+#   pip install -r requirements-bayesian.txt
+#
+-e .[all]

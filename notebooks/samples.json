@@ -1,0 +1,36 @@
+[
+  {
+    "sampleID": "GLY-W-60",
+    "name": "Glycerin/Wasser 60/40",
+    "type": "mole_fraction",
+    "components": [
+      {
+        "compoundID": "glycerin",
+        "commonName": "Glycerin",
+        "fraction": 0.6
+      },
+      {
+        "compoundID": "wasser",
+        "commonName": "Wasser",
+        "fraction": 0.4
+      }
+    ]
+  },
+  {
+    "sampleID": "321",
+    "name": "6262",
+    "type": "mole_fraction",
+    "components": [
+      {
+        "compoundID": "ethanol",
+        "commonName": "Ethanol",
+        "fraction": 0.4
+      },
+      {
+        "compoundID": "water",
+        "commonName": "water",
+        "fraction": 0.6
+      }
+    ]
+  }
+]

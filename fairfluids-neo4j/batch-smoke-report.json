@@ -1,0 +1,36 @@
+{
+  "attempted": 3,
+  "directory": "/home/sga/Schreibtisch/xml",
+  "discovered": 11923,
+  "elapsedSeconds": 0.27,
+  "failed": 3,
+  "loaded": 0,
+  "results": [
+    {
+      "documentId": null,
+      "elapsedSeconds": 0.23584448199994767,
+      "error": "ValidationError: 2 validation errors for DocumentIR\nstateSpace.0.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nstateSpace.1.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+      "path": "/home/sga/Schreibtisch/xml/10.1007/s10765-005-5566-6.xml",
+      "status": "failed",
+      "writtenRows": null
+    },
+    {
+      "documentId": null,
+      "elapsedSeconds": 0.028850506000026144,
+      "error": "ValidationError: 2 validation errors for DocumentIR\nstateSpace.0.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nstateSpace.2.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+      "path": "/home/sga/Schreibtisch/xml/10.1007/s10765-005-5567-5.xml",
+      "status": "failed",
+      "writtenRows": null
+    },
+    {
+      "documentId": null,
+      "elapsedSeconds": 0.0043308340000294265,
+      "error": "ValidationError: 4 validation errors for DocumentIR\nstateSpace.0.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nstateSpace.1.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nstateSpace.2.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nstateSpace.3.outputDimension.0.unit.ucumCode\n  Field required [type=missing, input_value={'name': 'W/m/K', 'baseUnit': []}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+      "path": "/home/sga/Schreibtisch/xml/10.1007/s10765-005-5568-4.xml",
+      "status": "failed",
+      "writtenRows": null
+    }
+  ],
+  "skipped": 11920,
+  "totalWrittenRows": 0
+}

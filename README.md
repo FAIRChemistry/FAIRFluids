@@ -1,0 +1,106 @@
+# FAIRFluids v3.2
+
+A focused, FAIR data model for **thermophysical property data of fluid systems at
+thermodynamic equilibrium** — pure substances and mixtures, including phase-
+separated (VLE/LLE/SLE) states — plus the tooling around it: ThermoML ingest,
+tidy visualization, JSON-LD/QUDT semantics, and a frequentist + Bayesian analysis
+stack.
+
+The schema itself is generated from a single Markdown spec
+([`specifications/model3.2.md`](specifications/model3.2.md)) with
+[md-models](https://fairchemistry.github.io/md-models/) into
+[`core/lib.py`](core/lib.py).
+
+## Pipeline
+
+```
+ThermoML XML ──ingest──▶ FAIRFluidsDocument ──viz──▶ tidy DataFrame / plots
+                 (v3.2, JSON-LD)         │
+                                         ├──semantics──▶ QUDT/schema.org @context
+                                         └──analysis──▶ fits ──▶ DataSet.fittedModel
+                                                       (LS + Bayesian)
+```
+
+| Package | Role |
+|---|---|
+| [`core`](core) | The generated v3.2 schema (`FAIRFluidsDocument`). |
+| [`ingest`](ingest) | `ingest.thermoml`: ThermoML XML → `FAIRFluidsDocument`. |
+| [`viz`](viz) | `to_dataframe`, `plot_property`, UCUM unit conversion, JSON-LD compaction. |
+| [`semantics`](semantics) | QUDT crosswalk + `@context` binding + verification (`verify_qudt`). |
+| [`analysis`](analysis) | Symbolic models, least-squares + Bayesian fits → `FittedModel`. See [`analysis/README.md`](analysis/README.md). |
+
+## Install
+
+The project is installable with [uv](https://docs.astral.sh/uv/) (or plain pip).
+Dependencies are split into extras so the base install stays light (no
+SciPy/NumPyro just to read a document).
+
+### uv
+
+```bash
+uv venv                       # create .venv
+uv pip install -e .           # core: schema + ingest + tidy dataframes + units
+uv pip install -e ".[viz]"    # + matplotlib plotting
+uv pip install -e ".[analysis]"   # + least-squares fitting (scipy, sympy)
+uv pip install -e ".[bayesian]"   # + NumPyro/JAX/ArviZ (implies analysis + viz)
+uv pip install -e ".[all]"    # everything
+```
+
+Run a one-off without installing into the environment:
+
+```bash
+uv run --extra bayesian python -m analysis   # example
+uv run thermoml-to-fairfluids paper.xml out.json
+```
+
+### pip
+
+```bash
+pip install -r requirements.txt            # non-Bayesian extras
+pip install -r requirements-bayesian.txt   # everything incl. NumPyro/JAX
+```
+
+### Extras
+
+| Extra | Adds | For |
+|---|---|---|
+| `viz` | matplotlib | `viz.plot_property`, `analysis.bayesian.plots` |
+| `semantics` | rdflib | QUDT generation/verification (`semantics.gen_units`, `verify_qudt`) |
+| `analysis` | scipy, sympy | frequentist model fits |
+| `bayesian` | jax, numpyro, arviz, arviz-plots (+ analysis, viz) | NUTS inference + diagnostics |
+| `all` | all of the above | — |
+
+## Quickstart
+
+```python
+from ingest.thermoml import from_thermoml
+import viz, analysis
+
+doc = from_thermoml("paper.xml")            # ThermoML -> FAIRFluidsDocument (v3.2)
+
+df = viz.to_dataframe(doc)                   # tidy, one row per DataPoint
+viz.plot_property(doc, y="viscosity", x="temperature", x_unit="Cel")
+
+stack = analysis.fit_documents("vft", doc, property_type="viscosity")
+stack.to_document(doc, coverage_probability=0.95)   # attach FittedModels
+```
+
+The CLI `thermoml-to-fairfluids <in.xml> [out.json]` writes JSON-LD.
+
+## Notebooks
+
+[`notebooks/thermoml_ingest_demo.ipynb`](notebooks/thermoml_ingest_demo.ipynb)
+walks ingest → tidy table → plots → JSON-LD size/compaction → QUDT binding +
+verification → unit conversion → least-squares & Bayesian fits.
+
+[`notebooks/statespace_pipeline_demo.ipynb`](notebooks/statespace_pipeline_demo.ipynb)
+covers the StateSpace-native path: `resolve` → regime selectors → `fit_resolved`
+and `BayesianDataset.from_resolved` (VFT, η(T,x), posterior/corner plots).
+
+## Schema regeneration
+
+`core/lib.py` is generated — do not edit by hand. After changing the spec:
+
+```bash
+md-models convert -i specifications/model3.2.md -t python-pydantic -o core/lib.py
+```

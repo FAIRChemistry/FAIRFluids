@@ -1,0 +1,200 @@
+# Example Cypher queries
+
+Written against the graph produced by `fairfluids-neo4j`. All quantities are
+canonical (lowercase, SI): temperature in `K`, pressure in `kPa`, viscosity in
+`Pa.s`, density in `kg/m3`, mole fraction in `1`. Queries target Neo4j 5.
+
+## Schema at a glance
+
+```
+(:Document)-[:HAS_DATASET]->(:DataSet)-[:OF_SYSTEM]->(:System)
+(:System)-[:HAS_COMPONENT {role}]->(:Compound)          // chemical membership
+(:DataSet)-[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(:DataPoint)
+
+// State axis — Rule 1: every DataPoint carries uniform :AT edges
+(:DataPoint)-[:AT {isFixed, dimensionIndex}]->(:StateValue {quantity, value, ucum,
+                                                            sourceQuantity, appliesTo})
+(:DataPoint)-[:MEASURED]->(:PropValue {quantity, value, ucum, sourceQuantity})
+
+// Composition rides the SAME :AT axis as T and p (one query form for T/p/x)
+(:DataPoint)-[:AT {isFixed}]->(:StateValue {quantity:'mole_fraction'})
+            -[:OF_COMPOUND]->(:Compound)                 // per-point, cross-document
+(:Series)-[:HAS_COMPOSITION {fraction}]->(:Compound)     // series-level constant, coarse filter
+
+// Method — Rule 3: precedence resolved to a direct edge
+(:PropValue)-[:EFFECTIVE_METHOD]->(:Method)
+(:Series)-[:EFFECTIVE_METHOD]->(:Method)
+
+// Provenance (off the retrieval path) — Rule 2 / non-scalar conversions
+(:StateValue|:PropValue)-[:DERIVED_BY]->(:Derivation {operationType, operationName})
+```
+
+Key identifiers used below:
+- Glycerol InChIKey `PEDCQBHIVMGVHV-UHFFFAOYSA-N`
+- Water InChIKey `XLYOFNOQVPJJNP-UHFFFAOYSA-N`
+
+---
+
+## 1. Glycerol + water: viscosity vs temperature, all mole fractions
+
+Binary glycerol/water. Composition is read off the same `:AT` axis as temperature,
+so a single point yields `(T, x_glycerol, x_water, η)`. `OF_COMPOUND` resolves each
+mole fraction to the globally deduplicated compound, so this works no matter which
+document each series came from (Rule 4).
+
+```cypher
+MATCH (sys:System)-[:HAS_COMPONENT]->(:Compound {inchikey:'PEDCQBHIVMGVHV-UHFFFAOYSA-N'})
+MATCH (sys)-[:HAS_COMPONENT]->(:Compound {inchikey:'XLYOFNOQVPJJNP-UHFFFAOYSA-N'})
+WHERE count { (sys)-[:HAS_COMPONENT]->() } = 2          // exactly binary
+MATCH (sys)<-[:OF_SYSTEM]-(:DataSet)-[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(dp:DataPoint)
+MATCH (dp)-[:MEASURED]->(v:PropValue {quantity:'viscosity'})
+MATCH (dp)-[:AT]->(t:StateValue {quantity:'temperature'})
+MATCH (dp)-[:AT]->(x:StateValue {quantity:'mole_fraction'})-[:OF_COMPOUND]->(c:Compound)
+RETURN t.value AS T_K,
+       v.value AS eta_Pa_s,
+       collect({compound: c.commonName, x: x.value}) AS mole_fractions
+ORDER BY T_K
+```
+
+To pin one composition (e.g. glycerol mole fraction near 0.3):
+
+```cypher
+MATCH (sys:System)-[:HAS_COMPONENT]->(:Compound {inchikey:'PEDCQBHIVMGVHV-UHFFFAOYSA-N'})
+MATCH (sys)-[:HAS_COMPONENT]->(:Compound {inchikey:'XLYOFNOQVPJJNP-UHFFFAOYSA-N'})
+WHERE count { (sys)-[:HAS_COMPONENT]->() } = 2
+MATCH (sys)<-[:OF_SYSTEM]-(:DataSet)-[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(dp:DataPoint)
+MATCH (dp)-[:AT]->(xg:StateValue {quantity:'mole_fraction'})
+      -[:OF_COMPOUND]->(:Compound {inchikey:'PEDCQBHIVMGVHV-UHFFFAOYSA-N'})
+WHERE abs(xg.value - 0.30) < 0.02
+MATCH (dp)-[:AT]->(t:StateValue {quantity:'temperature'})
+MATCH (dp)-[:MEASURED]->(v:PropValue {quantity:'viscosity'})
+RETURN xg.value AS x_glycerol, t.value AS T_K, v.value AS eta_Pa_s
+ORDER BY T_K
+```
+
+---
+
+## 2. All single-component (pure) systems
+
+```cypher
+MATCH (sys:System)-[:HAS_COMPONENT]->(c:Compound)
+WITH sys, collect(c) AS components
+WHERE size(components) = 1
+RETURN sys.systemKey            AS systemKey,
+       components[0].commonName AS compound,
+       components[0].inchikey   AS inchikey
+ORDER BY compound
+```
+
+Add measurement coverage per pure system:
+
+```cypher
+MATCH (sys:System)-[:HAS_COMPONENT]->(c:Compound)
+WITH sys, collect(c) AS components
+WHERE size(components) = 1
+MATCH (sys)<-[:OF_SYSTEM]-(:DataSet)-[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(dp:DataPoint)
+      -[:MEASURED]->(v:PropValue)
+RETURN components[0].commonName AS compound,
+       collect(DISTINCT v.quantity) AS properties,
+       count(v) AS n_points
+ORDER BY n_points DESC
+```
+
+---
+
+## 3. (chosen) Isobaric slice at 1 bar — one query form, any series type
+
+Rule 1 makes a point from an isobaric T-scan structurally identical to one from an
+isothermal p-scan: both carry `T` and `p` `:AT` edges. So a single query returns
+all viscosity at ~1 bar as a function of T, whatever the original series fixed.
+
+```cypher
+MATCH (dp:DataPoint)-[:AT]->(p:StateValue {quantity:'pressure'})
+WHERE abs(p.value - 100.0) < 1.0                        // 1 bar ≈ 100 kPa
+MATCH (dp)-[:AT]->(t:StateValue {quantity:'temperature'})
+MATCH (dp)-[:MEASURED]->(v:PropValue {quantity:'viscosity'})
+MATCH (dp)<-[:HAS_POINT]-(:Series)<-[:HAS_SERIES]-(:DataSet)-[:OF_SYSTEM]->(sys:System)
+RETURN sys.name AS system, t.value AS T_K, v.value AS eta_Pa_s
+ORDER BY system, T_K
+```
+
+`isFixed` on the `:AT` edge tells you whether p was a fixed series condition or a
+scanned coordinate — the value is identical either way:
+
+```cypher
+MATCH (dp:DataPoint)-[at:AT]->(p:StateValue {quantity:'pressure'})
+RETURN at.isFixed AS pressure_was_fixed, count(*) AS n
+```
+
+---
+
+## 4. (chosen) Provenance: data reported as molarity
+
+Molarity is density-dependent, so it is canonicalized to molality using the
+same-state density and the component molar mass (`b = c / (ρ − c·M)`). The reported
+quantity survives on `sourceQuantity`, and the conversion is logged as a
+`:Derivation`, so "originally molarity" measurements remain findable and auditable.
+
+```cypher
+MATCH (dp:DataPoint)-[:MEASURED|AT]->(val)
+WHERE val.sourceQuantity = 'molarity'
+OPTIONAL MATCH (val)-[:DERIVED_BY]->(d:Derivation)-[:USED_VALUE]->(rho:StateValue|PropValue)
+RETURN val.quantity      AS stored_as,          // 'molality'
+       val.value         AS value_mol_per_kg,
+       val.originalValue AS reported_value,
+       val.originalUcum  AS reported_unit,       // e.g. 'mol/L'
+       rho.value         AS density_used_kg_per_m3,
+       d.operationName   AS derivation
+LIMIT 50
+```
+
+General "what got relabeled on ingest" audit:
+
+```cypher
+MATCH (val) WHERE (val:StateValue OR val:PropValue) AND val.sourceQuantity <> val.quantity
+RETURN val.sourceQuantity AS reported_as, val.quantity AS stored_as, count(*) AS n
+ORDER BY n DESC
+```
+
+---
+
+## 5. (chosen) Effective method behind a property (Rule 3)
+
+The `Dimension → Series → DataSet` method precedence is resolved once into a direct
+`EFFECTIVE_METHOD` edge, so attribution is a one-hop lookup — no precedence walk.
+
+```cypher
+MATCH (v:PropValue {quantity:'viscosity'})
+OPTIONAL MATCH (v)-[:EFFECTIVE_METHOD]->(m:Method)
+RETURN coalesce(m.name, '(unspecified)') AS method,
+       coalesce(m.type, '—')             AS method_type,
+       count(*)                          AS n_points
+ORDER BY n_points DESC
+```
+
+---
+
+## 6. (chosen) Reconstruct a feature vector in ML order (Rule 5)
+
+LPG edges are unordered, so the input/output vector order is carried as an edge
+`index` property. Reconstruct an ordered `(inputs → outputs)` row per point.
+
+```cypher
+MATCH (ss:StateSpace)-[hi:HAS_INPUT_DIM]->(din:Dimension)
+WITH ss, din, hi.index AS idx ORDER BY idx
+WITH ss, collect(din.quantity) AS input_order
+MATCH (ss)<-[:USES_STATE_SPACE]-(:DataSet)-[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(dp:DataPoint)
+MATCH (dp)-[:AT]->(sv:StateValue)
+WITH input_order, dp,
+     collect({q: sv.quantity, v: sv.value}) AS state
+RETURN dp.datapointKey AS point,
+       input_order,
+       [q IN input_order | head([s IN state WHERE s.q = q | s.v])] AS ordered_inputs
+LIMIT 20
+```
+
+---
+
+> The queries are written against the schema above and Neo4j 5 syntax. Start the
+> database with `./install.sh` and load documents (`fairfluids-neo4j load …` or
+> `load-thermoml …`) before running them.
