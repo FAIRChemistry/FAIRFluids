@@ -33,6 +33,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .reshape import ReshapeSpec
+
 Role = Literal["input", "output", "composition", "series_key", "uncertainty", "ignore"]
 
 
@@ -185,6 +187,12 @@ class TableSpec(BaseModel):
     columns: dict[str, ColumnSpec] = Field(default_factory=dict)
     constants: list[ConstantSpec] = Field(default_factory=list)
     composition: Optional[CompositionSpec] = None
+    reshape: Optional["ReshapeSpec"] = Field(
+        default=None,
+        description="For a table whose header encodes a coordinate (one column per "
+        "composition, say): melt it to long form before mapping. `columns` then "
+        "describes the melted table, not the file's.",
+    )
 
     # -- derived views ---------------------------------------------------
 

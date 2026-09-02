@@ -96,6 +96,26 @@ def _unit(ucum: str) -> UnitDefinition:
     return UnitDefinition(ucumCode=ucum)
 
 
+def _quantity(name: Any, *, where: str) -> QuantityKind:
+    """Resolve a QuantityKind, naming the closest alternatives when it fails.
+
+    The bare enum error ("'dichte' is not a valid QuantityKind") gives a mapping
+    author nothing to act on, and this is the most common mapping mistake.
+    """
+    try:
+        return QuantityKind(name)
+    except ValueError as exc:
+        from difflib import get_close_matches
+
+        vocabulary = sorted(q.value for q in QuantityKind)
+        near = get_close_matches(str(name), vocabulary, n=4, cutoff=0.5)
+        hint = f" Did you mean {', '.join(near)}?" if near else ""
+        raise TabularIngestError(
+            f"{where}: {name!r} is not a known quantity.{hint} "
+            f"See `fairfluids template --list-quantities` for the {len(vocabulary)} valid values."
+        ) from exc
+
+
 def _dimension_id(s: ColumnSpec, column: str, taken: set[str]) -> str:
     """A readable, stable dimensionID: the quantity, narrowed only if it must be.
 
@@ -228,6 +248,16 @@ def build_document(
     spec = load_spec(spec)
     df = read_table(table)
 
+    if spec.reshape is not None:
+        # A wide table is melted first, so `columns` always describes one row per
+        # measurement regardless of how the source was laid out.
+        from .reshape import apply_reshape
+
+        try:
+            df = apply_reshape(df, spec.reshape)
+        except ValueError as exc:
+            raise TabularIngestError(str(exc)) from exc
+
     missing = [c for c in spec.columns if c not in df.columns]
     if missing:
         raise TabularIngestError(
@@ -269,7 +299,7 @@ def build_document(
         d = Dimension(
             dimensionID=_dimension_id(s, col, taken),
             axisIndex=i,
-            quantity=QuantityKind(s.quantity),
+            quantity=_quantity(s.quantity, where=f"column {col!r}"),
             unit=_unit(s.unit),
             appliesTo=s.compound,
             phase=s.phase,
@@ -292,7 +322,7 @@ def build_document(
                     taken,
                 ),
                 axisIndex=len(in_dims),
-                quantity=QuantityKind(s.quantity or "mole_fraction"),
+                quantity=_quantity(s.quantity or "mole_fraction", where=f"column {col!r}"),
                 unit=_unit("1"),
                 appliesTo=s.compound,
             )
@@ -304,7 +334,7 @@ def build_document(
         d = Dimension(
             dimensionID=_dimension_id(s, col, taken),
             axisIndex=i,
-            quantity=QuantityKind(s.quantity),
+            quantity=_quantity(s.quantity, where=f"column {col!r}"),
             unit=_unit(s.unit),
             appliesTo=s.compound,
             phase=s.phase,
@@ -323,7 +353,7 @@ def build_document(
                 taken,
             ),
             axisIndex=len(in_dims) + i,
-            quantity=QuantityKind(c.quantity),
+            quantity=_quantity(c.quantity, where=f"constant {c.quantity!r}"),
             unit=_unit(c.unit),
             appliesTo=c.compound,
         )

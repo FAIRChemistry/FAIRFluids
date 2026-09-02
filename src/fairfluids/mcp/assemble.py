@@ -1,0 +1,224 @@
+"""Fragments + mapped tables → one FAIRFluidsDocument.
+
+Each mapped table is ingested by the ordinary tabular engine — the same code
+path a scientist's spreadsheet takes — and the per-table documents are merged.
+The fragments supply everything around the numbers: who published it, what the
+compounds are, how the sample was prepared.
+
+Only fragments that survived anchor verification are used. A rejected fragment
+stays in the workspace as a record of what was tried, but it never reaches a
+document.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from typing import Any, Optional
+
+from fairfluids.export.roundtrip import merge_documents
+from fairfluids.ingest.tabular import TabularIngestError, build_document, load_spec, read_table
+
+from .workspace import Workspace
+
+
+class AssemblyError(ValueError):
+    """The workspace cannot be assembled into a document."""
+
+
+def _usable(workspace: Workspace, kind: str) -> list:
+    """Verified (or at least not rejected) fragments of one kind."""
+    return [
+        f
+        for f in workspace.fragments(kind=kind)
+        if f.review != "rejected" and (f.anchor_check or {}).get("verified", False)
+    ]
+
+
+def _compounds(workspace: Workspace) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for fragment in _usable(workspace, "compound"):
+        payload = dict(fragment.payload)
+        cid = payload.pop("compoundID", None)
+        if cid:
+            out[cid] = payload
+    return out
+
+
+def _purities(workspace: Workspace) -> list[dict]:
+    return [dict(f.payload) for f in _usable(workspace, "purity")]
+
+
+def _single(workspace: Workspace, kind: str) -> Optional[dict]:
+    """The first usable fragment of a kind that may only occur once."""
+    found = _usable(workspace, kind)
+    return dict(found[0].payload) if found else None
+
+
+def assemble(workspace: Workspace, *, document_id: Optional[str] = None) -> dict:
+    """Build the document this workspace currently describes."""
+    mappings = workspace.mapped_tables()
+    if not mappings:
+        raise AssemblyError(
+            "no table has been mapped yet — call map_table for at least one table"
+        )
+
+    compounds = _compounds(workspace)
+    citation = _single(workspace, "citation")
+    method = _single(workspace, "method")
+    system = _single(workspace, "system") or {}
+    document_id = document_id or _document_id(workspace, citation)
+
+    per_table: list[dict] = []
+    for table_id in mappings:
+        spec = load_spec(workspace.mapping_path(table_id))
+        # Identity and context are the workspace's, not the mapping's: a table
+        # spec describes columns, everything else comes from fragments.
+        from fairfluids.ingest.tabular.spec import CompoundSpec
+
+        spec.document.documentID = document_id
+        spec.compounds = {
+            cid: CompoundSpec.model_validate(props) for cid, props in compounds.items()
+        }
+        if system:
+            spec.system.name = spec.system.name or system.get("name")
+            spec.system.description = spec.system.description or system.get("description")
+        if method:
+            from fairfluids.ingest.tabular.spec import MethodSpec
+
+            spec.method = MethodSpec(**method)
+        if citation:
+            from fairfluids.ingest.tabular.spec import CitationSpec
+
+            spec.document.citation = CitationSpec(
+                **{k: v for k, v in citation.items() if k != "authors"}
+            )
+
+        csv_path = workspace.table_csv_path(table_id)
+        if not csv_path.exists():
+            raise AssemblyError(f"table {table_id!r} is mapped but its CSV is missing")
+        try:
+            doc = build_document(read_table(csv_path), spec)
+        except TabularIngestError as exc:
+            raise AssemblyError(f"table {table_id!r}: {exc}") from exc
+
+        data = json.loads(doc.model_dump_json(by_alias=True, exclude_none=True))
+        _namespace_ids(data, table_id)
+        per_table.append(data)
+
+    merged = merge_documents(per_table)
+    _apply_authors(merged, citation)
+    _apply_preparation(merged, workspace, _purities(workspace))
+    merged["curation"] = _curation(workspace)
+    return merged
+
+
+def _document_id(workspace: Workspace, citation: Optional[dict]) -> str:
+    from .workspace import slugify
+
+    doi = (citation or {}).get("doi")
+    return slugify(doi) if doi else workspace.name
+
+
+def _namespace_ids(doc: dict, table_id: str) -> None:
+    """Make one table's dataset/state-space ids unique before merging.
+
+    Each per-table document is built independently, so they all call their
+    dataset ``dataset`` and their state space ``ss``. Merging unions
+    define-once entities by id, which would silently collapse two different
+    tables into one.
+    """
+    for state_space in doc.get("stateSpace", []) or []:
+        state_space["stateSpaceID"] = f"{table_id}_{state_space['stateSpaceID']}"
+    for method in doc.get("method", []) or []:
+        method["methodID"] = method.get("methodID") or "method"
+    for dataset in doc.get("dataset", []) or []:
+        dataset["datasetID"] = f"{table_id}_{dataset['datasetID']}"
+        dataset["stateSpaceID"] = f"{table_id}_{dataset['stateSpaceID']}"
+        for series in dataset.get("series", []) or []:
+            series["seriesID"] = f"{table_id}_{series['seriesID']}"
+            for point in series.get("datapoint", []) or []:
+                point["datapointID"] = f"{table_id}_{point['datapointID']}"
+
+
+def _apply_authors(doc: dict, citation: Optional[dict]) -> None:
+    """Split 'Given Family' strings into the schema's Author objects."""
+    names = (citation or {}).get("authors") or []
+    if not names or not doc.get("citation"):
+        return
+    authors = []
+    for name in names:
+        parts = str(name).split()
+        if not parts:
+            continue
+        authors.append(
+            {"givenName": " ".join(parts[:-1]) or None, "familyName": parts[-1]}
+        )
+    doc["citation"]["author"] = [
+        {k: v for k, v in a.items() if v is not None} for a in authors
+    ]
+
+
+def _apply_preparation(doc: dict, workspace: Workspace, purities: list[dict]) -> None:
+    """Attach sample preparation and per-compound purity to every series.
+
+    Preparation describes the sample lineage, and every series in the document
+    is a sample of this paper, so the same record applies to all of them.
+    """
+    prep = _single(workspace, "preparation")
+    storage = _single(workspace, "storage")
+    if not (prep or purities or storage):
+        return
+
+    preparation = dict(prep or {})
+    if purities:
+        preparation["componentPurity"] = [
+            {k: v for k, v in p.items() if v is not None} for p in purities
+        ]
+
+    for dataset in doc.get("dataset", []) or []:
+        for series in dataset.get("series", []) or []:
+            if preparation:
+                series["preparation"] = preparation
+            if storage:
+                series["sampleStorage"] = storage
+
+
+def _curation(workspace: Workspace) -> dict:
+    """Record how this document came to exist, and how far it has been checked."""
+    fragments = list(workspace.fragments())
+    verified = [f for f in fragments if f.review == "verified"]
+    extractors = sorted({f.extractor for f in fragments if f.extractor})
+    scores = [f.confidence for f in fragments if f.confidence is not None]
+
+    return {
+        "extractionMethod": "llm_extracted",
+        "tool": "fairfluids.mcp" + (f" ({', '.join(extractors)})" if extractors else ""),
+        "toolVersion": _version(),
+        "date": date.today().isoformat(),
+        "sourceHash": workspace.source.get("sha256"),
+        # Only a human (or the full check suite) may promote this further.
+        "reviewStatus": "human_reviewed"
+        if fragments and len(verified) == len(fragments)
+        else "unreviewed",
+        "confidence": round(sum(scores) / len(scores), 3) if scores else None,
+        "description": (
+            f"{len(workspace.mapped_tables())} table(s) mapped, "
+            f"{len(fragments)} fragment(s) extracted, {len(verified)} verified."
+        ),
+    }
+
+
+def _version() -> str:
+    import fairfluids
+
+    return fairfluids.__version__
+
+
+def clean(doc: Any) -> dict:
+    """Drop keys whose value is None, as the serializer would."""
+    if isinstance(doc, dict):
+        return {k: clean(v) for k, v in doc.items() if v is not None}
+    if isinstance(doc, list):
+        return [clean(v) for v in doc]
+    return doc

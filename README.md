@@ -131,6 +131,18 @@ Rows that differ in composition become separate `Series` automatically — each
 prepared mixture is its own sample. Numbers are copied from cells verbatim; the
 mapping supplies the meaning and nothing in between interprets a value.
 
+## PDFs
+
+`fairfluids.mcp` extracts papers with MinerU plus an LLM, exposed as an MCP
+server — see [`docs/pdf-extraction.md`](docs/pdf-extraction.md). The model
+decides *meaning* (which table, what a column is, what `x1 = 0.25` in a header
+means); code moves the *data*. A measurement is never retyped by a model, every
+non-tabular fact must carry a verbatim quote that is checked against the parsed
+text — numbers included — and the assembled document goes through the validator,
+a numeric round trip against the parsed cells, and offline identity checks before
+anyone trusts it. Nothing is promoted past `reviewStatus: unreviewed` without a
+human.
+
 ## Notebooks
 
 [`notebooks/thermoml_ingest_demo.ipynb`](notebooks/thermoml_ingest_demo.ipynb)

@@ -548,3 +548,95 @@ def test_ingest_and_validator_agree_on_closure():
         doc = build_document(_nary_frame(compounds, [fractions]), _nary_spec(compounds))
         report = validate(as_dict(doc))
         assert not [i for i in report.issues if i.code == "CMP001"], fractions
+
+
+# ---------------------------------------------------------------------------
+# Wide tables — the layout most published (and many lab) tables use
+# ---------------------------------------------------------------------------
+
+
+WIDE_BY_COMPOSITION = pd.DataFrame(
+    {
+        "T [K]": [293.15, 303.15, 313.15],
+        "x1 = 0.25": [1.1902, 1.1841, 1.1780],
+        "x1 = 0.20": [1.1703, 1.1642, 1.1581],
+    }
+)
+
+RESHAPE_SPEC = {
+    "reshape": {
+        "id_columns": ["T [K]"],
+        "value_column": "density",
+        "columns": {
+            "x1 = 0.25": {"mole_fraction(chcl)": 0.25, "mole_fraction(glycerol)": 0.75},
+            "x1 = 0.20": {"mole_fraction(chcl)": 0.20, "mole_fraction(glycerol)": 0.80},
+        },
+    },
+    "compounds": {"chcl": {}, "glycerol": {}},
+    "columns": {
+        "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "density": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        "mole_fraction(chcl)": {
+            "role": "composition", "quantity": "mole_fraction", "compound": "chcl",
+        },
+        "mole_fraction(glycerol)": {
+            "role": "composition", "quantity": "mole_fraction", "compound": "glycerol",
+        },
+    },
+}
+
+
+def test_a_wide_table_melts_into_one_series_per_column():
+    doc = build_document(WIDE_BY_COMPOSITION, RESHAPE_SPEC)
+    series = doc.dataset[0].series
+    assert len(series) == 2
+    assert [len(s.datapoint) for s in series] == [3, 3]
+
+    compositions = [
+        {e.compoundID: e.value for e in c.composition.entry}
+        for s in series
+        for c in s.condition
+        if c.composition
+    ]
+    assert compositions == [
+        {"chcl": 0.25, "glycerol": 0.75},
+        {"chcl": 0.20, "glycerol": 0.80},
+    ]
+    assert validate(as_dict(doc)).ok()
+
+
+def test_melted_values_are_the_cells_they_came_from():
+    doc = build_document(WIDE_BY_COMPOSITION, RESHAPE_SPEC)
+    df = viz.to_dataframe(doc)
+    first = df[df["mole_fraction(chcl)"] == 0.25].sort_values("temperature [K]")
+    assert first["density [g/cm3]"].tolist() == [1.1902, 1.1841, 1.1780]
+
+
+def test_a_blank_cell_in_a_wide_table_is_not_a_measurement():
+    df = WIDE_BY_COMPOSITION.copy()
+    df.loc[1, "x1 = 0.20"] = None
+    doc = build_document(df, RESHAPE_SPEC)
+    assert [len(s.datapoint) for s in doc.dataset[0].series] == [3, 2]
+
+
+def test_reshape_naming_an_absent_column_is_reported():
+    spec = json.loads(json.dumps(RESHAPE_SPEC))
+    spec["reshape"]["columns"]["x1 = 0.10"] = {
+        "mole_fraction(chcl)": 0.10, "mole_fraction(glycerol)": 0.90,
+    }
+    with pytest.raises(TabularIngestError, match=r"x1 = 0.10"):
+        build_document(WIDE_BY_COMPOSITION, spec)
+
+
+def test_wide_columns_must_encode_the_same_coordinates():
+    spec = json.loads(json.dumps(RESHAPE_SPEC))
+    spec["reshape"]["columns"]["x1 = 0.20"] = {"mole_fraction(chcl)": 0.20}
+    with pytest.raises(ValueError, match="same set of coordinates"):
+        build_document(WIDE_BY_COMPOSITION, spec)
+
+
+def test_an_unknown_quantity_suggests_the_right_one():
+    spec = json.loads(json.dumps(RESHAPE_SPEC))
+    spec["columns"]["density"]["quantity"] = "densty"
+    with pytest.raises(TabularIngestError, match="Did you mean density"):
+        build_document(WIDE_BY_COMPOSITION, spec)

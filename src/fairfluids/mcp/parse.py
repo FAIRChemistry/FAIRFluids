@@ -1,0 +1,225 @@
+"""PDF → markdown + structured tables.
+
+This stage is deterministic and has no LLM in it, which is the point: tables
+arrive as cells, not as prose an LLM has to retype. That single decision removes
+the dominant failure mode of PDF data extraction — digits transposed, rows
+drifting, values invented to fill a gap.
+
+MinerU is the default backend (local, offline). The interface is one function,
+:func:`parse_pdf`, so another layout parser can be substituted without touching
+anything downstream.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+_TR = re.compile(r"<tr>(.*?)</tr>", re.S)
+_TD = re.compile(r"<t[dh][^>]*>(.*?)</t[dh]>", re.S)
+_TAG = re.compile(r"<[^>]+>")
+_LATEX_JUNK = ("mathbf", "mathrm", "mathit", "left", "right", "text")
+
+
+class ParseError(RuntimeError):
+    """The PDF could not be parsed."""
+
+
+@dataclass
+class ParsedTable:
+    """One table as the parser found it."""
+
+    table_id: str
+    caption: str
+    page: Optional[int]
+    cells: list[list[str]] = field(default_factory=list)
+
+    @property
+    def n_rows(self) -> int:
+        return len(self.cells)
+
+    @property
+    def n_cols(self) -> int:
+        return max((len(r) for r in self.cells), default=0)
+
+    def as_dict(self) -> dict:
+        return {
+            "table_id": self.table_id,
+            "caption": self.caption,
+            "page": self.page,
+            "n_rows": self.n_rows,
+            "n_cols": self.n_cols,
+            "cells": self.cells,
+        }
+
+
+@dataclass
+class ParsedDocument:
+    markdown: str
+    tables: list[ParsedTable]
+    backend: str
+    source_hash: str
+
+
+def clean_latex(text: str) -> str:
+    """Strip the LaTeX/MathML wrapping parsers emit (``$\\mathbf{AC}$`` → ``AC``)."""
+    text = re.sub(r"[\\${}]", "", text)
+    for junk in _LATEX_JUNK:
+        text = text.replace(junk, "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# MinerU
+# ---------------------------------------------------------------------------
+
+
+def find_mineru() -> Optional[str]:
+    """Locate the MinerU CLI.
+
+    Prefers ``FAIRFLUIDS_MINERU_BIN``, then the console script next to the
+    running interpreter (the same virtualenv as this server, which matters when
+    an MCP client does not put the venv's ``bin`` on ``PATH``), then ``PATH``.
+    """
+    for candidate in (
+        os.environ.get("FAIRFLUIDS_MINERU_BIN"),
+        str(Path(sys.executable).parent / "mineru"),
+        shutil.which("mineru"),
+    ):
+        if candidate and Path(candidate).exists():
+            return candidate
+    return None
+
+
+def run_mineru(
+    pdf: Path,
+    out_dir: Path,
+    *,
+    backend: str = "pipeline",
+    device: str = "cpu",
+    lang: str = "en",
+    timeout: int = 1800,
+) -> Path:
+    """Run MinerU on *pdf*, returning the produced ``*_content_list.json``."""
+    binary = find_mineru()
+    if not binary:
+        raise ParseError(
+            "MinerU not found. Install it with `pip install \"mineru[core]\"`, or set "
+            "FAIRFLUIDS_MINERU_BIN to the executable."
+        )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        subprocess.run(
+            [binary, "-p", str(pdf), "-o", str(out_dir),
+             "-b", backend, "-d", device, "-l", lang],
+            check=True, capture_output=True, text=True, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ParseError(f"MinerU timed out after {timeout}s on {pdf.name}") from exc
+    except subprocess.CalledProcessError as exc:
+        tail = (exc.stderr or "")[-800:]
+        raise ParseError(f"MinerU failed on {pdf.name}:\n{tail}") from exc
+
+    matches = sorted(out_dir.glob(f"{pdf.stem}/**/*_content_list.json"))
+    if not matches:
+        raise ParseError(f"MinerU produced no content list for {pdf.name}")
+    return matches[0]
+
+
+def read_content_list(path: Path, *, source_hash: str = "") -> ParsedDocument:
+    """Turn a MinerU content list into markdown plus structured tables."""
+    blocks = json.loads(Path(path).read_text(encoding="utf-8"))
+    lines: list[str] = []
+    tables: list[ParsedTable] = []
+
+    for block in blocks:
+        kind = block.get("type")
+        page = block.get("page_idx")
+        page = page + 1 if isinstance(page, int) else None
+
+        if kind == "text":
+            text = str(block.get("text", "")).strip()
+            if not text:
+                continue
+            level = block.get("text_level")
+            lines.append(f"{'#' * min(int(level), 6)} {text}" if level else text)
+        elif kind == "table":
+            index = len(tables) + 1
+            table = ParsedTable(
+                table_id=f"t{index}",
+                caption=_caption(block),
+                page=page,
+                cells=table_cells(block),
+            )
+            tables.append(table)
+            # The table's caption stays in the markdown so a quote about it can
+            # still be anchored; the cells themselves are not prose.
+            lines.append(f"[TABLE {table.table_id}] {table.caption}".strip())
+        elif kind in ("equation", "image"):
+            caption = _caption(block)
+            if caption:
+                lines.append(caption)
+
+    return ParsedDocument(
+        markdown="\n\n".join(lines),
+        tables=tables,
+        backend="mineru",
+        source_hash=source_hash,
+    )
+
+
+def _caption(block: dict) -> str:
+    for key in ("table_caption", "img_caption", "caption"):
+        value = block.get(key)
+        if value:
+            if isinstance(value, list):
+                value = " ".join(str(v) for v in value)
+            return clean_latex(str(value))
+    return ""
+
+
+def table_cells(block: dict) -> list[list[str]]:
+    """Parse a table block's HTML body into row-major string cells."""
+    body = block.get("table_body", "") or ""
+    rows: list[list[str]] = []
+    for tr in _TR.findall(body):
+        rows.append([html.unescape(_TAG.sub("", cell)).strip() for cell in _TD.findall(tr)])
+    return [r for r in rows if any(c for c in r)]
+
+
+# ---------------------------------------------------------------------------
+# Public entry point
+# ---------------------------------------------------------------------------
+
+
+def parse_pdf(
+    pdf: Path,
+    work_dir: Path,
+    *,
+    backend: str = "pipeline",
+    device: str = "cpu",
+    lang: str = "en",
+) -> ParsedDocument:
+    """Parse *pdf* into markdown and tables, caching MinerU's output in *work_dir*."""
+    pdf = Path(pdf).expanduser().resolve()
+    if not pdf.exists():
+        raise ParseError(f"PDF not found: {pdf}")
+    content_list = run_mineru(pdf, work_dir, backend=backend, device=device, lang=lang)
+    return read_content_list(content_list, source_hash=sha256_of(pdf))

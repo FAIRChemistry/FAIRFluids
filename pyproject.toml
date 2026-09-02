@@ -32,12 +32,16 @@ bayesian = [
 ]
 # Declarative CSV/Excel ingest + fillable templates.
 tabular = ["openpyxl>=3.1", "pyyaml>=6.0"]
+# LLM-assisted PDF extraction, exposed as an MCP server. MinerU is a separate
+# install (`pip install "mineru[core]"`): it is large, and the pipeline works
+# against an already-parsed content list without it.
+mcp = ["fairfluids[tabular]", "mcp>=1.2"]
 # Hand-authoring marimo notebook (notebooks/authoring.py).
 authoring = ["fairfluids[tabular]", "marimo>=0.9"]
 # Test suite + linting.
 dev = ["pytest>=8.0", "ruff>=0.6"]
 # Everything.
-all = ["fairfluids[viz,semantics,analysis,bayesian,tabular]"]
+all = ["fairfluids[viz,semantics,analysis,bayesian,tabular,mcp]"]
 
 [project.urls]
 Homepage = "https://github.com/FAIRChemistry/FAIRFluids"
