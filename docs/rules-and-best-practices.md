@@ -5,7 +5,7 @@
 strukturell (L0/pydantic) erzwungen, teils vom semantischen Validator geprüft —
 die Regel-IDs unten sind auf dessen Codes gemappt (`REF/SS/CMP/UNI/UNC/PHS/PRV/FIT/EXT`,
 siehe *`validator-architecture.md`*). Das `validation/`-Paket ist implementiert;
-nutze `from validation import validate`.*
+nutze `from fairfluids.validation import validate`.*
 
 ---
 
@@ -152,8 +152,8 @@ REQUIRED, um korrelierte Parameter (z.B. VFT B–T0) korrekt zu propagieren.
 
 ## 8. Erweiterungs-Regeln (für Weiterentwickler)
 
-- **R8.1** `core/lib.py` ist **generiert** — niemals von Hand editieren. Änderungen
-gehen in `specifications/model3.2.md`, dann `md-models convert … -o core/lib.py`.
+- **R8.1** `src/fairfluids/core/lib.py` ist **generiert** — niemals von Hand editieren. Änderungen
+gehen in `specifications/model3.2.md`, dann `md-models convert … -o src/fairfluids/core/lib.py`.
 - **R8.2** Neue `QuantityKind`/`MethodType`-Werte werden im Markdown-Enum ergänzt.
 Für component-spezifische Größen die `appliesTo`-Regel dokumentieren.
 - **R8.3** Ontologie-Terme werden als `Term:`-Annotationen im Markdown gebunden
@@ -195,7 +195,7 @@ lassen (das NIST-Archiv ist so ERROR-frei ingestierbar).
 - ✗ Nullbruch-Komponenten explizit schreiben (verletzt R2.1).
 - ✗ Dieselbe Größe zugleich als Condition **und** varying Input in einer Series.
 - ✗ UCUM mit Klammern.
-- ✗ `core/lib.py` von Hand patchen.
+- ✗ `src/fairfluids/core/lib.py` von Hand patchen.
 - ✗ Fremde Modellparameter/Phasendiagramm-Topologie in den Kern einbetten.
 - ✗ Abgeleitete Punkte ohne `Derivation` als „primär" ausgeben.
 

@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install (all extras)
+        run: uv pip install --system -e ".[all,dev]"
+      - name: Run test suite
+        run: pytest tests -q
+
+  base-install:
+    name: base install + CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install (no extras)
+        run: uv pip install --system -e .
+      # Guards the lazy-import contract: `import fairfluids` must not pull in
+      # SciPy/matplotlib/rdflib, and the CLI must work on a bare install.
+      - name: Import must stay light
+        run: |
+          cd /tmp
+          python -c "
+          import sys, fairfluids
+          heavy = {'scipy', 'sympy', 'matplotlib', 'rdflib', 'jax', 'numpyro', 'arviz'}
+          loaded = heavy & set(sys.modules)
+          assert not loaded, f'base import pulled in optional deps: {loaded}'
+          assert fairfluids.validate and fairfluids.to_dataframe
+          print('ok:', fairfluids.__version__)
+          "
+      - name: Shipped examples must validate
+        run: |
+          fairfluids --help
+          fairfluids info examples/ff2.json
+          fairfluids validate examples/ff2.json
+          fairfluids validate examples/ff.json
+
+  schema-regen:
+    name: generated schema matches spec
+    runs-on: ubuntu-latest
+    env:
+      # Pinned: the generator's output must not move under us.
+      MDMODELS_VERSION: "0.2.5"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/md-models
+          key: md-models-${{ env.MDMODELS_VERSION }}
+      - name: Install md-models (Rust CLI)
+        run: |
+          if [ ! -x ~/.cargo/bin/md-models ]; then
+            cargo install mdmodels --version "$MDMODELS_VERSION" --locked
+          fi
+      # Compares against a fresh regeneration, normalising the @context blocks
+      # that md-models emits in non-deterministic order.
+      - name: Schema must match the spec
+        run: python scripts/check_schema_sync.py
+
+  lint:
+    name: ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv pip install --system ruff
+      - run: ruff check src tests scripts
+      - run: ruff format --check src tests scripts

@@ -70,18 +70,19 @@ def default_ff2_root() -> Path:
 
 
 def ensure_ff2_importable(ff2_root: Path | None = None) -> Path:
-    """Ensure ``ingest.thermoml`` is importable and return the FF2 root used."""
+    """Ensure ``fairfluids.ingest.thermoml`` is importable, return the FF2 root used."""
 
     root = (ff2_root or default_ff2_root()).resolve()
-    root_str = str(root)
-    if root_str not in sys.path:
-        sys.path.insert(0, root_str)
+    # Prefer an installed ``fairfluids``; fall back to the sibling source tree.
+    src_str = str(root / "src")
+    if src_str not in sys.path:
+        sys.path.append(src_str)
     try:
         import numpy  # noqa: F401
-        import ingest.thermoml  # noqa: F401
+        import fairfluids.ingest.thermoml  # noqa: F401
     except ImportError as exc:
         raise ImportError(
-            "Cannot import ingest.thermoml. Install FAIRFluids dependencies, e.g.\n"
+            "Cannot import fairfluids.ingest.thermoml. Install FAIRFluids, e.g.\n"
             f"  pip install -e {root}\n"
             "when using the fairfluids-neo4j virtual environment."
         ) from exc
@@ -118,7 +119,7 @@ def load_thermoml_directory(
     on_file_loaded: Callable[[FileResult], None] | None = None,
 ) -> BatchSummary:
     ensure_ff2_importable(ff2_root)
-    from ingest.thermoml import from_thermoml
+    from fairfluids.ingest.thermoml import from_thermoml
 
     files = discover_xml_files(directory, recursive=recursive)
     discovered = len(files)

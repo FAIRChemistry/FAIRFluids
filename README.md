@@ -9,7 +9,7 @@ stack.
 The schema itself is generated from a single Markdown spec
 ([`specifications/model3.2.md`](specifications/model3.2.md)) with
 [md-models](https://fairchemistry.github.io/md-models/) into
-[`core/lib.py`](core/lib.py).
+[`src/fairfluids/core/lib.py`](src/fairfluids/core/lib.py).
 
 ## Pipeline
 
@@ -21,13 +21,18 @@ ThermoML XML ──ingest──▶ FAIRFluidsDocument ──viz──▶ tidy Da
                                                        (LS + Bayesian)
 ```
 
-| Package | Role |
+Everything ships as one installable package, `fairfluids`, under `src/`:
+
+| Subpackage | Role |
 |---|---|
-| [`core`](core) | The generated v3.2 schema (`FAIRFluidsDocument`). |
-| [`ingest`](ingest) | `ingest.thermoml`: ThermoML XML → `FAIRFluidsDocument`. |
-| [`viz`](viz) | `to_dataframe`, `plot_property`, UCUM unit conversion, JSON-LD compaction. |
-| [`semantics`](semantics) | QUDT crosswalk + `@context` binding + verification (`verify_qudt`). |
-| [`analysis`](analysis) | Symbolic models, least-squares + Bayesian fits → `FittedModel`. See [`analysis/README.md`](analysis/README.md). |
+| [`fairfluids.core`](src/fairfluids/core) | The generated v3.2 schema (`FAIRFluidsDocument`). |
+| [`fairfluids.ingest`](src/fairfluids/ingest) | `ingest.thermoml`: ThermoML XML → `FAIRFluidsDocument`. |
+| [`fairfluids.validation`](src/fairfluids/validation) | Semantic validator (L1–L7) over the serialized document. |
+| [`fairfluids.viz`](src/fairfluids/viz) | `to_dataframe`, `plot_property`, UCUM unit conversion, JSON-LD compaction. |
+| [`fairfluids.semantics`](src/fairfluids/semantics) | QUDT crosswalk + `@context` binding + verification (`verify_qudt`). |
+| [`fairfluids.analysis`](src/fairfluids/analysis) | Symbolic models, least-squares + Bayesian fits → `FittedModel`. See [`analysis/README.md`](src/fairfluids/analysis/README.md). |
+| [`fairfluids.export`](src/fairfluids/export) | RO-Crate / `.eln` export and eLabFTW upload. |
+| [`fairfluids.enrichment`](src/fairfluids/enrichment) | Compound identity lookup (PubChem, formula parsing). |
 
 ## Install
 
@@ -49,8 +54,8 @@ uv pip install -e ".[all]"    # everything
 Run a one-off without installing into the environment:
 
 ```bash
-uv run --extra bayesian python -m analysis   # example
-uv run thermoml-to-fairfluids paper.xml out.json
+uv run fairfluids validate examples/ff2.json
+uv run --extra bayesian python -c "from fairfluids import analysis"
 ```
 
 ### pip
@@ -73,10 +78,11 @@ pip install -r requirements-bayesian.txt   # everything incl. NumPyro/JAX
 ## Quickstart
 
 ```python
-from ingest.thermoml import from_thermoml
-import viz, analysis
+from fairfluids import analysis, validate, viz
+from fairfluids.ingest.thermoml import from_thermoml
 
 doc = from_thermoml("paper.xml")            # ThermoML -> FAIRFluidsDocument (v3.2)
+report = validate(doc)                       # semantic check (L1-L7)
 
 df = viz.to_dataframe(doc)                   # tidy, one row per DataPoint
 viz.plot_property(doc, y="viscosity", x="temperature", x_unit="Cel")
@@ -85,7 +91,17 @@ stack = analysis.fit_documents("vft", doc, property_type="viscosity")
 stack.to_document(doc, coverage_probability=0.95)   # attach FittedModels
 ```
 
-The CLI `thermoml-to-fairfluids <in.xml> [out.json]` writes JSON-LD.
+## CLI
+
+```bash
+fairfluids ingest thermoml paper.xml -o doc.json   # ThermoML -> JSON-LD
+fairfluids validate doc.json                        # exits 1 on ERROR -> CI gate
+fairfluids info doc.json                            # counts and identifiers
+fairfluids export rocrate doc.json -o doc.eln       # ELN RO-Crate
+```
+
+`fairfluids validate` returns a non-zero exit code when the document has
+ERROR-level issues, so it works directly as a CI or pre-commit gate.
 
 ## Notebooks
 
@@ -97,10 +113,28 @@ verification → unit conversion → least-squares & Bayesian fits.
 covers the StateSpace-native path: `resolve` → regime selectors → `fit_resolved`
 and `BayesianDataset.from_resolved` (VFT, η(T,x), posterior/corner plots).
 
+## Repository layout
+
+```
+src/fairfluids/     the installable package (core, ingest, validation, viz, …)
+tests/              pytest suite
+examples/           example documents (ff.json, ff2.json) + source ThermoML XML
+specifications/     the Markdown spec that generates the schema
+scripts/            maintenance tooling (schema sync check, figures)
+docs/               design docs (validator architecture, best practices)
+notebooks/          marimo authoring app + Jupyter demos
+fairfluids-neo4j/   separate distribution: knowledge-graph loader
+```
+
 ## Schema regeneration
 
-`core/lib.py` is generated — do not edit by hand. After changing the spec:
+`src/fairfluids/core/lib.py` is generated — do not edit by hand. After changing
+the spec:
 
 ```bash
-md-models convert -i specifications/model3.2.md -t python-pydantic -o core/lib.py
+python scripts/check_schema_sync.py --write
 ```
+
+CI runs `python scripts/check_schema_sync.py` to verify the committed schema
+still matches the spec. The check normalises the JSON-LD `@context` blocks,
+which md-models emits in non-deterministic order; every other difference fails.

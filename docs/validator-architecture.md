@@ -8,7 +8,7 @@ Kompositions-Summen, `appliesTo`-Regeln, condition-XOR-varying,
 
 > **Status:** implementiert. `validation/` deckt L1–L7 mit 26 Regeln ab
 > (`REF00x`, `SS00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`, `PRV/FIT00x`, `EXT00x`),
-> getestet in `test/test_validation.py` und über das NIST-ThermoML-Archiv
+> getestet in `tests/test_validation.py` und über das NIST-ThermoML-Archiv
 > (11.923 Dateien) validiert. Offen: das SHACL-Backend (§6, Phase 4).
 
 ---

@@ -1,0 +1,194 @@
+"""L1 — referential integrity (REF00x).
+
+Every ``*ID`` must be unique within its scope (R1.1) and every reference must
+resolve to exactly one target (R1.2). These rules read the shared
+:class:`~validation.index.Indexes` and never crash on a missing target — they
+emit an issue and move on, so higher layers stay meaningful even here.
+"""
+
+from __future__ import annotations
+
+from fairfluids.validation.index import Indexes
+from fairfluids.validation.model import Config, Issue, Severity, json_pointer
+from fairfluids.validation.registry import rule
+
+
+@rule("REF001", level=1, severity=Severity.ERROR)
+def ref001_unique_ids(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Every id is unique within its declared scope (R1.1)."""
+    sev = cfg.severity_for("REF001", Severity.ERROR)
+    issues: list[Issue] = []
+    for dup in idx.duplicates:
+        issues.append(
+            Issue(
+                "REF001",
+                sev,
+                dup.paths[0],
+                f"duplicate id {dup.id!r} in scope {dup.scope!r} "
+                f"({len(dup.paths)} occurrences)",
+                {"id": dup.id, "scope": dup.scope, "paths": list(dup.paths)},
+            )
+        )
+    return issues
+
+
+@rule("REF002", level=1, severity=Severity.ERROR)
+def ref002_dataset_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """``DataSet.systemID / stateSpaceID / methodID`` resolve (R1.2)."""
+    sev = cfg.severity_for("REF002", Severity.ERROR)
+    issues: list[Issue] = []
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        base = json_pointer("dataset", di)
+        for field_name, resolver, kind in (
+            ("systemID", idx.system, "System"),
+            ("stateSpaceID", idx.statespace, "StateSpace"),
+            ("methodID", idx.method, "Method"),
+        ):
+            ref = ds.get(field_name)
+            if ref is not None and resolver(ref) is None:
+                issues.append(
+                    Issue(
+                        "REF002",
+                        sev,
+                        base + json_pointer(field_name),
+                        f"{field_name} {ref!r} does not resolve to a {kind}",
+                        {"field": field_name, "value": ref},
+                    )
+                )
+    return issues
+
+
+@rule("REF003", level=1, severity=Severity.ERROR)
+def ref003_dimension_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Every ``dimensionID`` names a dimension of the dataset's StateSpace (R3.2).
+
+    ``Condition.dimensionID`` is optional (pure-metadata conditions omit it);
+    ``DimensionValue.dimensionID`` is required, so a missing one is flagged too.
+    """
+    sev = cfg.severity_for("REF003", Severity.ERROR)
+    issues: list[Issue] = []
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        ssid = ds.get("stateSpaceID")
+        for si, series in enumerate(ds.get("series", []) or []):
+            sbase = json_pointer("dataset", di, "series", si)
+            for ci, cond in enumerate(series.get("condition", []) or []):
+                ref = cond.get("dimensionID")
+                if ref is not None and idx.dimension(ssid, ref) is None:
+                    issues.append(
+                        Issue(
+                            "REF003",
+                            sev,
+                            sbase + json_pointer("condition", ci, "dimensionID"),
+                            f"Condition.dimensionID {ref!r} is not a dimension of "
+                            f"StateSpace {ssid!r}",
+                            {"dimensionID": ref, "stateSpaceID": ssid},
+                        )
+                    )
+            for pi, dp in enumerate(series.get("datapoint", []) or []):
+                for role in ("inputValue", "outputValue"):
+                    for vi, dv in enumerate(dp.get(role, []) or []):
+                        ref = dv.get("dimensionID")
+                        if ref is None or idx.dimension(ssid, ref) is None:
+                            issues.append(
+                                Issue(
+                                    "REF003",
+                                    sev,
+                                    sbase
+                                    + json_pointer("datapoint", pi, role, vi, "dimensionID"),
+                                    f"DimensionValue.dimensionID {ref!r} is not a "
+                                    f"dimension of StateSpace {ssid!r}",
+                                    {"dimensionID": ref, "stateSpaceID": ssid, "role": role},
+                                )
+                            )
+    return issues
+
+
+@rule("REF004", level=1, severity=Severity.ERROR)
+def ref004_compound_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """``appliesTo``, ``CompositionEntry.compoundID`` and ``Component.compoundID``
+    resolve to a document-global Compound (R1.2, R2.5)."""
+    sev = cfg.severity_for("REF004", Severity.ERROR)
+    issues: list[Issue] = []
+
+    def check(ref, path: str, what: str) -> None:
+        if ref is not None and idx.compound(ref) is None:
+            issues.append(
+                Issue(
+                    "REF004",
+                    sev,
+                    path,
+                    f"{what} {ref!r} does not resolve to a Compound",
+                    {"value": ref, "field": what},
+                )
+            )
+
+    for si, sys in enumerate(doc.get("system", []) or []):
+        for ci, comp in enumerate(sys.get("component", []) or []):
+            check(
+                comp.get("compoundID"),
+                json_pointer("system", si, "component", ci, "compoundID"),
+                "Component.compoundID",
+            )
+
+    for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
+        for key in ("inputDimension", "outputDimension"):
+            for dmi, dim in enumerate(ss.get(key, []) or []):
+                check(
+                    dim.get("appliesTo"),
+                    json_pointer("stateSpace", ssi, key, dmi, "appliesTo"),
+                    "Dimension.appliesTo",
+                )
+
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        for si, series in enumerate(ds.get("series", []) or []):
+            for ci, cond in enumerate(series.get("condition", []) or []):
+                cbase = json_pointer("dataset", di, "series", si, "condition", ci)
+                check(cond.get("appliesTo"), cbase + json_pointer("appliesTo"), "Condition.appliesTo")
+                comp = cond.get("composition")
+                if isinstance(comp, dict):
+                    for ei, entry in enumerate(comp.get("entry", []) or []):
+                        check(
+                            entry.get("compoundID"),
+                            cbase + json_pointer("composition", "entry", ei, "compoundID"),
+                            "CompositionEntry.compoundID",
+                        )
+    return issues
+
+
+@rule("REF005", level=1, severity=Severity.ERROR)
+def ref005_provenance_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """``Derivation`` and ``FittedModel`` source references resolve (R7.2)."""
+    sev = cfg.severity_for("REF005", Severity.ERROR)
+    issues: list[Issue] = []
+
+    def check_sources(obj: dict, path: str, what: str) -> None:
+        for field_name, pool, kind in (
+            ("sourceSeries", idx.series_ids, "Series"),
+            ("sourceDatapoint", idx.datapoint_ids, "DataPoint"),
+            ("sourceFittedModel", idx.fitted_model_ids, "FittedModel"),
+        ):
+            ref = obj.get(field_name)
+            if ref is not None and ref not in pool:
+                issues.append(
+                    Issue(
+                        "REF005",
+                        sev,
+                        path + json_pointer(field_name),
+                        f"{what}.{field_name} {ref!r} does not resolve to a {kind}",
+                        {"field": field_name, "value": ref},
+                    )
+                )
+
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        for mi, fm in enumerate(ds.get("fittedModel", []) or []):
+            check_sources(fm, json_pointer("dataset", di, "fittedModel", mi), "FittedModel")
+        for si, series in enumerate(ds.get("series", []) or []):
+            for pi, dp in enumerate(series.get("datapoint", []) or []):
+                deriv = dp.get("derivation")
+                if isinstance(deriv, dict):
+                    check_sources(
+                        deriv,
+                        json_pointer("dataset", di, "series", si, "datapoint", pi, "derivation"),
+                        "Derivation",
+                    )
+    return issues

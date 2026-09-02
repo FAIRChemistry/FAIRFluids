@@ -18,9 +18,11 @@ def _():
     import sys
     from pathlib import Path
 
-    _root = Path(__file__).resolve().parent.parent
-    if str(_root) not in sys.path:
-        sys.path.insert(0, str(_root))
+    # Work from a source checkout without installing: prefer an installed
+    # ``fairfluids``, fall back to the sibling src/ tree.
+    _src = Path(__file__).resolve().parent.parent / "src"
+    if _src.is_dir() and str(_src) not in sys.path:
+        sys.path.append(str(_src))
 
     import io
     import json
@@ -29,8 +31,8 @@ def _():
     import marimo as mo
     import pandas as pd
 
-    from core.lib import CompositionType, MethodType
-    from ingest import manual as man
+    from fairfluids.core.lib import CompositionType, MethodType
+    from fairfluids.ingest import manual as man
 
     return CompositionType, MethodType, date, io, json, man, mo, pd
 
