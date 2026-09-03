@@ -324,3 +324,30 @@ def test_a_molecular_weight_that_contradicts_the_formula_is_caught():
                        "molecularWeight": 55.0}]}
     )
     assert not result.passed and "disagrees" in result.findings[0]["issue"]
+
+
+# ---------------------------------------------------------------------------
+# The server surface
+# ---------------------------------------------------------------------------
+
+
+def test_the_server_exposes_every_pipeline_step():
+    """The tool surface must import against the installed `mcp` package.
+
+    `FastMCP` was renamed to `MCPServer` in mcp 2.0, and `mcp>=1.2` resolves to
+    2.x — so the server raised ImportError while every other test passed. The
+    tests drove the pipeline directly and never touched the tool layer.
+    """
+    import asyncio
+
+    pytest.importorskip("mcp")
+    from fairfluids.mcp.server import mcp
+
+    names = {t.name for t in asyncio.run(mcp.list_tools())}
+    assert {
+        "ingest_pdf", "register_parsed", "list_sources", "drop_source",
+        "list_tables", "describe_table", "read_source", "find_in_source",
+        "map_table", "list_mappings", "clear_mapping",
+        "register_extraction", "list_fragments", "drop_fragment",
+        "verify_extraction", "build_document", "workspace_status",
+    } == names

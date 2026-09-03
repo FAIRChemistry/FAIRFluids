@@ -21,15 +21,21 @@ from typing import Optional
 
 from . import pipeline
 
+# `FastMCP` became `MCPServer` in mcp 2.0. The decorator and `run()` surfaces
+# used here are identical, so both are supported rather than pinning one: the
+# server is meant to be installed next to whatever the user already has.
 try:
-    from mcp.server.fastmcp import FastMCP
-except ImportError as exc:  # pragma: no cover - depends on the install
-    raise ImportError(
-        "The MCP server needs the `mcp` package. Install with: "
-        "pip install 'fairfluids[mcp]'"
-    ) from exc
+    from mcp.server.mcpserver import MCPServer as _Server  # mcp >= 2
+except ImportError:  # pragma: no cover - depends on the install
+    try:
+        from mcp.server.fastmcp import FastMCP as _Server  # mcp 1.x
+    except ImportError as exc:
+        raise ImportError(
+            "The MCP server needs the `mcp` package. Install with: "
+            "pip install 'fairfluids[mcp]'"
+        ) from exc
 
-mcp = FastMCP("fairfluids-pdf")
+mcp = _Server("fairfluids-pdf")
 
 
 @mcp.tool()
