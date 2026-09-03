@@ -73,13 +73,30 @@ project root:
 ```json
 {
   "mcpServers": {
-    "fairfluids-pdf": {
+    "fairfluids-ff2": {
       "command": "/path/to/FF2/.venv/bin/python",
       "args": ["-m", "fairfluids.mcp"],
       "env": { "FAIRFLUIDS_MCP_WORKSPACE": "/path/to/FF2/workspaces" }
     }
   }
 }
+```
+
+Use the venv's interpreter by absolute path: an MCP client does not necessarily
+have the virtualenv's `bin` on `PATH`, and the server has to find the same
+install that `fairfluids` and MinerU live in.
+
+The name is deliberately not `fairfluids-pdf` — the predecessor repository
+registers a server under that name, and two servers sharing one name leaves no
+way to tell which answered. Check with `list_sources`: the tool exists here and
+not in the predecessor, which also calls its assemble step `build_fairfluids`
+rather than `build_document`.
+
+To verify the server runs before wiring it up:
+
+```bash
+python -c "import asyncio; from fairfluids.mcp.server import mcp; \
+           print(len(asyncio.run(mcp.list_tools())), 'tools')"    # -> 17 tools
 ```
 
 `FAIRFLUIDS_MINERU_BIN` overrides the MinerU executable if it is not next to the
