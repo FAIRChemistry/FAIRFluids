@@ -99,6 +99,50 @@ def si_content_list(path: Path) -> Path:
     return path
 
 
+#: What MinerU peels off the body as page furniture. The running head carries
+#: the DOI and repeats on every page; the footer carries journal, year, volume
+#: and article number. Seen on a real ChemCatChem paper, where dropping them
+#: left the citation with nothing to anchor to.
+FURNITURE = [
+    {"type": "header", "text": "Research Article doi.org/10.1021/acs.jced.6b00001",
+     "page_idx": 0},
+    {"type": "header", "text": "Research Article doi.org/10.1021/acs.jced.6b00001",
+     "page_idx": 1},
+    {"type": "footer", "text": "J. Chem. Eng. Data 2026, 71, 1234-1240 (1 of 7)",
+     "page_idx": 0},
+    {"type": "page_footnote",
+     "text": "[a] A. B. Mustermann, Institute of Technical Chemistry, "
+             "Musterstadt University", "page_idx": 0},
+]
+
+#: The reference list arrives as `list_items`, not `text`.
+REFERENCES = {
+    "type": "list",
+    "sub_type": "ref_text",
+    "list_items": [
+        "[1] Q. Zhang, K. De Oliveira Vigier, S. Royer, F. Jerome, "
+        "Chem. Soc. Rev. 2012, 41, 7108-7146.",
+    ],
+    "page_idx": 1,
+}
+
+#: A chart block keeps its caption somewhere of its own.
+CHART = {
+    "type": "chart",
+    "chart_caption": ["Figure 1. Density against temperature for both mixtures."],
+    "img_path": "images/chart.jpg",
+    "page_idx": 1,
+}
+
+
+def furnished_content_list(path: Path) -> Path:
+    """A content list that also carries what MinerU classifies as page furniture."""
+    blocks = json.loads(content_list(path).read_text(encoding="utf-8"))
+    blocks = FURNITURE[:3] + blocks + [CHART, REFERENCES, FURNITURE[3]]
+    path.write_text(json.dumps(blocks, indent=1), encoding="utf-8")
+    return path
+
+
 def content_list(path: Path) -> Path:
     """Write a small but realistically shaped MinerU content list."""
     blocks = [

@@ -51,6 +51,16 @@ mapping still names a table of a registered file, anchor re-verification against
 the file each quote was found in, and offline compound-identity checks (CAS check
 digit, InChIKey shape, formula vs. molecular weight).
 
+Those identity checks establish internal agreement, which is all a machine can
+do on its own: `67-48-2` fails its check digit and is caught, while glycerol's
+`56-81-5` written on choline chloride is a perfectly valid number and is not.
+`build_document(online=true)` closes that gap by looking each compound up at
+PubChem and comparing the record — formula, InChIKey, molecular weight, and the
+CAS against every registry number PubChem lists for the substance. It is opt-in
+because it needs the network, and a compound PubChem does not know is reported
+as a note rather than a failure: the mixtures this corpus is about routinely
+have no PubChem record, and failing them would make the check unusable.
+
 **5. Review status that only a human moves.** Everything is written with
 `reviewStatus: unreviewed` and `extractionMethod: llm_extracted`. Confirming a
 fragment is a separate, second-pass decision; disagreement marks it rejected and
@@ -96,7 +106,7 @@ To verify the server runs before wiring it up:
 
 ```bash
 python -c "import asyncio; from fairfluids.mcp.server import mcp; \
-           print(len(asyncio.run(mcp.list_tools())), 'tools')"    # -> 17 tools
+           print(len(asyncio.run(mcp.list_tools())), 'tools')"    # -> 24 tools
 ```
 
 `FAIRFLUIDS_MINERU_BIN` overrides the MinerU executable if it is not next to the
@@ -109,13 +119,20 @@ interpreter or on `PATH`.
 | `ingest_pdf` | MinerU parses the PDF into markdown + one CSV per table |
 | `register_parsed` | same, from a MinerU content list produced elsewhere |
 | `list_sources` / `drop_source` | which files this paper is made of |
+| `mark_source_no_data` | record that a file holds nothing to ingest, and why |
 | `list_tables` / `describe_table` | inspect a table with its caption and surrounding prose |
 | `read_source` / `find_in_source` | read the parsed text, to copy a quote exactly |
-| `map_table` | say what the columns mean; reports what the mapping produces |
+| `merge_tables` | join the pieces of a table the page broke across several |
+| `map_table` | say what the columns mean; reports what the mapping produces (`commit=false` for a dry run) |
+| `copy_mapping` | reuse a mapping on a table laid out the same way |
+| `resolve_compound` | fetch a compound's identifiers from PubChem, before writing them down |
+| `fetch_citation` | fetch a paper's citation from Crossref, by DOI |
 | `register_extraction` | record one fact + its verbatim quote |
 | `verify_extraction` | second-pass confirm or reject a fact |
-| `build_document` | assemble, run every check, write the document |
-| `workspace_status` | what is done, what is missing |
+| `build_document` | assemble, run every check, write the document (`online=true` also confirms the compounds at PubChem) |
+| `read_document` | read the document back, with what changed since the build before |
+| `workspace_status` | what is done, what is missing; with no argument, one line per paper |
+| `drop_workspace` | delete a whole paper's workspace |
 
 ### A paper is usually two files
 
@@ -147,6 +164,24 @@ round trip cannot see it — the values really are in a parsed cell.
 If `workspace_status` lists a source with tables but none mapped, that is usually
 the SI, and usually where the measurements are.
 
+Sometimes it is not. A supporting information may hold only figures, or a single
+table comparing this work against the literature — rows of other people's
+numbers with a `Ref` column. Those belong to the papers they cite, not to this
+one, and taking them would file foreign measurements under this citation while
+duplicating this paper's own values at the lower precision a comparison table
+prints. There is nothing to map, so say so once:
+
+```python
+mark_source_no_data("nowacki2025", "si",
+                    "Table S1 compares this work against the literature; "
+                    "the three 'This work' rows are rounded copies of Table 2.")
+```
+
+The reason is required and stays with the source. Marking a file that *has*
+mappings is refused, and mapping a file already marked is reported by the
+`sources` check — the two statements contradict each other, and a workspace
+should not hold both quietly.
+
 ### What a sample *is*, when the paper says it elsewhere
 
 A measurement table names its samples and leaves it at that: "BETCl⁻:GLY,
@@ -169,6 +204,21 @@ formulation table pages earlier. Join the two and let code do the arithmetic:
 `map_table` reports the mole fractions it derived, per series, so the conversion
 is reviewed rather than trusted. See [`tabular-ingest.md`](tabular-ingest.md)
 for the rules the join refuses to bend.
+
+### The page furniture holds the citation
+
+MinerU sorts a page into blocks, and peels the running head, the footer and the
+page footnotes off the body as furniture. That is exactly where a paper says
+what it *is*: the head carries the DOI, the footer the journal, year, volume and
+article number, the footnotes the affiliations and the dates. Dropping those
+blocks left a citation fragment with nothing to anchor to — `find_in_source`
+could not find the paper's own DOI anywhere in its own parsed text.
+
+They are kept, deduplicated, under a `## Document metadata` heading at the end:
+a running head repeats on every page, and eight copies only dilute the text.
+Reference lists (a `list` block, whose text sits in `list_items`, not `text`)
+and figure captions (a `chart` block) were being dropped the same way, and are
+now kept in place.
 
 ### Word supporting information
 

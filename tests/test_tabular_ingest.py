@@ -11,8 +11,10 @@ import json
 
 import pandas as pd
 import pytest
+from pydantic import ValidationError
 
 from fairfluids import viz
+from fairfluids.core.lib import QuantityKind
 from fairfluids.ingest.tabular import (
     TabularIngestError,
     build_document,
@@ -939,3 +941,425 @@ def test_system_identifiers_do_not_depend_on_row_order():
     a = build_document(MEASUREMENTS, RATIO_SPEC, related={"t1": FORMULATION})
     b = build_document(reversed_rows, RATIO_SPEC, related={"t1": FORMULATION})
     assert sorted(s.systemID for s in a.system) == sorted(s.systemID for s in b.system)
+
+
+# ---------------------------------------------------------------------------
+# How the sample was made, when the table says so
+# ---------------------------------------------------------------------------
+
+
+def test_a_synthesis_temperature_lands_in_the_preparation():
+    """Found on a real paper: a formulation table's "forming temperature".
+
+    The paper stirred the mixture at that temperature until it turned liquid.
+    It is not measured on the sample, so it is not a datapoint — and calling it
+    a melting point would be a reading the paper never made.
+    """
+    df = pd.DataFrame(
+        {
+            "sample": ["A", "A", "B", "B"],
+            "T_F / Cel": [85, 85, 90, 90],
+            "T [K]": [293.15, 303.15, 293.15, 303.15],
+            "rho": [1.34, 1.33, 1.13, 1.12],
+        }
+    )
+    spec = {
+        "series": {"key": ["sample"]},
+        "compounds": {"betcl": {}, "ga": {}},
+        "columns": {
+            "sample": {"role": "series_key"},
+            "T_F / Cel": {"role": "preparation", "field": "temperature", "unit": "Cel"},
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        },
+    }
+    doc = build_document(df, spec)
+
+    temperatures = [s.preparation.temperature for s in doc.dataset[0].series]
+    assert temperatures == [85.0, 90.0]
+    assert doc.dataset[0].series[0].preparation.temperatureUnit.ucumCode == "Cel"
+    # and it stayed out of the measured axes
+    assert [d.quantity.value for d in doc.stateSpace[0].outputDimension] == ["density"]
+    assert validate(as_dict(doc)).ok()
+
+
+def test_rows_prepared_differently_within_one_series_are_refused():
+    """Disagreement means the grouping is wrong, not that one row wins."""
+    df = pd.DataFrame(
+        {
+            "T_F / Cel": [85, 90],
+            "T [K]": [293.15, 303.15],
+            "rho": [1.34, 1.33],
+        }
+    )
+    spec = {
+        "compounds": {"betcl": {}},
+        "columns": {
+            "T_F / Cel": {"role": "preparation", "field": "temperature", "unit": "Cel"},
+            "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+            "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        },
+    }
+    with pytest.raises(TabularIngestError, match="disagree within one series"):
+        build_document(df, spec)
+
+
+def test_a_preparation_column_must_name_a_field_that_exists():
+    df = pd.DataFrame({"x": ["stirred"], "rho": [1.0]})
+    spec = {
+        "compounds": {"water": {}},
+        "columns": {
+            "x": {"role": "preparation", "field": "colour"},
+            "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        },
+    }
+    with pytest.raises(ValueError, match="role='preparation' needs a `field`"):
+        build_document(df, spec)
+
+
+def test_a_numeric_preparation_field_needs_its_unit():
+    df = pd.DataFrame({"T_F": [85], "rho": [1.0]})
+    spec = {
+        "compounds": {"water": {}},
+        "columns": {
+            "T_F": {"role": "preparation", "field": "temperature"},
+            "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        },
+    }
+    with pytest.raises(ValueError, match="needs a `unit`"):
+        build_document(df, spec)
+
+
+# ---------------------------------------------------------------------------
+# Undoing what the printed page did to a table
+# ---------------------------------------------------------------------------
+
+#: A published table as a PDF parser hands it back: the caption occupies the
+#: first row, the HBD cell is merged down the page, and footnote markers ride
+#: along inside the values. All three seen on one real table.
+#:
+#: Footnote (b) of that table read "Data were taken from our previous study for
+#: comparison" — the marker is provenance, not decoration.
+PRINTED = pd.DataFrame(
+    {
+        "Table 1. Properties of the pure DESs.": ["DES", "ChCl-Gly", "ChCl-Gly", "Bet-Gly"],
+        "Unnamed: 1": ["HBD", "Gly", "", ""],
+        "Unnamed: 2": ["Molar Ratio", "1:2", "1:8", "1 : 1 ^ a )"],
+        "Unnamed: 3": ["rho", "1.185 ± 0.018", "1.239 ± 0.003", "1.153 ^ b )"],
+    }
+)
+
+PRINTED_SPEC = {
+    "layout": {"header_row": 1, "fill_down": ["DES", "HBD"]},
+    "footnotes": {"a": "keep", "b": "drop"},
+    "series": {"key": ["DES", "Molar Ratio"]},
+    "compounds": {"chcl": {}, "bet": {}, "gly": {}},
+    "compound_names": {"ChCl-Gly": "chcl", "Bet-Gly": "bet", "Gly": "gly"},
+    "columns": {
+        "DES": {"role": "ignore"},
+        "HBD": {"role": "ignore"},
+        "Molar Ratio": {
+            "role": "composition_ratio",
+            "component_columns": ["DES", "HBD"],
+        },
+        "rho": {
+            "role": "output", "quantity": "density", "unit": "g/mL",
+            "inline_uncertainty": True,
+        },
+    },
+}
+
+
+def all_series(doc):
+    """Every series of the document — the samples split across DataSets by system."""
+    return [s for ds in doc.dataset for s in ds.series]
+
+
+def test_a_caption_in_the_first_row_does_not_become_the_header():
+    doc = build_document(PRINTED, PRINTED_SPEC)
+    assert len(all_series(doc)) == 2
+    assert validate(as_dict(doc)).ok()
+
+
+def test_a_cell_merged_down_the_page_is_carried_down():
+    doc = build_document(PRINTED, PRINTED_SPEC)
+    compositions = [
+        {e.compoundID: round(e.value, 4) for e in s.condition[0].composition.entry}
+        for s in all_series(doc)
+    ]
+    # the blank HBD cells continue "Gly", so every sample keeps its partner
+    assert all("gly" in c for c in compositions)
+    assert compositions[1] == {"chcl": 0.1111, "gly": 0.8889}
+
+
+def test_a_value_the_paper_marks_as_someone_elses_is_not_ingested():
+    """The failure the round trip cannot see.
+
+    "1.153" really does occur in a parsed cell, so every numeric check would
+    confirm it. Only the footnote says it was measured in another study.
+    """
+    doc = build_document(PRINTED, PRINTED_SPEC)
+    values = [d.outputValue[0].value for s in all_series(doc) for d in s.datapoint]
+    assert values == [1.185, 1.239]
+
+
+def test_a_harmless_marker_leaves_the_value_readable():
+    doc = build_document(PRINTED, PRINTED_SPEC)
+    # "1 : 1 ^ a )" is still the ratio 1:1 — the footnote only adds context
+    first = all_series(doc)[0]
+    assert first.datapoint[0].outputValue[0].uncertainty.value == 0.018
+
+
+def test_an_undeclared_footnote_marker_stops_the_ingest():
+    spec = json.loads(json.dumps(PRINTED_SPEC))
+    del spec["footnotes"]["b"]
+    with pytest.raises(TabularIngestError, match="carries footnote marker 'b'"):
+        build_document(PRINTED, spec)
+
+
+def test_an_exponent_is_not_mistaken_for_a_footnote_marker():
+    from fairfluids.ingest.tabular.layout import split_footnote_markers
+
+    assert split_footnote_markers("1.24 ^ b )") == ("1.24", ["b"])
+    assert split_footnote_markers("1.24 ^ 2") == ("1.24 ^ 2", [])
+    assert split_footnote_markers("5e-3") == ("5e-3", [])
+    # a name's last letter is not a marker: no digit before it, no bracket
+    assert split_footnote_markers("ChCl") == ("ChCl", [])
+
+
+def test_filling_a_measurement_column_down_is_refused():
+    """A blank measurement cell means the paper reports nothing there.
+
+    Repeating the value above would fabricate a number that the round trip
+    would then happily confirm, since it does occur in a parsed cell.
+    """
+    spec = json.loads(json.dumps(mapping()))
+    spec["layout"] = {"fill_down": ["density [kg/m3]"]}
+    with pytest.raises(ValueError, match="would invent a measurement"):
+        build_document(WIDE, spec)
+
+
+def test_filling_a_column_the_table_does_not_have_is_refused():
+    spec = json.loads(json.dumps(mapping()))
+    spec["layout"] = {"fill_down": ["HBD"]}
+    with pytest.raises(TabularIngestError, match="does not have"):
+        build_document(WIDE, spec)
+
+
+def test_a_header_row_past_the_end_of_the_table_is_refused():
+    spec = json.loads(json.dumps(mapping()))
+    spec["layout"] = {"header_row": 99}
+    with pytest.raises(TabularIngestError, match="past the end"):
+        build_document(WIDE, spec)
+
+
+# ---------------------------------------------------------------------------
+# Uncertainties the table states once, in a footnote
+# ---------------------------------------------------------------------------
+
+#: A thermophysical table as it is actually printed: no uncertainty column,
+#: because they are all stated once underneath.
+FOOTED = pd.DataFrame(
+    {
+        "T/K": ["293.15", "303.15"],
+        "x1": ["0.25", "0.25"],
+        "x2": ["0.75", "0.75"],
+        "rho": ["1.1902", "1.1703"],
+    }
+)
+
+FOOTED_SPEC = {
+    "compounds": {"chcl": {}, "gly": {}},
+    "columns": {
+        "T/K": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "x1": {"role": "composition", "quantity": "mole_fraction", "compound": "chcl"},
+        "x2": {"role": "composition", "quantity": "mole_fraction", "compound": "gly"},
+        "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+    },
+    "constants": [
+        {"quantity": "pressure", "value": 101.325, "unit": "kPa",
+         "uncertainty": {"value": 0.5, "unit": "kPa", "quote": "u(P) = 0.5 kPa"}}
+    ],
+    "uncertainties": {
+        "T/K": {"value": 0.05, "unit": "K",
+                "quote": "Standard uncertainties are u(T) = 0.05 K"},
+        "rho": {"value": 0.05, "unit": "g/cm3", "quote": "u(rho) = 0.05 g cm-3"},
+        "x1": {"value": 0.0001, "quote": "u(x) = 1e-4"},
+    },
+}
+
+
+def test_an_uncertainty_stated_under_the_table_reaches_every_row():
+    doc = build_document(FOOTED, FOOTED_SPEC)
+    values = [
+        v for s in all_series(doc) for d in s.datapoint for v in d.inputValue + d.outputValue
+    ]
+    assert len(values) == 4
+    assert all(v.uncertainty and v.uncertainty.value == 0.05 for v in values)
+
+
+def test_the_footnote_itself_is_kept_as_the_source():
+    """The number is the one part of the uncertainty that is in no cell."""
+    doc = build_document(FOOTED, FOOTED_SPEC)
+    point = all_series(doc)[0].datapoint[0]
+    assert point.outputValue[0].uncertainty.source == "u(rho) = 0.05 g cm-3"
+
+
+def test_a_fixed_condition_carries_its_uncertainty_too():
+    doc = build_document(FOOTED, FOOTED_SPEC)
+    pressure = next(
+        c for c in all_series(doc)[0].condition if c.quantity == QuantityKind.PRESSURE
+    )
+    assert pressure.uncertainty.value == 0.5
+
+
+def test_the_composition_carries_u_of_x():
+    doc = build_document(FOOTED, FOOTED_SPEC)
+    composition = next(c for c in all_series(doc)[0].condition if c.composition)
+    chcl = next(e for e in composition.composition.entry if e.compoundID == "chcl")
+    assert chcl.uncertainty.value == 0.0001
+
+
+def test_a_column_that_reports_its_own_uncertainty_refuses_the_footnote():
+    """Two uncertainties for one value, and no way to tell which was meant."""
+    spec = json.loads(json.dumps(FOOTED_SPEC))
+    spec["columns"]["u_rho"] = {"role": "uncertainty"}
+    spec["columns"]["rho"]["uncertainty"] = "u_rho"
+    with pytest.raises(ValidationError, match="already reports its own uncertainty"):
+        build_document(FOOTED, spec)
+
+
+def test_an_uncertainty_in_another_unit_is_refused():
+    """0.05 K and 0.05 °C are not the same error bar."""
+    spec = json.loads(json.dumps(FOOTED_SPEC))
+    spec["uncertainties"]["T/K"]["unit"] = "Cel"
+    with pytest.raises(ValidationError, match="does not convert an uncertainty"):
+        build_document(FOOTED, spec)
+
+
+def test_an_uncertainty_for_a_column_the_table_lacks_is_refused():
+    spec = json.loads(json.dumps(FOOTED_SPEC))
+    spec["uncertainties"]["viscosity"] = {"value": 1.0, "unit": "mPa.s"}
+    with pytest.raises(ValidationError, match="not in `columns`"):
+        build_document(FOOTED, spec)
+
+
+def test_a_negative_uncertainty_is_refused():
+    spec = json.loads(json.dumps(FOOTED_SPEC))
+    spec["uncertainties"]["rho"]["value"] = -0.05
+    with pytest.raises(ValidationError, match="must be positive"):
+        build_document(FOOTED, spec)
+
+
+# ---------------------------------------------------------------------------
+# A label written across a row of the body
+# ---------------------------------------------------------------------------
+
+#: The normal shape of a thermophysical table: the system is named once, in a
+#: row of its own, and the rows beneath belong to it.
+GROUPED = pd.DataFrame(
+    {
+        "x1": ["TB: P2 (x1) + Water (x2)", "0.2000", "0.4000",
+               "TB: P4 (x1) + Water (x2)", "0.2000", "0.4000"],
+        "x2": ["", "0.8000", "0.6000", "", "0.8000", "0.6000"],
+        "rho": ["", "1.0976", "1.1234", "", "1.0856", "1.1102"],
+    }
+)
+
+GROUPED_SPEC = {
+    "layout": {"group_from_rows": {"column": "system", "when": r"^TB:"}},
+    "series": {"key": ["system"]},
+    "compounds": {"tb": {}, "water": {}},
+    "columns": {
+        "system": {"role": "series_key"},
+        "x1": {"role": "composition", "quantity": "mole_fraction", "compound": "tb"},
+        "x2": {"role": "composition", "quantity": "mole_fraction", "compound": "water"},
+        "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+    },
+}
+
+
+def test_a_heading_row_tells_the_groups_apart():
+    """Without it both blocks collapse: the rows that distinguish them read as data."""
+    doc = build_document(GROUPED, GROUPED_SPEC)
+    labels = {s.description.split(",")[0] for s in all_series(doc)}
+    assert labels == {"system=TB: P2 (x1) + Water (x2)",
+                      "system=TB: P4 (x1) + Water (x2)"}
+
+
+def test_the_heading_row_itself_is_not_a_measurement():
+    doc = build_document(GROUPED, GROUPED_SPEC)
+    values = [d.outputValue[0].value for s in all_series(doc) for d in s.datapoint]
+    assert sorted(values) == [1.0856, 1.0976, 1.1102, 1.1234]
+
+
+def test_data_before_the_first_heading_is_refused():
+    """Assigning it to no group would quietly make a nameless seventh sample."""
+    df = pd.concat([GROUPED.iloc[[1]], GROUPED], ignore_index=True)
+    with pytest.raises(TabularIngestError, match="no group heading has appeared yet"):
+        build_document(df, GROUPED_SPEC)
+
+
+def test_an_expression_matching_every_row_is_refused():
+    spec = json.loads(json.dumps(GROUPED_SPEC))
+    spec["layout"]["group_from_rows"]["when"] = "."
+    with pytest.raises(TabularIngestError, match="nothing is left as data"):
+        build_document(GROUPED, spec)
+
+
+def test_a_group_column_the_table_already_has_is_refused():
+    spec = json.loads(json.dumps(GROUPED_SPEC))
+    spec["layout"]["group_from_rows"]["column"] = "rho"
+    with pytest.raises(TabularIngestError, match="already has one"):
+        build_document(GROUPED, spec)
+
+
+# ---------------------------------------------------------------------------
+# A factor in the header
+# ---------------------------------------------------------------------------
+
+SCALED = pd.DataFrame(
+    {
+        "x1": ["0.25", "0.25"],
+        "x2": ["0.75", "0.75"],
+        "VmE": ["-0.1234", "-0.2468"],
+        "u": ["0.0010", "0.0012"],
+    }
+)
+
+SCALED_SPEC = {
+    "compounds": {"a": {}, "b": {}},
+    "columns": {
+        "x1": {"role": "composition", "quantity": "mole_fraction", "compound": "a"},
+        "x2": {"role": "composition", "quantity": "mole_fraction", "compound": "b"},
+        # header: "V_m^E (x 10^6 m3 mol-1)"
+        "VmE": {"role": "output", "quantity": "excess_molar_volume",
+                "unit": "m3/mol", "scale": 1e-6, "uncertainty": "u"},
+        "u": {"role": "uncertainty"},
+    },
+}
+
+
+def test_a_factor_in_the_header_is_applied_not_retyped():
+    doc = build_document(SCALED, SCALED_SPEC)
+    values = [d.outputValue[0].value for s in all_series(doc) for d in s.datapoint]
+    assert values == [-1.234e-07, -2.468e-07]
+
+
+def test_scaling_keeps_the_precision_the_paper_reported():
+    """In binary -0.1234 * 1e-6 is -1.2339999999999998e-07: sixteen digits for four."""
+    doc = build_document(SCALED, SCALED_SPEC)
+    assert repr(all_series(doc)[0].datapoint[0].outputValue[0].value) == "-1.234e-07"
+
+
+def test_the_uncertainty_column_is_scaled_with_its_value():
+    """It is printed at the header's scale too, not in the declared unit."""
+    doc = build_document(SCALED, SCALED_SPEC)
+    assert all_series(doc)[0].datapoint[0].outputValue[0].uncertainty.value == 1e-09
+
+
+def test_scaling_a_composition_is_refused():
+    spec = json.loads(json.dumps(SCALED_SPEC))
+    spec["columns"]["x1"]["scale"] = 0.01
+    with pytest.raises(ValidationError, match="`scale` applies to a measured"):
+        build_document(SCALED, spec)

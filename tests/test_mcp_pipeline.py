@@ -100,6 +100,53 @@ def test_parsing_produces_markdown_and_one_csv_per_table(parsed):
     assert csv.read_text().splitlines()[0] == "T / K,x1 = 0.25,x1 = 0.20"
 
 
+def test_the_dropped_page_furniture_is_kept_once(tmp_path):
+    """Found on a real paper: the DOI is parsed, then thrown away.
+
+    MinerU peels the running head, the footer and the page footnotes off the
+    body. That is where a paper says what it *is* — DOI, journal, year, volume
+    — so dropping them left every citation fragment with nothing to anchor to.
+    They repeat on every page, so one copy is kept.
+    """
+    from fixtures_mineru import furnished_content_list
+
+    root = tmp_path / "ws"
+    p.register_parsed(str(furnished_content_list(tmp_path / "cl.json")), name=WS, root=root)
+    text = Workspace.open(WS, root=root).markdown("paper")
+
+    assert text.count("doi.org/10.1021/acs.jced.6b00001") == 1
+    assert "J. Chem. Eng. Data 2026, 71, 1234-1240 (1 of 7)" in text
+    assert "Institute of Technical Chemistry" in text
+
+
+def test_the_reference_list_and_figure_captions_survive(tmp_path):
+    """A `list` block keeps its text in `list_items`, so it was dropped whole."""
+    from fixtures_mineru import furnished_content_list
+
+    root = tmp_path / "ws"
+    p.register_parsed(str(furnished_content_list(tmp_path / "cl.json")), name=WS, root=root)
+    text = Workspace.open(WS, root=root).markdown("paper")
+
+    assert "Chem. Soc. Rev. 2012, 41, 7108-7146" in text
+    assert "Figure 1. Density against temperature" in text
+
+
+def test_a_citation_can_be_anchored_in_the_furniture(tmp_path):
+    from fixtures_mineru import furnished_content_list
+
+    root = tmp_path / "ws"
+    p.register_parsed(str(furnished_content_list(tmp_path / "cl.json")), name=WS, root=root)
+
+    result = p.register_extraction(
+        WS, "citation",
+        {"doi": "10.1021/acs.jced.6b00001", "pubName": "J. Chem. Eng. Data",
+         "publicationYear": "2026", "volume": "71"},
+        "J. Chem. Eng. Data 2026, 71, 1234-1240 (1 of 7)",
+        root=root,
+    )
+    assert result["stored"], result
+
+
 def test_describe_table_shows_the_surrounding_text(parsed):
     described = p.describe_table(WS, "paper_t1", root=parsed)
     assert described["header"] == ["T / K", "x1 = 0.25", "x1 = 0.20"]
@@ -292,6 +339,22 @@ def test_building_without_a_mapping_says_so(parsed):
     assert "no table has been mapped" in p.build_document(WS, root=parsed)["error"]
 
 
+def test_the_shared_protocol_fills_around_what_the_table_said(extracted):
+    """A table may state how one sample was made; the text states the protocol.
+
+    The text's version is the same sentence for every series, so it must not
+    overwrite the more specific line a formulation table gave for one of them.
+    """
+    from fairfluids.mcp.assemble import _apply_preparation
+
+    doc = {"dataset": [{"series": [{"preparation": {"temperature": 85.0}}]}]}
+    _apply_preparation(doc, Workspace.open(WS, root=extracted), [])
+
+    prep = doc["dataset"][0]["series"][0]["preparation"]
+    assert prep["temperature"] == 85.0            # from the table, kept
+    assert prep["method"] == "gravimetric mixing"  # from the text, added
+
+
 # ---------------------------------------------------------------------------
 # Compound identity
 # ---------------------------------------------------------------------------
@@ -326,6 +389,86 @@ def test_a_molecular_weight_that_contradicts_the_formula_is_caught():
     assert not result.passed and "disagrees" in result.findings[0]["issue"]
 
 
+@pytest.fixture
+def pubchem_says(monkeypatch):
+    """PubChem's answers for choline chloride, without touching the network."""
+    from fairfluids.enrichment import pubchem
+
+    record = {
+        "commonName": "Choline Chloride",
+        "molecularFormula": "C5H14ClNO",
+        "molecularWeight": 139.62,
+        "standardInChIKey": "SGMZJAMFUVOLNK-UHFFFAOYSA-M",
+    }
+    monkeypatch.setattr(
+        pubchem, "search_cid_by_name",
+        lambda name: 6209 if name.strip().lower() == "choline chloride" else None,
+    )
+    monkeypatch.setattr(
+        pubchem, "fetch_compound_from_pubchem",
+        lambda cid: dict(record) if int(cid) == 6209 else {},
+    )
+    monkeypatch.setattr(
+        pubchem, "cas_numbers",
+        lambda cid, **kw: ["67-48-1"] if int(cid) == 6209 else [],
+    )
+    return record
+
+
+def test_a_cas_number_from_the_wrong_compound_is_caught_online(pubchem_says):
+    """The failure the offline checks cannot see.
+
+    ``56-81-5`` is glycerol's, and a perfectly valid number: its check digit is
+    right, so nothing local can tell that it was attached to choline chloride.
+    """
+    from fairfluids.mcp.checks import check_identity
+
+    document = {"compound": [{"compoundID": "chcl", "commonName": "Choline chloride",
+                              "casNumber": "56-81-5"}]}
+
+    assert check_identity(document).passed
+    online = check_identity(document, online=True)
+    assert not online.passed and "not among the registry numbers" in online.findings[0]["issue"]
+
+
+def test_an_inchikey_is_compared_with_pubchems_own(pubchem_says):
+    from fairfluids.mcp.checks import check_identity
+
+    result = check_identity(
+        {"compound": [{"compoundID": "chcl", "commonName": "Choline chloride",
+                       "standardInChIKey": "PEDCQBHIVMGVHV-UHFFFAOYSA-N"}]},
+        online=True,
+    )
+    assert not result.passed and "standardInChIKey" in result.findings[0]["issue"]
+
+
+def test_a_correct_compound_passes_and_is_reported_as_confirmed(pubchem_says):
+    from fairfluids.mcp.checks import check_identity
+
+    result = check_identity(
+        {"compound": [{"compoundID": "chcl", "commonName": "Choline chloride",
+                       "casNumber": "67-48-1", "molecularFormula": "C5H14ClNO"}]},
+        online=True,
+    )
+    assert result.passed and "1 confirmed against PubChem" in result.detail
+
+
+def test_a_compound_pubchem_does_not_know_is_noted_but_does_not_fail(pubchem_says):
+    """A paper may describe something PubChem has no record of.
+
+    Treating that as a failure would make the check unusable for exactly the
+    novel mixtures this corpus is about.
+    """
+    from fairfluids.mcp.checks import check_identity
+
+    result = check_identity(
+        {"compound": [{"compoundID": "nades", "commonName": "BETCl:GA (1:8)"}]},
+        online=True,
+    )
+    assert result.passed
+    assert result.findings[0]["issue"].startswith("not found at PubChem")
+
+
 # ---------------------------------------------------------------------------
 # The server surface
 # ---------------------------------------------------------------------------
@@ -346,8 +489,451 @@ def test_the_server_exposes_every_pipeline_step():
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert {
         "ingest_pdf", "register_parsed", "list_sources", "drop_source",
+        "mark_source_no_data", "drop_workspace",
         "list_tables", "describe_table", "read_source", "find_in_source",
-        "map_table", "list_mappings", "clear_mapping",
+        "map_table", "list_mappings", "clear_mapping", "copy_mapping",
+        "merge_tables",
+        "resolve_compound", "fetch_citation",
         "register_extraction", "list_fragments", "drop_fragment",
-        "verify_extraction", "build_document", "workspace_status",
+        "verify_extraction", "build_document", "read_document",
+        "workspace_status",
     } == names
+
+
+# ---------------------------------------------------------------------------
+# What the surface looks like to someone who did not build it
+# ---------------------------------------------------------------------------
+
+
+def test_a_missing_file_says_which_machine_looked(tmp_path):
+    """The server is local; the agent calling it may not be.
+
+    "PDF not found: /mnt/user-data/uploads/x.pdf" cannot tell a mistyped path
+    from a path that is perfectly valid on another machine, and the caller has
+    no way to find out which.
+    """
+    import socket
+
+    result = p.ingest_pdf("/mnt/user-data/uploads/x.pdf", root=tmp_path / "ws")
+
+    assert result["looked_on_host"] == socket.gethostname()
+    assert result["working_directory"]
+    assert result["parent_exists"] is False
+    assert "as that machine sees it" in result["hint"]
+
+
+def test_the_workspace_list_says_how_far_each_one_got(parsed):
+    """Six bare strings cannot answer "which of these is finished"."""
+    entry = p.workspace_status(root=parsed)["workspaces"][0]
+
+    assert entry["workspace"] == WS
+    assert entry["tables"] == "0/1 mapped"
+    assert entry["document_built"] is False
+    assert entry["last_touched"]
+
+
+def test_a_dry_run_writes_nothing(parsed):
+    before = p.list_mappings(WS, root=parsed)["mapped"]
+    result = p.map_table(WS, "paper_t1", DENSITY_SPEC, commit=False, root=parsed)
+
+    assert result["n_datapoints"] and result["committed"] is False
+    assert p.list_mappings(WS, root=parsed)["mapped"] == before
+
+
+@pytest.fixture
+def two_tables(tmp_path):
+    """A paper reporting density and viscosity as twin tables — the usual shape."""
+    from fixtures_mineru import (
+        DENSITY_ROWS,
+        VISCOSITY_ROWS,
+        table_block,
+        text_block,
+    )
+
+    blocks = [
+        text_block("Density and viscosity of ChCl/glycerol", level=1),
+        table_block("Table 1. Densities rho (g cm-3).", DENSITY_ROWS),
+        table_block("Table 2. Viscosities eta (mPa s).", VISCOSITY_ROWS),
+    ]
+    path = tmp_path / "cl.json"
+    path.write_text(json.dumps(blocks, indent=1), encoding="utf-8")
+    p.register_parsed(str(path), name=WS, root=tmp_path / "ws")
+    return tmp_path / "ws"
+
+
+def test_a_mapping_can_be_reused_on_the_twin_table(two_tables):
+    """Density and viscosity as twin tables is the normal shape of such a paper."""
+    root = two_tables
+    p.map_table(WS, "paper_t1", DENSITY_SPEC, root=root)
+
+    result = p.copy_mapping(
+        WS, "paper_t1", "paper_t2",
+        changes={"columns": {"density": None,
+                             "viscosity": {"role": "output", "quantity": "viscosity",
+                                           "unit": "mPa.s"}},
+                 "reshape": {"id_columns": ["T / K"], "value_column": "viscosity",
+                             "columns": DENSITY_SPEC["reshape"]["columns"]}},
+        root=root,
+    )
+
+    assert result["copied_from"] == "paper_t1"
+    assert result["n_datapoints"] == 6
+    assert sorted(p.list_mappings(WS, root=root)["mapped"][i]["table_id"] for i in (0, 1)) == [
+        "paper_t1", "paper_t2"
+    ]
+
+
+def test_copying_a_mapping_that_does_not_fit_is_refused(two_tables):
+    root = two_tables
+    p.map_table(WS, "paper_t1", DENSITY_SPEC, root=root)
+    result = p.copy_mapping(
+        WS, "paper_t1", "paper_t2",
+        changes={"reshape": {"id_columns": ["p / MPa"], "value_column": "density",
+                             "columns": DENSITY_SPEC["reshape"]["columns"]}},
+        root=root,
+    )
+    assert "error" in result
+    assert p.workspace_status(WS, root=root)["mapped_tables"] == ["paper_t1"]
+
+
+def test_a_rebuild_says_what_it_changed(extracted):
+    parsed = extracted
+    first = p.build_document(WS, root=parsed)
+    assert first["changed_since_previous_build"] is None
+
+    p.clear_mapping(WS, "paper_t1", root=parsed)
+    half = json.loads(json.dumps(DENSITY_SPEC))
+    del half["reshape"]["columns"]["x1 = 0.20"]
+    p.map_table(WS, "paper_t1", half, root=parsed)
+
+    again = p.build_document(WS, root=parsed)
+    moved = again["changed_since_previous_build"]
+    assert moved["datapoints"]["delta"] == -3
+
+
+def test_the_document_can_be_read_back(extracted):
+    parsed = extracted
+    p.build_document(WS, root=parsed)
+
+    result = p.read_document(WS, root=parsed)
+    assert result["document"]["documentID"]
+    assert result["checks_passed"] is not None
+
+
+def test_reading_a_document_that_was_never_built_says_so(parsed):
+    assert "no document yet" in p.read_document(WS, root=parsed)["error"]
+
+
+def test_a_whole_workspace_can_be_dropped(parsed):
+    result = p.drop_workspace(WS, root=parsed)
+    assert result["dropped"] and not (parsed / WS).exists()
+
+
+def test_a_long_table_shows_its_last_rows_too(parsed):
+    """The endpoint x1 = 1.0000 and the uncertainty footnote are at the foot."""
+    result = p.describe_table(WS, "paper_t1", max_rows=2, root=parsed)
+
+    assert result["rows"] and result["last_rows"]
+    assert result["last_rows"][-1] == ["313.15", "1.1780", "1.1581"]
+
+
+# ---------------------------------------------------------------------------
+# What a number can be, and how many of them there should be
+# ---------------------------------------------------------------------------
+
+
+def _document_with(quantity: str, unit: str, values: list[float]) -> dict:
+    return {
+        "stateSpace": [{
+            "outputDimension": [
+                {"dimensionID": "d", "quantity": quantity, "unit": {"ucumCode": unit}}
+            ]
+        }],
+        "dataset": [{
+            "datasetID": "ds",
+            "series": [{
+                "seriesID": "s1",
+                "datapoint": [
+                    {"datapointID": f"p{i}", "outputValue": [{"dimensionID": "d", "value": v}]}
+                    for i, v in enumerate(values)
+                ],
+            }],
+        }],
+    }
+
+
+def test_a_density_no_liquid_has_is_reported():
+    """11.85 g/cm3 is a misplaced decimal, and every other check confirms it."""
+    from fairfluids.mcp.checks import check_plausibility
+
+    result = check_plausibility(_document_with("density", "g/cm3", [1.185, 11.85]))
+    assert len(result.findings) == 1
+    assert "11.85" in result.findings[0]["issue"]
+
+
+def test_an_implausible_value_does_not_block_the_build():
+    """A prior about fluids must not fail a publication, or it gets switched off."""
+    from fairfluids.mcp.checks import check_plausibility
+
+    assert check_plausibility(_document_with("density", "g/cm3", [11.85])).passed
+
+
+def test_a_unit_the_check_cannot_judge_is_skipped_not_converted():
+    from fairfluids.mcp.checks import check_plausibility
+
+    result = check_plausibility(_document_with("density", "kg/m3", [1185.0]))
+    assert result.findings == [] and "0 value(s)" in result.detail
+
+
+def test_series_of_one_system_with_different_counts_are_flagged():
+    from fairfluids.mcp.checks import check_completeness
+
+    document = {"dataset": [{"datasetID": "ds", "series": [
+        {"seriesID": "s1", "datapoint": [{}] * 12},
+        {"seriesID": "s2", "datapoint": [{}] * 13},
+    ]}]}
+    result = check_completeness(document)
+    assert result.passed and len(result.findings) == 1
+
+
+def test_evenly_measured_series_say_nothing():
+    from fairfluids.mcp.checks import check_completeness
+
+    document = {"dataset": [{"datasetID": "ds", "series": [
+        {"seriesID": "s1", "datapoint": [{}] * 12},
+        {"seriesID": "s2", "datapoint": [{}] * 12},
+    ]}]}
+    assert check_completeness(document).findings == []
+
+
+def test_grades_of_one_polydisperse_substance_are_not_a_contradiction():
+    """PEG 200/400/600 share a CAS and differ only in average molar mass."""
+    from fairfluids.mcp.checks import check_identity
+
+    document = {"compound": [
+        {"compoundID": "peg200", "casNumber": "25322-68-3", "molecularWeight": 200.0},
+        {"compoundID": "peg400", "casNumber": "25322-68-3", "molecularWeight": 400.0},
+    ]}
+    result = check_identity(document)
+    assert result.passed
+    assert "distinct grades" in result.findings[0]["issue"]
+
+
+def test_one_compound_declared_twice_under_one_cas_is_caught():
+    from fairfluids.mcp.checks import check_identity
+
+    document = {"compound": [
+        {"compoundID": "water", "casNumber": "7732-18-5"},
+        {"compoundID": "h2o", "casNumber": "7732-18-5"},
+    ]}
+    result = check_identity(document)
+    assert not result.passed
+    assert "nothing to tell them apart" in result.findings[0]["issue"]
+
+
+def test_an_endpoint_ingested_from_two_tables_is_caught():
+    """x1 = 1.0000 is in the mixture table and in the pure-compound table."""
+    from fairfluids.mcp.checks import check_duplicates
+
+    point = {"datapointID": "p1",
+             "inputValue": [{"dimensionID": "temperature", "value": 293.15}],
+             "outputValue": [{"dimensionID": "density", "value": 1.2613}]}
+    pure = {"condition": [{"composition": {"entry": [{"compoundID": "gly", "value": 1.0}]}}]}
+    document = {"dataset": [
+        {"datasetID": "from_mixture_table", "series": [dict(pure, seriesID="s1",
+                                                            datapoint=[point])]},
+        {"datasetID": "from_pure_table", "series": [dict(pure, seriesID="s9",
+                                                         datapoint=[point])]},
+    ]}
+    result = check_duplicates(document)
+    assert not result.passed
+    assert result.findings[0]["datapoints"] == ["s1/p1", "s9/p1"]
+
+
+def test_the_same_value_at_a_different_composition_is_not_a_duplicate():
+    from fairfluids.mcp.checks import check_duplicates
+
+    point = {"datapointID": "p1",
+             "outputValue": [{"dimensionID": "density", "value": 1.2613}]}
+    document = {"dataset": [{"datasetID": "ds", "series": [
+        {"seriesID": "s1", "datapoint": [point],
+         "condition": [{"composition": {"entry": [{"compoundID": "gly", "value": 1.0}]}}]},
+        {"seriesID": "s2", "datapoint": [point],
+         "condition": [{"composition": {"entry": [{"compoundID": "chcl", "value": 1.0}]}}]},
+    ]}]}
+    assert check_duplicates(document).passed
+
+
+# ---------------------------------------------------------------------------
+# A table the page broke into pieces
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def continued(tmp_path):
+    """"Table 2" and "Table 2 (continued)", as a long table arrives."""
+    from fixtures_mineru import table_block, text_block
+
+    head = [["T / K", "x1 = 0.25"], ["293.15", "1.1902"], ["303.15", "1.1841"]]
+    tail = [["T / K", "x1 = 0.25"], ["313.15", "1.1780"], ["323.15", "1.1719"]]
+    blocks = [
+        text_block("Densities over a long temperature range", level=1),
+        table_block("Table 2. Densities rho (g cm-3).", head, page=1),
+        table_block("Table 2 (continued )", tail, page=2),
+    ]
+    path = tmp_path / "cl.json"
+    path.write_text(json.dumps(blocks, indent=1), encoding="utf-8")
+    p.register_parsed(str(path), name=WS, root=tmp_path / "ws")
+    return tmp_path / "ws"
+
+
+def test_the_pieces_of_one_table_become_one(continued):
+    result = p.merge_tables(WS, ["paper_t1", "paper_t2"], root=continued)
+
+    assert result["n_rows"] == 4
+    assert result["header"] == ["T / K", "x1 = 0.25"]
+    assert result["headers_that_differ"] == []
+
+
+def test_the_repeated_header_does_not_become_a_row(continued):
+    """The continuation's first row is its header again, not a measurement."""
+    from fairfluids.ingest.tabular import read_table
+
+    p.merge_tables(WS, ["paper_t1", "paper_t2"], root=continued)
+    frame = read_table(Workspace.open(WS, root=continued).table_csv_path("paper_t1_merged"))
+
+    assert frame["T / K"].tolist() == [293.15, 303.15, 313.15, 323.15]
+
+
+def test_the_pieces_are_kept_as_the_parser_produced_them(continued):
+    """The round trip still has to find every value in something parsed."""
+    p.merge_tables(WS, ["paper_t1", "paper_t2"], root=continued)
+    ids = [t["table_id"] for t in p.list_tables(WS, root=continued)["tables"]]
+
+    assert "paper_t1" in ids and "paper_t2" in ids and "paper_t1_merged" in ids
+
+
+def test_pieces_of_different_widths_are_refused(tmp_path):
+    """Seen on a real review: the same header read as 9, 10, 11 and 12 columns."""
+    from fixtures_mineru import table_block, text_block
+
+    blocks = [
+        text_block("Densities", level=1),
+        table_block("Table 2.", [["T / K", "rho"], ["293.15", "1.1902"]], page=1),
+        table_block("Table 2 (continued )", [["T / K"], ["303.15"]], page=2),
+    ]
+    path = tmp_path / "cl.json"
+    path.write_text(json.dumps(blocks, indent=1), encoding="utf-8")
+    p.register_parsed(str(path), name=WS, root=tmp_path / "ws")
+
+    result = p.merge_tables(WS, ["paper_t1", "paper_t2"], root=tmp_path / "ws")
+    assert "different numbers of columns" in result["error"]
+
+
+def test_merging_one_table_with_itself_alone_is_refused(continued):
+    assert "at least two" in p.merge_tables(WS, ["paper_t1"], root=continued)["error"]
+
+
+# ---------------------------------------------------------------------------
+# Resolving before recording, rather than checking afterwards
+# ---------------------------------------------------------------------------
+
+
+def test_a_compound_is_resolved_before_it_is_written_down(pubchem_says):
+    """A model asked for an InChIKey invents a well-formed one; this fetches it."""
+    result = p.resolve_compound("choline chloride")
+
+    assert result["found"]
+    assert result["payload"]["standardInChIKey"] == pubchem_says["standardInChIKey"]
+    assert result["payload"]["casNumber"] == "67-48-1"
+    # the provenance of every identifier above
+    assert result["payload"]["pubChemID"] == 6209
+
+
+def test_a_mixture_pubchem_cannot_know_says_so_usefully(pubchem_says):
+    result = p.resolve_compound("Bet-Gly (1:8)")
+
+    assert result["found"] is False
+    assert "resolve its constituents" in result["hint"]
+
+
+def test_nothing_is_stored_by_resolving(pubchem_says, parsed):
+    p.resolve_compound("choline chloride")
+    assert p.list_fragments(WS, root=parsed)["fragments"] == []
+
+
+def test_what_pubchem_resolved_reaches_the_document(pubchem_says, mapped):
+    """The resolved payload must be registrable as it stands.
+
+    `resolve_compound` hands back `standardInChI` and the `pubChemID` that is
+    the provenance of every identifier beside it, and `CompoundPayload` had
+    neither field while forbidding extras — so its own output was refused at
+    the tool boundary, and the InChIKey the tool exists to supply never
+    reached a document.
+    """
+    payload = dict(p.resolve_compound("choline chloride")["payload"])
+    payload["compoundID"] = "chcl"
+
+    stored = p.register_extraction(
+        WS, "compound", payload,
+        "Choline chloride (ChCl, mass fraction purity 0.98)",
+        root=mapped,
+    )
+    assert stored.get("stored"), stored
+
+    built = p.build_document(WS, root=mapped)
+    document = json.loads(Path(built["document"]).read_text())
+    compound = next(c for c in document["compound"] if c["compoundID"] == "chcl")
+    assert compound["standardInChIKey"] == pubchem_says["standardInChIKey"]
+    assert compound["pubChemID"] == 6209
+
+
+@pytest.fixture
+def crossref_says(monkeypatch):
+    """Crossref's answer for one DOI, without touching the network."""
+    from fairfluids.enrichment import crossref
+
+    message = {
+        "DOI": "10.1002/cctc.202500986",
+        "title": ["Rational Design of Hydrophilic Deep Eutectic Solvents"],
+        "container-title": ["ChemCatChem"],
+        "volume": "17",
+        "article-number": "e00986",
+        "issued": {"date-parts": [[2025, 8, 1]]},
+        "author": [{"given": "Ningning", "family": "Zhang"},
+                   {"given": "Selin", "family": "Kara"}],
+        "publisher": "Wiley",
+        "type": "journal-article",
+    }
+    crossref.clear_cache()
+    monkeypatch.setattr(
+        crossref, "_get_json",
+        lambda url, **kw: {"message": message} if "cctc.202500986" in url else None,
+    )
+    return message
+
+
+def test_a_citation_is_fetched_from_the_doi(crossref_says):
+    result = p.fetch_citation("https://doi.org/10.1002/cctc.202500986")
+
+    assert result["found"]
+    payload = result["payload"]
+    assert payload["pubName"] == "ChemCatChem"
+    assert payload["publicationYear"] == "2025"
+    assert payload["volume"] == "17"
+    assert payload["page"] == "e00986"
+    assert payload["authors"] == ["Ningning Zhang", "Selin Kara"]
+
+
+def test_a_doi_printed_with_its_prefix_still_resolves(crossref_says):
+    for written in ("doi.org/10.1002/cctc.202500986",
+                    "doi:10.1002/cctc.202500986",
+                    "10.1002/cctc.202500986."):
+        assert p.fetch_citation(written)["found"], written
+
+
+def test_a_doi_crossref_does_not_know_points_back_at_the_page(crossref_says):
+    result = p.fetch_citation("10.9999/not.a.real.doi")
+
+    assert result["found"] is False
+    assert "Document metadata" in result["hint"]

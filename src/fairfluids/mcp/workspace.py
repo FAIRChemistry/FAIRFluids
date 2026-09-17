@@ -86,6 +86,15 @@ class Source:
     label: Optional[str] = None
     n_tables: int = 0
     n_chars: int = 0
+    #: Why this file contributes no data, once someone has read it and decided.
+    #: A supporting information whose only table compares the literature has
+    #: nothing to ingest, and saying so is different from not having looked.
+    no_data_reason: Optional[str] = None
+    #: Which parser build produced the tables, and how it was called. The
+    #: content hash identifies the PDF; this identifies the reading of it,
+    #: without which "same hash, different tables" after an upgrade has no
+    #: explanation anywhere in the record.
+    parser: Optional[dict] = None
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -189,6 +198,41 @@ class Workspace:
             sources[at] = source
         self._write_sources(sources)
         return source
+
+    def add_table(self, table: dict, source_id: str) -> dict:
+        """Add a table that was derived rather than parsed, keeping its origin.
+
+        Used when several parsed pieces of one table are joined back together.
+        The derived table is stored alongside the pieces rather than replacing
+        them: the pieces are what the parser actually produced, and the round
+        trip still has to be able to find every value in one of them.
+        """
+        sid = slugify(source_id)
+        tables = self.tables(sid)
+        at = next((i for i, t in enumerate(tables) if t["table_id"] == table["table_id"]), None)
+        if at is None:
+            tables.append(table)
+        else:
+            tables[at] = table
+        _write_json(self.parsed_dir(sid) / "tables.json", tables)
+
+        sources = self.sources()
+        for source in sources:
+            if source.source_id == sid:
+                source.n_tables = len(tables)
+        self._write_sources(sources)
+        return table
+
+    def set_no_data_reason(self, source_id: str, reason: Optional[str]) -> Optional[Source]:
+        """Record (or clear) why a source contributes nothing to ingest."""
+        sid = slugify(source_id)
+        sources = self.sources()
+        at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
+        if at is None:
+            return None
+        sources[at].no_data_reason = reason or None
+        self._write_sources(sources)
+        return sources[at]
 
     def purge_source_files(self, source_id: str) -> dict:
         """Delete a source's parsed text, tables and mappings, keeping its slot.

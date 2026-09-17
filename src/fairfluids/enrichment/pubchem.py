@@ -16,11 +16,17 @@ warning is emitted whenever a compound is resolved by name alone.
 Fields already known to the caller stay authoritative — enrichment only *fills
 gaps*. Results are cached in-process per identifier, and every network failure
 degrades gracefully to ``{}`` (never raises), so enrichment is always optional.
+
+Verifying an identifier is the opposite operation: the declared value must not
+win, or it would be compared against itself. Callers checking a compound
+resolve the CID themselves and read the record with
+:func:`fetch_compound_from_pubchem` / :func:`cas_numbers`.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 import time
 from typing import Any, Optional
 from urllib.parse import quote
@@ -31,8 +37,13 @@ _BASE = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound"
 _PROPS = "IUPACName,MolecularFormula,MolecularWeight,SMILES,InChI,InChIKey,Title"
 _RETRYABLE = {429, 500, 502, 503}
 
+#: A CAS registry number, as PubChem lists it among a compound's synonyms.
+_CAS_RE = re.compile(r"^\d{2,7}-\d{2}-\d$")
+
 # In-process cache: identifier key -> enriched dict (or {} for a known miss).
 _CACHE: dict[tuple[str, str], dict[str, Any]] = {}
+# In-process cache: CID -> synonyms (or [] for a known miss).
+_SYNONYMS: dict[int, list[str]] = {}
 
 
 def _requests():
@@ -131,6 +142,30 @@ def fetch_compound_from_pubchem(cid: int) -> dict[str, Any]:
     }
 
 
+def fetch_synonyms(cid: int, *, use_cache: bool = True) -> list[str]:
+    """Every name PubChem lists for a CID (``[]`` on failure)."""
+    cid = int(cid)
+    if use_cache and cid in _SYNONYMS:
+        return _SYNONYMS[cid]
+    data = _get_json(f"{_BASE}/cid/{cid}/synonyms/JSON", timeout=15)
+    entries = (data or {}).get("InformationList", {}).get("Information", [])
+    names = [str(s) for s in entries[0].get("Synonym", [])] if entries else []
+    if use_cache:
+        _SYNONYMS[cid] = names
+    return names
+
+
+def cas_numbers(cid: int, *, use_cache: bool = True) -> list[str]:
+    """The CAS registry numbers among a CID's synonyms.
+
+    PubChem carries no dedicated CAS field, but its synonym list holds every
+    number ever assigned to the substance — current, superseded and the ones
+    belonging to hydrates or technical grades. The list is therefore the right
+    thing to test *membership* against, not to pick a single answer from.
+    """
+    return [s for s in fetch_synonyms(cid, use_cache=use_cache) if _CAS_RE.match(s)]
+
+
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
@@ -200,11 +235,14 @@ def enrich_compound(
 def clear_cache() -> None:
     """Drop the in-process enrichment cache."""
     _CACHE.clear()
+    _SYNONYMS.clear()
 
 
 __all__ = [
     "enrich_compound",
     "fetch_compound_from_pubchem",
+    "fetch_synonyms",
+    "cas_numbers",
     "search_cid_by_name",
     "search_cid_by_smiles",
     "search_cid_by_inchi",

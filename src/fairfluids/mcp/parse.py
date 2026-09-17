@@ -90,6 +90,11 @@ class ParsedDocument:
     tables: list[ParsedTable]
     backend: str
     source_hash: str
+    #: Which parser build produced this, and how it was invoked. A content hash
+    #: identifies the *input*; after a MinerU upgrade the same PDF yields
+    #: different tables from the same hash, and without this there is nothing
+    #: in the record that could explain it.
+    parser: Optional[dict] = None
 
 
 def _demath(match: re.Match) -> str:
@@ -159,6 +164,20 @@ def find_mineru() -> Optional[str]:
     return None
 
 
+def mineru_version() -> Optional[str]:
+    """The MinerU build in use, as it reports itself."""
+    binary = find_mineru()
+    if not binary:
+        return None
+    try:
+        done = subprocess.run(
+            [binary, "--version"], capture_output=True, text=True, timeout=30, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (done.stdout or done.stderr or "").strip() or None
+
+
 def run_mineru(
     pdf: Path,
     out_dir: Path,
@@ -194,11 +213,23 @@ def run_mineru(
     return matches[0]
 
 
+#: Block types MinerU peels off the body as page furniture. They are where a
+#: paper states what it *is*: the running head carries the DOI, the footer the
+#: journal, year, volume and article number, and the page footnotes the
+#: affiliations and the dates. Dropping them leaves a citation with nothing to
+#: anchor to, which is how a whole workspace ends up unable to cite its paper.
+_FURNITURE = ("header", "footer", "page_footnote")
+
+#: The heading the furniture is collected under, once, at the end.
+METADATA_HEADING = "## Document metadata (headers, footers, page footnotes)"
+
+
 def read_content_list(path: Path, *, source_hash: str = "") -> ParsedDocument:
     """Turn a MinerU content list into markdown plus structured tables."""
     blocks = json.loads(Path(path).read_text(encoding="utf-8"))
     lines: list[str] = []
     tables: list[ParsedTable] = []
+    furniture: list[str] = []
 
     for block in blocks:
         kind = block.get("type")
@@ -223,10 +254,27 @@ def read_content_list(path: Path, *, source_hash: str = "") -> ParsedDocument:
             # The table's caption stays in the markdown so a quote about it can
             # still be anchored; the cells themselves are not prose.
             lines.append(f"[TABLE {table.table_id}] {table.caption}".strip())
-        elif kind in ("equation", "image"):
+        elif kind == "list":
+            # The reference list arrives as `list_items`, not `text`, so it was
+            # being dropped whole — along with every work the paper cites.
+            for item in block.get("list_items", []) or []:
+                item = clean_latex(str(item)).strip()
+                if item:
+                    lines.append(item)
+        elif kind in ("equation", "image", "chart"):
             caption = _caption(block)
             if caption:
                 lines.append(caption)
+        elif kind in _FURNITURE:
+            text = str(block.get("text", "")).strip()
+            # A running head repeats on every page; keeping it once is enough to
+            # quote from, and repeating it eight times only dilutes the text.
+            if text and text not in furniture:
+                furniture.append(text)
+
+    if furniture:
+        lines.append(METADATA_HEADING)
+        lines.extend(furniture)
 
     return ParsedDocument(
         markdown="\n\n".join(lines),
@@ -237,7 +285,7 @@ def read_content_list(path: Path, *, source_hash: str = "") -> ParsedDocument:
 
 
 def _caption(block: dict) -> str:
-    for key in ("table_caption", "img_caption", "caption"):
+    for key in ("table_caption", "img_caption", "chart_caption", "caption"):
         value = block.get(key)
         if value:
             if isinstance(value, list):
@@ -289,4 +337,12 @@ def parse_pdf(
             "figures, in which case there is nothing tabular to ingest."
         )
     content_list = run_mineru(pdf, work_dir, backend=backend, device=device, lang=lang)
-    return read_content_list(content_list, source_hash=sha256_of(pdf))
+    parsed = read_content_list(content_list, source_hash=sha256_of(pdf))
+    parsed.parser = {
+        "name": "mineru",
+        "version": mineru_version(),
+        "backend": backend,
+        "device": device,
+        "lang": lang,
+    }
+    return parsed

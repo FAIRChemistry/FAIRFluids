@@ -107,9 +107,32 @@ def list_sources(name: str) -> dict:
 
 
 @mcp.tool()
+def mark_source_no_data(name: str, source: str, reason: Optional[str] = None) -> dict:
+    """Record that a parsed file holds nothing to ingest, and why.
+
+    Use it when a file has been read and found to carry no measurements of this
+    paper's own — a supporting information that only compares the work against
+    the literature, or one that is all figures. The workspace then stops
+    reporting it as unmapped. State the reason; without one there is no way to
+    tell the file apart from one nobody opened. Pass no reason to undo.
+    """
+    return pipeline.mark_source_no_data(name, source, reason)
+
+
+@mcp.tool()
 def drop_source(name: str, source: str) -> dict:
     """Remove one parsed file, together with its tables and mappings."""
     return pipeline.drop_source(name, source)
+
+
+@mcp.tool()
+def drop_workspace(name: str) -> dict:
+    """Delete a whole paper's workspace: text, tables, mappings, fragments.
+
+    Irreversible. Use it for a workspace created by a mistyped name — without
+    it such a directory can only be removed outside the server.
+    """
+    return pipeline.drop_workspace(name)
 
 
 @mcp.tool()
@@ -166,12 +189,15 @@ def find_in_source(name: str, query: str, source: Optional[str] = None) -> dict:
 
 
 @mcp.tool()
-def map_table(name: str, table_id: str, spec: dict, preview: int = 3) -> dict:
+def map_table(
+    name: str, table_id: str, spec: dict, preview: int = 3, commit: bool = True
+) -> dict:
     """Say what a table's columns mean; the engine reads the values.
 
     ``spec`` is a TableSpec (see ``docs/tabular-ingest.md``). Give the mapping
     only — never the measurements. The tool reports how many series and points
-    the mapping produces so a wrong reading shows up immediately.
+    the mapping produces so a wrong reading shows up immediately. Pass
+    ``commit=false`` for a dry run that writes nothing.
 
     For a wide table, where the header encodes a coordinate ("x1 = 0.25"),
     declare a ``reshape`` naming what each column means; the melt is done in
@@ -194,7 +220,7 @@ def map_table(name: str, table_id: str, spec: dict, preview: int = 3) -> dict:
           }
         }
     """
-    return pipeline.map_table(name, table_id, spec, preview=preview)
+    return pipeline.map_table(name, table_id, spec, preview=preview, commit=commit)
 
 
 @mcp.tool()
@@ -207,6 +233,75 @@ def list_mappings(name: str) -> dict:
 def clear_mapping(name: str, table_id: str) -> dict:
     """Discard a table's mapping so it can be re-mapped."""
     return pipeline.clear_mapping(name, table_id)
+
+
+@mcp.tool()
+def merge_tables(name: str, table_ids: list[str], into: Optional[str] = None) -> dict:
+    """Join a table the page broke into "Table 2 (continued)" pieces back into one.
+
+    Name the pieces in the order they appear. Not automatic: on a real review
+    the same header came back as 9, 10, 11 and 12 columns on successive pages,
+    so matching on header text would have joined the wrong things confidently.
+    Each continuation's first row is dropped as its repeated header, and the
+    widths must agree. The originals are kept.
+    """
+    return pipeline.merge_tables(name, table_ids, into=into)
+
+
+@mcp.tool()
+def copy_mapping(
+    name: str,
+    from_table: str,
+    to_table: str,
+    changes: Optional[dict] = None,
+    commit: bool = True,
+) -> dict:
+    """Reuse a mapping on a table laid out the same way.
+
+    A paper reporting density and viscosity prints them as twin tables: same
+    groups, same compositions, same temperatures, one column renamed. Writing
+    the mapping twice is where the two drift apart, and a drifted mapping reads
+    the right cells under the wrong name.
+
+    ``changes`` is merged one key deep, so only what differs is restated::
+
+        changes={"columns": {"density": None,
+                             "viscosity": {"role": "output",
+                                           "quantity": "viscosity",
+                                           "unit": "mPa.s"}}}
+
+    A null value removes a key. The copy is built against the target table
+    before it is stored, so a layout that does not in fact match is refused.
+    """
+    return pipeline.copy_mapping(
+        name, from_table, to_table, changes=changes, commit=commit
+    )
+
+
+@mcp.tool()
+def resolve_compound(query: str) -> dict:
+    """Look a compound up at PubChem from its name or CAS number. Needs the network.
+
+    Use it *before* :func:`register_extraction`, not after. Asked for an
+    InChIKey, a model produces a well-formed one whether or not it knows the
+    right answer, and a well-formed wrong key passes every offline check.
+
+    Nothing is stored. The returned payload still needs a `compoundID` and a
+    quote from the paper: the name is the paper's claim, the identifiers are
+    PubChem's and carry `pubChemID` as their provenance.
+    """
+    return pipeline.resolve_compound(query)
+
+
+@mcp.tool()
+def fetch_citation(doi: str) -> dict:
+    """Fetch a paper's citation from Crossref, by DOI. Needs the network.
+
+    The DOI is printed on the page and can be quoted; the volume, pages and
+    authors hanging off it are what gets written from memory. Nothing is
+    stored — register the result with a quote so it stays anchored in the paper.
+    """
+    return pipeline.fetch_citation(doi)
 
 
 @mcp.tool()
@@ -280,15 +375,32 @@ def verify_extraction(
 
 
 @mcp.tool()
-def build_document(name: str, document_id: Optional[str] = None) -> dict:
+def build_document(
+    name: str, document_id: Optional[str] = None, online: bool = False
+) -> dict:
     """Assemble the workspace into a document and run every check.
 
     Returns the check results: the validator, the numeric round trip against the
     parsed tables, the declared-coordinate check, anchor re-verification and
     compound identity. ``checks_passed`` false means the document was written
     but should not be trusted yet — the findings say why.
+
+    Set ``online=true`` to also confirm each compound against PubChem, which
+    catches a well-formed identifier attached to the wrong substance. It needs
+    the network; without it the build is otherwise unchanged.
     """
-    return pipeline.build_document(name, document_id=document_id)
+    return pipeline.build_document(name, document_id=document_id, online=online)
+
+
+@mcp.tool()
+def read_document(name: str) -> dict:
+    """Read the assembled document back, with what changed since the build before.
+
+    A re-build overwrites in place, so this is the only way to see what a
+    corrected mapping did — a fix that quietly halves the datapoints looks
+    exactly like a successful re-run, with every check still passing.
+    """
+    return pipeline.read_document(name)
 
 
 def main() -> None:

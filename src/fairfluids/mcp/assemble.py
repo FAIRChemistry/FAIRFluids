@@ -195,24 +195,28 @@ def _apply_authors(doc: dict, citation: Optional[dict]) -> None:
 def _apply_preparation(doc: dict, workspace: Workspace, purities: list[dict]) -> None:
     """Attach sample preparation and per-compound purity to every series.
 
-    Preparation describes the sample lineage, and every series in the document
-    is a sample of this paper, so the same record applies to all of them.
+    Preparation describes the sample lineage, and the protocol stated in the
+    text is the same for every series of the paper. What a *table* says about
+    an individual sample — the temperature it was synthesised at — is more
+    specific than that, so it is kept: the shared record fills the gaps around
+    it rather than replacing it.
     """
     prep = _single(workspace, "preparation")
     storage = _single(workspace, "storage")
     if not (prep or purities or storage):
         return
 
-    preparation = dict(prep or {})
+    shared = dict(prep or {})
     if purities:
-        preparation["componentPurity"] = [
+        shared["componentPurity"] = [
             {k: v for k, v in p.items() if v is not None} for p in purities
         ]
 
     for dataset in doc.get("dataset", []) or []:
         for series in dataset.get("series", []) or []:
-            if preparation:
-                series["preparation"] = preparation
+            if shared:
+                from_table = series.get("preparation") or {}
+                series["preparation"] = {**shared, **from_table}
             if storage:
                 series["sampleStorage"] = storage
 

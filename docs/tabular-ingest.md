@@ -103,6 +103,7 @@ constants:
 | `composition_ratio` | a molar ratio ("1:8"), converted to mole fractions in code |
 | `uncertainty` | the standard uncertainty of another column |
 | `series_key` | a sample label — distinct values are distinct samples |
+| `preparation` | how the sample was made, not what was measured on it |
 | `ignore` | carried in the file, not in the document |
 
 When the mixture is named outside the table ("Table 3: glyceline at
@@ -217,6 +218,158 @@ The kind of uncertainty defaults to *standard*, which is what most tables
 report. Set `uncertainty_type` to `expanded`, `combined` or `standard_deviation`
 only when the paper states which it means — guessing here would put a number in
 the document that the source does not support.
+
+### Uncertainty stated once, under the table
+
+More often there is no column and no `±` at all: the uncertainties are in the
+footnote, and they apply to everything above them. *"Standard uncertainties are
+u(T) = 0.05 K, u(x) = 1·10⁻⁴, u(ρ) = 0.05 g·cm⁻³, and u(P) = 0.5 kPa."*
+
+```yaml
+uncertainties:
+  "T / K": {value: 0.05, unit: K, quote: "Standard uncertainties are u(T) = 0.05 K"}
+  "rho": {value: 0.05, unit: g/cm3, quote: "u(rho) = 0.05 g cm-3"}
+  "x1": {value: 0.0001, quote: "u(x) = 1e-4"}      # a fraction takes no unit
+
+constants:
+  - {quantity: pressure, value: 101.325, unit: kPa,
+     uncertainty: {value: 0.5, unit: kPa, quote: "u(P) = 0.5 kPa"}}
+```
+
+Every value in that column gets it, the composition entry gets `u(x)`, and the
+fixed condition gets `u(P)`. Keep the `quote`: the number is the one part of an
+uncertainty that sits in no cell, so the sentence is its only provenance, and it
+is stored as the uncertainty's `source`.
+
+The unit has to be the column's own. An uncertainty is never converted here —
+0.05 K and 0.05 °C are not the same error bar, and a silent conversion is
+unreviewable. A column that already reports its own uncertainty per row, by
+column or inline, **refuses** a footnote value on top: two uncertainties for one
+number, with nothing to say which was meant.
+
+One paper stating two different uncertainties for the same quantity — the
+article's tables saying u(ρ) = 0.05 g·cm⁻³ and the supporting information
+saying 0.01 — is reported by the `uncertainties` check at build time. Both are
+ingestible and each looks right alone; a document whose error bars contradict
+each other is what nobody wants, so the disagreement surfaces with both
+footnotes rather than being resolved by the machine.
+
+### A factor in the header
+
+Excess properties are printed scaled, because the values are small:
+`V_m^E (×10⁶ m³·mol⁻¹)` over a column of `-0.1234`. The factor is declared, not
+folded into the numbers:
+
+```yaml
+columns:
+  "VmE": {role: output, quantity: excess_molar_volume, unit: m3/mol, scale: 1e-6}
+```
+
+`scale` is what the printed cell is multiplied by to reach `unit` — so a header
+reading ×10⁶ takes `1e-6`, the inverse. It applies to the column's per-row
+uncertainty too, which is printed at the same scale, but not to an entry in
+`uncertainties:`, which is written in `unit` directly.
+
+The multiplication runs in decimal. In binary `-0.1234 * 1e-6` is
+`-1.2339999999999998e-07`, which would put sixteen digits into a document that
+reported four. The round-trip check knows about the declared factors, so the
+printed digits are not read as invented — which does mean a `scale` applied to
+the wrong column is not something it can see.
+
+### How the sample was made
+
+A formulation table often prints how a sample was prepared next to what it is
+made of — the temperature it was stirred at until it turned liquid. That is not
+measured *on* the sample, so it does not belong on an axis; calling it a melting
+point would be a reading the paper never made:
+
+```yaml
+columns:
+  "T_F / Cel": {role: preparation, field: temperature, unit: Cel}
+```
+
+The value lands in that series' `Preparation`. Available fields are
+`temperature`, `waterContent` (both need a `unit`), `method`, `description`,
+`atmosphere`, `dryingProcedure` and `purityControl`. One series is one sample,
+so its rows must agree about how it was made; rows that disagree are refused,
+because that means the grouping is wrong rather than that one row wins.
+
+### What the printed page did to the table
+
+A parsed table carries the page with it. Three artifacts are common enough to
+have a remedy:
+
+```yaml
+layout:
+  header_row: 1            # the caption landed in row 0
+  fill_down: [DES, HBD]    # cells merged down the page arrive blank
+```
+
+`header_row` names the row of the file that holds the column names and drops
+what sits above it. `fill_down` continues a column's value into the blank cells
+beneath it, which is how a vertically merged cell arrives.
+
+A third artifact is the label written across a row of the body, which is how
+most thermophysical tables name their systems:
+
+```
+TB: P2 (x1) + Water (x2)
+0.0000   1.0976
+0.1000   1.1234
+TB: P4 (x1) + Water (x2)
+0.0000   1.0976
+```
+
+`fill_down` cannot reach that — the label is a row, not a blank cell — and
+without it every block collapses into one, because the rows that tell them
+apart read as data:
+
+```yaml
+layout:
+  group_from_rows: {column: system, when: "^TB:"}
+series:
+  key: [system]
+```
+
+The label is lifted into a column of its own, which can then be a `series_key`
+or the source of the component names. The expression is declared rather than
+inferred: a row with one filled cell is just as likely to be a measurement the
+paper did not take. Data appearing before the first heading is **refused**,
+because assigning it to no group would quietly make a nameless extra sample.
+
+Both must be declared. Guessing the header row would be a reading, and filling
+cells automatically would invent data exactly where it costs most — so naming a
+column with role `input`, `output`, `uncertainty` or `composition` in
+`fill_down` is **refused**: a blank measurement cell means the paper reports no
+value there, and repeating the one above would fabricate a number that the
+round-trip check would then confirm, since it does occur in a parsed cell.
+
+### A footnote marker is provenance, not decoration
+
+A parser renders `1.185<sup>b)</sup>` as `1.185 ^ b )`, which reads as missing
+and loses the whole column. The obvious remedy is to strip the marker — and on
+the first real table that was tried, footnote (b) read *"Data were taken from
+our previous study for comparison."* Stripping it filed another paper's
+measurement under this one, and no check could have caught it: the number
+genuinely does sit in a parsed cell, so the round trip confirms it.
+
+So each marker has to be declared, per table:
+
+```yaml
+footnotes:
+  a: keep   # "Including 29 wt.% H2O added during the preparation"
+  b: drop   # "Data were taken from our previous study for comparison"
+```
+
+`keep` strips the marker and uses the value. `drop` treats the cell as empty,
+so the foreign value never enters the document — per cell, not per row, since a
+table may take one column from the literature and measure the rest itself. An
+undeclared marker **stops the ingest** and names the marker, column and row,
+because its meaning exists nowhere except in the footnote a person has to read.
+
+A marker is only recognised where it cannot be anything else: directly after a
+digit, and either superscripted or bracketed. `1.24 ^ 2` is an exponent, and
+the final `l` of `ChCl` is part of a name.
 
 ## Mixtures of any order
 

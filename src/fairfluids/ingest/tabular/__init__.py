@@ -23,6 +23,7 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from .engine import TabularIngestError, build_document, read_table
+from .layout import LayoutSpec
 from .scaffold import parse_header, scaffold_spec
 from .spec import ColumnSpec, ConstantSpec, TableSpec, dump_spec, load_spec
 from .template import build_template_spec, read_filled, write_template
@@ -36,6 +37,7 @@ __all__ = [
     "TableSpec",
     "ColumnSpec",
     "ConstantSpec",
+    "LayoutSpec",
     "load_spec",
     "dump_spec",
     "TabularIngestError",

@@ -10,6 +10,7 @@ extraction is scriptable without an LLM in the loop.
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 from typing import Any, Optional
 
@@ -65,6 +66,38 @@ def _resolve_source(
     return sid, None
 
 
+def _not_found(given: str, resolved: Path, what: str) -> dict:
+    """Say which machine looked, and where, before saying the file is not there.
+
+    The server runs on the user's machine; the agent calling it may not. A bare
+    "not found" cannot distinguish a mistyped path from a path that is perfectly
+    valid somewhere else, and the caller has no way to find out which.
+    """
+    import os
+    import socket
+
+    parent = resolved.parent
+    nearby = []
+    if parent.exists():
+        nearby = sorted(p.name for p in parent.iterdir() if p.is_file())[:12]
+    return {
+        "error": f"{what} not found: {resolved}",
+        "given": given,
+        "looked_on_host": socket.gethostname(),
+        "working_directory": os.getcwd(),
+        "parent_exists": parent.exists(),
+        "files_in_parent": nearby,
+        "hint": (
+            f"The server resolved {given!r} to {resolved} on {socket.gethostname()}, "
+            "where it does not exist. Paths are read on the machine running the "
+            "server, not on yours — if the file is somewhere else, give the path "
+            "as that machine sees it."
+            if not parent.exists()
+            else f"The directory {parent} exists but holds no such file."
+        ),
+    }
+
+
 def ingest_pdf(
     pdf_path: str,
     *,
@@ -86,7 +119,7 @@ def ingest_pdf(
     """
     pdf = Path(pdf_path).expanduser().resolve()
     if not pdf.exists():
-        return {"error": f"PDF not found: {pdf}"}
+        return _not_found(pdf_path, pdf, "PDF")
 
     workspace = _ws(name or pdf.stem, root=root, create=True)
     sid, refusal = _resolve_source(workspace, source, replace=replace)
@@ -123,6 +156,7 @@ def _store_parsed(
             path=str(pdf) if pdf else None,
             sha256=parsed.source_hash or (sha256_of(pdf) if pdf else None),
             backend=parsed.backend,
+            parser=parsed.parser,
             label=label,
         ),
         parsed.markdown,
@@ -188,7 +222,7 @@ def register_parsed(
 
     path = Path(content_list_path).expanduser().resolve()
     if not path.exists():
-        return {"error": f"content list not found: {path}"}
+        return _not_found(content_list_path, path, "content list")
     workspace = _ws(name or path.stem.replace("_content_list", ""), root=root, create=True)
     sid, refusal = _resolve_source(workspace, source, replace=replace)
     if refusal:
@@ -215,11 +249,59 @@ def list_sources(name: str, *, root: Optional[Path] = None) -> dict:
     return {"workspace": workspace.name, "sources": out}
 
 
+def mark_source_no_data(
+    name: str, source: str, reason: Optional[str], *, root: Optional[Path] = None
+) -> dict:
+    """Record that a parsed file holds nothing to ingest, and why.
+
+    A supporting information whose only table compares this work against the
+    literature has no measurements of its own to take; neither has one that is
+    all figures. Without somewhere to put that conclusion, the workspace keeps
+    reporting the file as unmapped forever, and a to-do list that never empties
+    stops being read — the same reason the numeric checks are kept from crying
+    wolf.
+
+    The reason is required, because a silenced warning with no reason is
+    indistinguishable from a file nobody looked at. Pass ``reason=None`` to
+    clear the mark.
+    """
+    workspace = _ws(name, root=root)
+    sid = slugify(source)
+    if workspace.get_source(sid) is None:
+        return {
+            "error": f"no source {source!r} in workspace {workspace.name!r}",
+            "known_sources": workspace.source_ids(),
+            "hint": "Call list_sources to see the files this workspace holds.",
+        }
+
+    mapped = [m for m in workspace.mapped_tables() if m.startswith(f"{sid}_")]
+    if reason and mapped:
+        return {
+            "error": f"source {sid!r} has {len(mapped)} mapping(s), so it does hold data",
+            "mapped": mapped,
+            "hint": "Clear those mappings first if they were written in error.",
+        }
+
+    updated = workspace.set_no_data_reason(sid, reason)
+    return {
+        "workspace": workspace.name,
+        "source": sid,
+        "no_data_reason": updated.no_data_reason if updated else None,
+        "effect": "the workspace no longer reports this file as unmapped"
+        if reason
+        else "the file counts as unmapped again",
+    }
+
+
 def drop_source(name: str, source: str, *, root: Optional[Path] = None) -> dict:
     """Remove one parsed file, its tables and its mappings."""
     workspace = _ws(name, root=root)
     if workspace.get_source(slugify(source)) is None:
-        return {"error": f"no source {source!r}; this workspace has {workspace.source_ids()}"}
+        return {
+            "error": f"no source {source!r} in workspace {workspace.name!r}",
+            "known_sources": workspace.source_ids(),
+            "hint": "Call list_sources to see the files this workspace holds.",
+        }
     dropped = workspace.drop_source(source)
     orphaned = [
         f.fragmentID for f in workspace.fragments() if f.anchor.source == dropped["source"]
@@ -284,6 +366,15 @@ def describe_table(
 
     cells = table["cells"]
     source_id = table.get("source") or workspace.source_of_table(table_id)
+    body = cells[1:]
+    # Head *and* foot. What a mapping author most needs to see is often at the
+    # bottom: the pure-component endpoint (x1 = 1.0000) and the footnote row
+    # stating the uncertainties both sit there, and a head-only preview of a
+    # long table hides exactly those.
+    head, tail = body[:max_rows], []
+    if len(body) > max_rows:
+        keep = min(max(2, max_rows // 4), max(1, max_rows - 1))
+        head, tail = body[: max_rows - keep], body[-keep:]
     return {
         "table_id": table_id,
         "source": source_id,
@@ -291,7 +382,9 @@ def describe_table(
         "page": table["page"],
         "shape": [table["n_rows"], table["n_cols"]],
         "header": cells[0] if cells else [],
-        "rows": cells[1 : max_rows + 1],
+        "rows": head,
+        "rows_omitted": max(0, len(body) - len(head) - len(tail)),
+        "last_rows": tail,
         "context": _context_around(workspace.markdown(source_id or ""), table["caption"]),
         "csv": str(workspace.table_csv_path(table_id)),
         "next": "Write a TableSpec describing what each column means, then call "
@@ -362,13 +455,23 @@ def find_in_source(
 
 
 def map_table(
-    name: str, table_id: str, spec: Any, *, preview: int = 3, root: Optional[Path] = None
+    name: str,
+    table_id: str,
+    spec: Any,
+    *,
+    preview: int = 3,
+    commit: bool = True,
+    root: Optional[Path] = None,
 ) -> dict:
     """Attach a mapping to a table and report what it produces.
 
     The spec says what the columns *mean*; the engine reads the values. A
     mapping that cannot build is rejected here with the reason, so a broken
     spec never reaches the assembled document.
+
+    With ``commit=False`` nothing is written: the same report comes back, so a
+    mapping that combines a reshape with group rows can be looked at before it
+    replaces one that worked.
     """
     from fairfluids.ingest.tabular import TabularIngestError, build_document, dump_spec, load_spec
     from fairfluids.ingest.tabular import read_table as read_csv
@@ -392,11 +495,13 @@ def map_table(
     except TabularIngestError as exc:
         return {"error": str(exc), "hint": "Correct the mapping and call map_table again."}
 
-    workspace.write_mapping(table_id, dump_spec(spec))
+    if commit:
+        workspace.write_mapping(table_id, dump_spec(spec))
     series = [s for ds in doc.dataset for s in ds.series]
     return {
         "table_id": table_id,
-        "mapping": str(workspace.mapping_path(table_id)),
+        "committed": commit,
+        "mapping": str(workspace.mapping_path(table_id)) if commit else None,
         "n_series": len(series),
         "n_datapoints": sum(len(s.datapoint) for s in series),
         "series": [
@@ -476,9 +581,275 @@ def clear_mapping(name: str, table_id: str, *, root: Optional[Path] = None) -> d
     return {"table_id": table_id, "cleared": workspace.clear_mapping(table_id)}
 
 
+def merge_tables(
+    name: str,
+    table_ids: list[str],
+    *,
+    into: Optional[str] = None,
+    root: Optional[Path] = None,
+) -> dict:
+    """Join a table that the page broke into pieces back into one.
+
+    A long table carries on over several pages as "Table 2 (continued)", and
+    the parser returns each page as a table of its own. Mapping seven pieces
+    separately gives seven datasets of what is one table.
+
+    Not automatic, and deliberately so. On a real review the same header came
+    back as 9, 10, 11 and 12 columns on successive pages, and twice as a single
+    cell holding the whole header line — a machine matching "same header" would
+    have joined the wrong things confidently. The caller names the pieces, in
+    order, having looked at them.
+
+    Each piece's repeated header is already its CSV header, so only bodies are
+    joined. Widths must agree: lining up 9 columns against 11 is guesswork, and
+    guessing here shifts every value into the wrong column.
+    """
+    from fairfluids.ingest.tabular import read_table as read_csv
+
+    workspace = _ws(name, root=root)
+    if len(table_ids) < 2:
+        return {
+            "error": "merge_tables needs at least two tables",
+            "hint": "Pass the pieces in the order they appear in the paper.",
+        }
+
+    frames, widths, headers, sources = [], [], [], []
+    for table_id in table_ids:
+        csv_path = workspace.table_csv_path(table_id)
+        if not csv_path.exists():
+            return {
+                "error": f"no parsed table {table_id!r} in workspace {workspace.name!r}",
+                "known_tables": [t["table_id"] for t in workspace.tables()],
+            }
+        frame = read_csv(csv_path)
+        # The repeated header is already the continuation's CSV header, so it
+        # never reaches the body — the pieces concatenate as they are.
+        frames.append(frame)
+        widths.append(frame.shape[1])
+        headers.append(list(frame.columns))
+        sources.append(workspace.source_of_table(table_id))
+
+    if len(set(widths)) > 1:
+        return {
+            "error": "the pieces have different numbers of columns: "
+            + ", ".join(f"{t} has {w}" for t, w in zip(table_ids, widths)),
+            "hint": "The parser read the header differently on each page. Check "
+                    "describe_table for each piece; they may not be one table.",
+        }
+    if len(set(sources)) > 1:
+        return {
+            "error": f"the pieces come from different files: {sources}",
+            "hint": "A table continued across two files is two tables.",
+        }
+
+    import pandas as pd
+
+    merged = pd.concat(frames, ignore_index=True)
+    merged.columns = headers[0]
+
+    target = into or f"{table_ids[0]}_merged"
+    cells = [list(headers[0])] + merged.astype(str).values.tolist()
+    _write_table_csv(workspace, target, cells)
+    workspace.add_table(
+        {
+            "table_id": target,
+            "source": sources[0],
+            "caption": f"{table_ids[0]} and {len(table_ids) - 1} continuation(s), merged",
+            "page": None,
+            "n_rows": len(cells),
+            "n_cols": len(headers[0]),
+            "cells": cells,
+        },
+        sources[0],
+    )
+
+    # The header a continuation carries is the same header re-recognised, and
+    # it frequently comes back different. Saying which ones disagreed is the
+    # only way to notice that the pieces were not aligned after all.
+    differing = [
+        {"table": t, "header": h}
+        for t, h in zip(table_ids[1:], headers[1:])
+        if h != headers[0]
+    ]
+    return {
+        "table_id": target,
+        "merged": table_ids,
+        "n_rows": len(cells) - 1,
+        "n_cols": len(headers[0]),
+        "header": headers[0],
+        "headers_that_differ": differing,
+        "next": "Check the merged table with describe_table before mapping it; the "
+                "pieces above were joined on position, not on header text."
+        if differing
+        else "Map the merged table; the pieces are gone from nothing, the originals stay.",
+    }
+
+
+def copy_mapping(
+    name: str,
+    from_table: str,
+    to_table: str,
+    *,
+    changes: Optional[dict] = None,
+    commit: bool = True,
+    root: Optional[Path] = None,
+) -> dict:
+    """Reuse a mapping on a table laid out the same way.
+
+    A paper that reports density and viscosity prints them as twin tables: same
+    groups, same compositions, same temperatures, one column renamed. Writing
+    the mapping twice by hand is not just duplicated work, it is where the two
+    drift apart — and a drifted mapping reads the right cells under the wrong
+    name, which no numeric check can see.
+
+    ``changes`` is merged into the copy one key deep, so the measured column can
+    be replaced without restating the rest::
+
+        changes={"columns": {"viscosity": {"role": "output",
+                                           "quantity": "viscosity",
+                                           "unit": "mPa.s"}}}
+
+    The copy is built against the target table before it is written, so a
+    layout that turns out not to match is refused here rather than at assembly.
+    """
+    import copy as copy_module
+
+    from fairfluids.ingest.tabular import load_spec
+
+    workspace = _ws(name, root=root)
+    source_path = workspace.mapping_path(from_table)
+    if not source_path.exists():
+        return {
+            "error": f"no mapping for {from_table!r} in workspace {workspace.name!r}",
+            "mapped": workspace.mapped_tables(),
+        }
+    if not workspace.table_csv_path(to_table).exists():
+        return {
+            "error": f"no parsed table {to_table!r} in workspace {workspace.name!r}",
+            "known_tables": [t["table_id"] for t in workspace.tables()],
+        }
+
+    spec = load_spec(source_path).model_dump(exclude_none=True)
+    for key, value in (changes or {}).items():
+        if isinstance(value, dict) and isinstance(spec.get(key), dict):
+            merged = copy_module.deepcopy(spec[key])
+            for inner, replacement in value.items():
+                # An explicit null removes a key, which is how the column that
+                # differs between the twins gets dropped.
+                if replacement is None:
+                    merged.pop(inner, None)
+                else:
+                    merged[inner] = replacement
+            spec[key] = merged
+        else:
+            spec[key] = value
+
+    result = map_table(name, to_table, spec, commit=commit, root=root)
+    result["copied_from"] = from_table
+    return result
+
+
 # ---------------------------------------------------------------------------
 # 4. Register a fact
 # ---------------------------------------------------------------------------
+
+
+def resolve_compound(query: str) -> dict:
+    """Look a compound up at PubChem and hand back its identifiers, unstored.
+
+    Asked for an InChIKey, a model will produce a well-formed one whether or
+    not it knows the right answer, and a well-formed wrong key survives every
+    offline check. Resolving first, from the name or CAS number the paper
+    prints, removes the temptation rather than catching it afterwards.
+
+    Nothing is written. The result is a payload for `register_extraction`,
+    which still needs a quote from the paper: the *name* is the paper's claim
+    and must be anchored there, while the identifiers are PubChem's and carry
+    `pubChemID` as their provenance.
+    """
+    from fairfluids.enrichment import pubchem
+
+    text = str(query or "").strip()
+    if not text:
+        return {"error": "give a name, a CAS number, a SMILES or an InChI"}
+
+    attempts = (
+        ("name or CAS number", pubchem.search_cid_by_name),
+        ("SMILES", pubchem.search_cid_by_smiles),
+        ("InChI", pubchem.search_cid_by_inchi),
+    )
+    cid, how = None, ""
+    for label, resolve in attempts:
+        try:
+            cid = resolve(text)
+        except Exception:  # noqa: BLE001 — network boundary
+            cid = None
+        if cid:
+            how = label
+            break
+
+    if not cid:
+        return {
+            "query": text,
+            "found": False,
+            "hint": "PubChem does not know it. A deep eutectic solvent is a mixture "
+                    "and has no record of its own — resolve its constituents instead.",
+        }
+
+    record = pubchem.fetch_compound_from_pubchem(cid)
+    payload = {
+        k: record.get(k)
+        for k in ("commonName", "iupacName", "standardInChI", "standardInChIKey",
+                  "smiles", "molecularFormula", "molecularWeight")
+        if record.get(k)
+    }
+    payload["pubChemID"] = cid
+    cas = pubchem.cas_numbers(cid)
+    if len(cas) == 1:
+        payload["casNumber"] = cas[0]
+
+    return {
+        "query": text,
+        "found": True,
+        "resolved_by": how,
+        "payload": payload,
+        "cas_numbers": cas,
+        "next": "Add `compoundID`, keep the name the paper uses, and register it "
+                "with a quote naming the compound in the paper.",
+        "note": f"PubChem lists {len(cas)} CAS numbers for this compound; pick the "
+                "one the paper states." if len(cas) > 1 else None,
+    }
+
+
+def fetch_citation(doi: str) -> dict:
+    """Fetch a paper's bibliographic record from Crossref, unstored.
+
+    The DOI is printed on the page and can be quoted; the volume, pages and
+    author list hanging off it are what a model most readily writes from
+    memory, plausibly and wrongly.
+    """
+    from fairfluids.enrichment import crossref
+
+    key = crossref.normalize_doi(doi)
+    if not key:
+        return {"error": "give a DOI"}
+
+    record = crossref.fetch_citation(key)
+    if not record:
+        return {
+            "doi": key,
+            "found": False,
+            "hint": "Crossref does not have it — a preprint, a very new paper, or a "
+                    "mistyped DOI. Read the citation off the page instead; the "
+                    "journal line is in the parsed text under 'Document metadata'.",
+        }
+    return {
+        "doi": key,
+        "found": True,
+        "payload": record,
+        "next": "Register it with a quote that states the DOI or the journal line, "
+                "so the citation is anchored in the paper and not only in Crossref.",
+    }
 
 
 def register_extraction(
@@ -612,19 +983,36 @@ def verify_extraction(
 
 
 def build_document(
-    name: str, *, document_id: Optional[str] = None, root: Optional[Path] = None
+    name: str,
+    *,
+    document_id: Optional[str] = None,
+    online: bool = False,
+    root: Optional[Path] = None,
 ) -> dict:
-    """Assemble the workspace into a document and run every deterministic check."""
+    """Assemble the workspace into a document and run every deterministic check.
+
+    With *online*, the compounds are additionally confirmed against PubChem.
+    Everything else is offline, so the build is reproducible without a network.
+    """
     workspace = _ws(name, root=root)
     try:
         document = assemble(workspace, document_id=document_id)
     except AssemblyError as exc:
         return {"error": str(exc)}
 
-    checks = run_all(workspace, document)
+    previous = None
+    if workspace.document_path.exists():
+        previous = json.loads(workspace.document_path.read_text(encoding="utf-8"))
+    changed = _document_diff(previous, document)
+
+    checks = run_all(workspace, document, online=online)
     workspace.write_document(document)
     workspace.write_report(
-        {"checks": checks, "sources": [s.as_dict() for s in workspace.sources()]}
+        {
+            "checks": checks,
+            "sources": [s.as_dict() for s in workspace.sources()],
+            "changed_since_previous_build": changed,
+        }
     )
 
     n_points = sum(
@@ -641,14 +1029,118 @@ def build_document(
         "n_compounds": len(document.get("compound", [])),
         "checks_passed": checks["passed"],
         "checks": checks["checks"],
+        "changed_since_previous_build": changed,
         "reviewStatus": (document.get("curation") or {}).get("reviewStatus"),
+    }
+
+
+def _document_diff(previous: Optional[dict], current: dict) -> Optional[dict]:
+    """What this build changed about the last one, in the terms that matter.
+
+    A re-build overwrites in place. Without a summary of what moved, correcting
+    one mapping and silently losing half the datapoints looks exactly like a
+    successful re-run — every check still passes, on less data.
+    """
+    if previous is None:
+        return None
+
+    def counts(document: dict) -> dict:
+        series = [s for ds in document.get("dataset", []) for s in ds.get("series", [])]
+        return {
+            "datapoints": sum(len(s.get("datapoint", [])) for s in series),
+            "series": len(series),
+            "datasets": len(document.get("dataset", [])),
+            "compounds": len(document.get("compound", [])),
+        }
+
+    before, after = counts(previous), counts(current)
+    moved = {
+        key: {"before": before[key], "after": after[key], "delta": after[key] - before[key]}
+        for key in before
+        if before[key] != after[key]
+    }
+    return moved or "nothing the counts can see"
+
+
+def _workspace_summary(name: str, root: Optional[Path]) -> dict:
+    """One line per paper: enough to pick up work put down weeks ago.
+
+    A bare list of names says nothing about which of six papers is finished and
+    which was abandoned halfway, which is the only question being asked when
+    the list is called for.
+    """
+    try:
+        workspace = _ws(name, root=root)
+    except (OSError, ValueError) as exc:
+        return {"workspace": name, "error": str(exc)}
+
+    mapped = workspace.mapped_tables()
+    document = workspace.document_path
+    return {
+        "workspace": name,
+        "sources": workspace.source_ids(),
+        "tables": f"{len(mapped)}/{len(workspace.tables())} mapped",
+        "fragments": len(list(workspace.fragments())),
+        "document_built": document.exists(),
+        "checks_passed": (workspace.report or {}).get("checks", {}).get("passed"),
+        "last_touched": _last_touched(workspace.path),
+    }
+
+
+def _last_touched(path: Path) -> Optional[str]:
+    from datetime import datetime
+
+    times = [p.stat().st_mtime for p in path.rglob("*") if p.is_file()]
+    if not times:
+        return None
+    return datetime.fromtimestamp(max(times)).isoformat(timespec="seconds")
+
+
+def drop_workspace(name: str, *, root: Optional[Path] = None) -> dict:
+    """Delete a whole workspace: parsed text, tables, mappings and fragments.
+
+    `drop_source` and `drop_fragment` exist one level down; without this, a
+    workspace created by a typo can only be removed outside the server, which
+    is how a directory nobody recognises ends up being kept forever.
+    """
+    import shutil
+
+    workspace = _ws(name, root=root)
+    removed = {
+        "sources": workspace.source_ids(),
+        "mappings": workspace.mapped_tables(),
+        "fragments": len(list(workspace.fragments())),
+    }
+    shutil.rmtree(workspace.path)
+    return {"workspace": name, "dropped": True, "removed": removed}
+
+
+def read_document(name: str, *, root: Optional[Path] = None) -> dict:
+    """Read back the assembled document, with what changed since the build before.
+
+    A re-build overwrites in place, so without this the only way to see what a
+    corrected mapping did to the document is to have kept a copy beforehand.
+    """
+    workspace = _ws(name, root=root)
+    if not workspace.document_path.exists():
+        return {
+            "error": f"workspace {name!r} has no document yet",
+            "hint": "Call build_document first.",
+        }
+    document = json.loads(workspace.document_path.read_text(encoding="utf-8"))
+    report = workspace.report or {}
+    return {
+        "workspace": name,
+        "document": document,
+        "checks_passed": report.get("checks", {}).get("passed"),
+        "changed_since_previous_build": report.get("changed_since_previous_build"),
     }
 
 
 def workspace_status(name: Optional[str] = None, *, root: Optional[Path] = None) -> dict:
     """What is done and what is missing — the to-do list for this paper."""
     if name is None:
-        return {"workspaces": Workspace.list_all(root=root)}
+        return {"workspaces": [_workspace_summary(n, root) for n in Workspace.list_all(root=root)]}
 
     workspace = _ws(name, root=root)
     fragments = list(workspace.fragments())
@@ -659,20 +1151,34 @@ def workspace_status(name: Optional[str] = None, *, root: Optional[Path] = None)
     sources = workspace.sources()
     tables = workspace.tables()
     mapped = workspace.mapped_tables()
+    # Tables in a file someone has read and set aside are not waiting for
+    # anyone. A review of other laboratories' data is all table and no
+    # measurement, and nagging about it forever teaches people to ignore the list.
+    set_aside = {s.source_id for s in sources if s.no_data_reason}
+    open_tables = [
+        t for t in tables
+        if workspace.source_of_table(t["table_id"]) not in set_aside
+    ]
+
     todo = []
     if not sources:
         todo.append("no parsed source — run ingest_pdf")
-    if tables and not mapped:
-        todo.append(f"{len(tables)} table(s) parsed, none mapped yet — call map_table")
-    elif len(mapped) < len(tables):
+    if open_tables and not mapped:
+        todo.append(f"{len(open_tables)} table(s) parsed, none mapped yet — call map_table")
+    elif len(mapped) < len(open_tables):
         todo.append(
-            f"{len(tables) - len(mapped)} of {len(tables)} table(s) still unmapped "
-            "(fine if they hold no measurements)"
+            f"{len(open_tables) - len(mapped)} of {len(open_tables)} table(s) still "
+            "unmapped (fine if they hold no measurements)"
         )
     # A source with no mapped table is usually a forgotten supporting
-    # information file — the measurements are frequently only in there.
+    # information file — the measurements are frequently only in there. Unless
+    # someone has read it and recorded that there is nothing to take.
     for source in sources:
-        if source.n_tables and not any(m.startswith(f"{source.source_id}_") for m in mapped):
+        if (
+            source.n_tables
+            and not source.no_data_reason
+            and not any(m.startswith(f"{source.source_id}_") for m in mapped)
+        ):
             todo.append(
                 f"source {source.source_id!r} has {source.n_tables} table(s), none mapped"
             )
@@ -682,6 +1188,9 @@ def workspace_status(name: Optional[str] = None, *, root: Optional[Path] = None)
     unreviewed = [f.fragmentID for f in fragments if f.review == "unreviewed"]
     if unreviewed:
         todo.append(f"{len(unreviewed)} fragment(s) not second-pass verified")
+
+    if sources and len(set_aside) == len(sources) and not fragments:
+        todo = ["every file here was read and set aside — see no_data_reason"]
 
     return {
         "workspace": workspace.name,

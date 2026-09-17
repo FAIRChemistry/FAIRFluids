@@ -80,10 +80,16 @@ class CompoundPayload(BaseModel):
     commonName: Optional[str] = None
     iupacName: Optional[str] = None
     casNumber: Optional[str] = None
+    standardInChI: Optional[str] = None
     standardInChIKey: Optional[str] = None
     smiles: Optional[str] = None
     molecularFormula: Optional[str] = None
     molecularWeight: Optional[float] = None
+    pubChemID: Optional[int] = Field(
+        default=None,
+        description="Where the identifiers above came from. Set it when they were "
+        "resolved with `resolve_compound`, not when they were read off the page.",
+    )
 
 
 class MethodPayload(BaseModel):

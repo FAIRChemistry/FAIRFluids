@@ -33,13 +33,28 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .layout import FootnotePolicy, LayoutSpec
 from .lookup import LookupSpec
 from .reshape import ReshapeSpec
 
 Role = Literal[
     "input", "output", "composition", "composition_ratio",
-    "series_key", "uncertainty", "ignore",
+    "series_key", "uncertainty", "preparation", "ignore",
 ]
+
+#: Fields of ``Preparation`` a table column can fill, and whether the value is
+#: a number with a unit. A formulation table routinely prints how the sample
+#: was made next to what it is made of, and that is not a measurement: it
+#: describes the sample rather than being measured on it.
+PREPARATION_FIELDS: dict[str, bool] = {
+    "temperature": True,
+    "waterContent": True,
+    "method": False,
+    "description": False,
+    "atmosphere": False,
+    "dryingProcedure": False,
+    "purityControl": False,
+}
 
 
 class ColumnSpec(BaseModel):
@@ -52,6 +67,16 @@ class ColumnSpec(BaseModel):
         default=None, description="A QuantityKind value, e.g. 'temperature'."
     )
     unit: Optional[str] = Field(default=None, description="UCUM code, e.g. 'K', 'kg/m3'.")
+    scale: Optional[float] = Field(
+        default=None,
+        description="Factor the printed cell is multiplied by to give the value in "
+        "`unit`. A header reading 'V_m^E (x 10^6 m3 mol-1)' prints the value "
+        "multiplied by a million, so the factor here is the inverse: `scale: 1e-6`, "
+        "`unit: m3/mol`. Declared rather than folded into the numbers, so the cell "
+        "and the document still hold the same digits. It applies to the column's "
+        "per-row uncertainty too, which is printed at the same scale — but not to "
+        "an entry in `uncertainties:`, which is written in `unit` directly.",
+    )
     compound: Optional[str] = Field(
         default=None,
         description="For component-specific quantities and composition columns: "
@@ -85,6 +110,13 @@ class ColumnSpec(BaseModel):
         "row: the columns holding their names, in the ratio's order. The names are "
         "resolved to compoundIDs through the mapping's `compound_names` block.",
     )
+    field: Optional[str] = Field(
+        default=None,
+        description="For role='preparation': which field of the sample's "
+        f"Preparation the column fills — one of {sorted(PREPARATION_FIELDS)}. "
+        "Use it for a column that describes how the sample was made (the "
+        "temperature it was synthesised at) rather than something measured on it.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "ColumnSpec":
@@ -92,6 +124,24 @@ class ColumnSpec(BaseModel):
             raise ValueError(f"role={self.role!r} needs a `quantity`")
         if self.role in ("input", "output") and not self.unit:
             raise ValueError(f"role={self.role!r} needs a `unit` (UCUM code)")
+        if self.scale is not None:
+            if self.role not in ("input", "output"):
+                raise ValueError(
+                    f"`scale` applies to a measured or varied quantity, not to a "
+                    f"{self.role!r} column"
+                )
+            if self.scale == 0:
+                raise ValueError("`scale` of 0 would erase every value in the column")
+        if self.role == "preparation":
+            if self.field not in PREPARATION_FIELDS:
+                raise ValueError(
+                    f"role='preparation' needs a `field`, one of "
+                    f"{sorted(PREPARATION_FIELDS)} (got {self.field!r})"
+                )
+            if PREPARATION_FIELDS[self.field] and not self.unit:
+                raise ValueError(f"preparation field {self.field!r} needs a `unit`")
+        elif self.field:
+            raise ValueError("`field` only applies to role='preparation'")
         if self.role == "composition" and not self.compound:
             raise ValueError("role='composition' needs a `compound`")
         if self.role == "composition_ratio":
@@ -114,6 +164,44 @@ class ColumnSpec(BaseModel):
         return self
 
 
+class UncertaintySpec(BaseModel):
+    """An uncertainty the paper states once, for a whole column.
+
+    Thermophysical tables print the uncertainties in a footnote rather than in
+    a column — *"Standard uncertainties are u(T) = 0.05 K, u(ρ) = 0.05
+    g·cm⁻³"* — and it applies to every value above it. There is no column to
+    point `ColumnSpec.uncertainty` at, so without this the whole statement had
+    to be dropped.
+
+    Keep the footnote in `quote`: it is the only record of where the number
+    came from, and it lands in `Uncertainty.source`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    value: float = Field(description="The uncertainty, in the column's own unit.")
+    unit: Optional[str] = Field(
+        default=None,
+        description="UCUM code, which must be the column's — the uncertainty is "
+        "not converted. Omit it for a composition column.",
+    )
+    type: Optional[str] = Field(
+        default=None,
+        description="'standard', 'expanded', 'combined' or 'standard_deviation'. "
+        "Defaults to standard, which is what these footnotes report.",
+    )
+    quote: Optional[str] = Field(
+        default=None,
+        description="The footnote, verbatim. Recorded as the uncertainty's source.",
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> "UncertaintySpec":
+        if self.value <= 0:
+            raise ValueError(f"an uncertainty must be positive, got {self.value}")
+        return self
+
+
 class ConstantSpec(BaseModel):
     """A quantity held fixed for every row of the table."""
 
@@ -125,6 +213,11 @@ class ConstantSpec(BaseModel):
     compound: Optional[str] = Field(
         default=None, description="For component-specific quantities."
     )
+    uncertainty: Optional[UncertaintySpec] = Field(
+        default=None,
+        description="The uncertainty of the fixed value, as the table's footnote "
+        "states it — 'u(P) = 0.5 kPa' for a pressure held at 101.325 kPa.",
+    )
 
 
 class CompoundSpec(BaseModel):
@@ -135,6 +228,7 @@ class CompoundSpec(BaseModel):
     commonName: Optional[str] = None
     iupacName: Optional[str] = None
     casNumber: Optional[str] = None
+    standardInChI: Optional[str] = None
     standardInChIKey: Optional[str] = None
     smiles: Optional[str] = None
     molecularFormula: Optional[str] = None
@@ -236,8 +330,30 @@ class TableSpec(BaseModel):
         "composition_ratio column reads its components from other columns.",
     )
     columns: dict[str, ColumnSpec] = Field(default_factory=dict)
+    uncertainties: dict[str, UncertaintySpec] = Field(
+        default_factory=dict,
+        description="Uncertainties the table states once in a footnote instead of "
+        "in a column, keyed by the column each applies to. Every value in that "
+        "column gets it. Use `ColumnSpec.uncertainty` instead when the table has "
+        "a column of its own, and `inline_uncertainty` when one cell holds both.",
+    )
     constants: list[ConstantSpec] = Field(default_factory=list)
     composition: Optional[CompositionSpec] = None
+    layout: Optional["LayoutSpec"] = Field(
+        default=None,
+        description="Repairs to the parsed table before anything is read from it: "
+        "which row holds the column names, and which columns continue downwards "
+        "where a merged cell left them blank. `columns` then describes the "
+        "repaired table.",
+    )
+    footnotes: dict[str, FootnotePolicy] = Field(
+        default_factory=dict,
+        description="What each footnote marker printed on a value means: 'keep' "
+        "if the footnote does not affect what the number is, 'drop' if the value "
+        "is not this paper's measurement (\"taken from our previous study\"). A "
+        "marker the mapping does not declare stops the ingest — read the "
+        "footnote, because it can say the value belongs to someone else.",
+    )
     reshape: Optional["ReshapeSpec"] = Field(
         default=None,
         description="For a table whose header encodes a coordinate (one column per "
@@ -264,6 +380,10 @@ class TableSpec(BaseModel):
     @property
     def ratio_columns(self) -> dict[str, ColumnSpec]:
         return self.by_role("composition_ratio")
+
+    @property
+    def preparation_columns(self) -> dict[str, ColumnSpec]:
+        return self.by_role("preparation")
 
     @model_validator(mode="after")
     def _check(self) -> "TableSpec":
@@ -294,6 +414,51 @@ class TableSpec(BaseModel):
                         f"column {col!r} reads its components from {other!r}, "
                         "which is not in `columns`"
                     )
+        # Carrying a value down is safe for what *describes* a sample and never
+        # for what was measured on it: a blank measurement cell means the paper
+        # reports no value there, and repeating the one above fabricates a
+        # number that every later check would then happily confirm.
+        for col in (self.layout.fill_down if self.layout else []):
+            role = self.columns[col].role if col in self.columns else None
+            if role in ("input", "output", "uncertainty", "composition"):
+                raise ValueError(
+                    f"fill_down names {col!r}, a {role!r} column. A blank cell "
+                    "there means the paper reports no value, so filling it "
+                    "would invent a measurement."
+                )
+
+        for col, u in self.uncertainties.items():
+            if col not in known:
+                raise ValueError(
+                    f"`uncertainties` names column {col!r}, which is not in `columns`"
+                )
+            s = self.columns[col]
+            if s.role not in ("input", "output", "composition"):
+                raise ValueError(
+                    f"`uncertainties` names {col!r}, a {s.role!r} column. An "
+                    "uncertainty belongs to a measured or stated value."
+                )
+            if s.uncertainty or s.inline_uncertainty:
+                raise ValueError(
+                    f"column {col!r} already reports its own uncertainty per row, so "
+                    "the footnote's value cannot also apply to it. Keep the per-row "
+                    "one — it is more specific — and drop the entry here."
+                )
+            # The stated unit has to be the column's: converting an uncertainty
+            # behind the author's back is how 0.05 K becomes 0.05 °C.
+            if s.role == "composition":
+                if u.unit not in (None, "1"):
+                    raise ValueError(
+                        f"`uncertainties[{col!r}]` gives unit {u.unit!r} for a "
+                        "composition column, which is dimensionless"
+                    )
+            elif u.unit != s.unit:
+                raise ValueError(
+                    f"`uncertainties[{col!r}]` is stated in {u.unit!r} but the column "
+                    f"is in {s.unit!r}. State it in the column's unit — the ingest "
+                    "does not convert an uncertainty."
+                )
+
         unknown_names = set(self.compound_names.values()) - set(self.compounds)
         if unknown_names:
             raise ValueError(

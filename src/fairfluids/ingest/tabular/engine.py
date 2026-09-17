@@ -16,6 +16,7 @@ import hashlib
 import logging
 import math
 import re
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -37,6 +38,7 @@ from fairfluids.core.lib import (
     FAIRFluidsDocument,
     Method,
     MethodType,
+    Preparation,
     QuantityKind,
     ReviewStatus,
     Series,
@@ -48,13 +50,14 @@ from fairfluids.core.lib import (
 )
 from fairfluids.core.precision import rounding_budget
 
+from .layout import split_footnote_markers
 from .ratio import (
     RatioError,
     mole_fractions_from_ratio,
     parse_ratio,
     resolve_components,
 )
-from .spec import ColumnSpec, load_spec
+from .spec import PREPARATION_FIELDS, ColumnSpec, load_spec
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +150,58 @@ def _dimension_id(s: ColumnSpec, column: str, taken: set[str]) -> str:
     return f"{stem}_{n}"
 
 
+#: Roles whose cells are read as numbers, and so may carry a footnote marker.
+#: A text column is left alone: the final letter of "ChCl" is part of a name.
+_NUMERIC_ROLES = (
+    "input", "output", "uncertainty", "composition", "composition_ratio",
+)
+
+
+def _resolve_footnotes(df: pd.DataFrame, spec: Any) -> pd.DataFrame:
+    """Settle every footnote marker printed on a value, before any value is read.
+
+    A marker is provenance, not decoration: the footnote it points at may say
+    the number was taken from another study. Stripping it to make the cell
+    parse would file someone else's measurement under this paper, and nothing
+    downstream could tell — the value genuinely is in a parsed cell, so the
+    round trip confirms it.
+
+    So an undeclared marker stops the ingest. The mapping author has to read
+    the footnote, which is the only place its meaning exists.
+    """
+    numeric = [
+        col for col, s in spec.columns.items()
+        if s.role in _NUMERIC_ROLES
+        or (s.role == "preparation" and PREPARATION_FIELDS.get(s.field))
+    ]
+    if not numeric:
+        return df
+
+    out = df.copy()
+    for col in numeric:
+        values = out[col].tolist()
+        for i, cell in enumerate(values):
+            if not isinstance(cell, str):
+                continue
+            clean, markers = split_footnote_markers(cell)
+            if not markers:
+                continue
+            undeclared = [m for m in markers if m not in spec.footnotes]
+            if undeclared:
+                raise TabularIngestError(
+                    f"row {i + 2}, column {col!r}: {cell!r} carries footnote "
+                    f"marker {undeclared[0]!r}. Read the table's footnote and say "
+                    f"what it means — `footnotes: {{{undeclared[0]}: keep}}` if it "
+                    f"does not change the value, `{{{undeclared[0]}: drop}}` if the "
+                    "value is not this paper's measurement."
+                )
+            # One 'drop' is enough: the cell reports a number this paper did
+            # not measure, whatever the other markers add.
+            values[i] = "" if any(spec.footnotes[m] == "drop" for m in markers) else clean
+        out[col] = values
+    return out
+
+
 def _number(value: Any, *, column: str, row: int) -> Optional[float]:
     """Coerce one cell to a float, or None when the cell is empty."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
@@ -170,7 +225,12 @@ def _number(value: Any, *, column: str, row: int) -> Optional[float]:
 
 
 def _composition_for(
-    row: pd.Series, comp_cols: dict[str, ColumnSpec], *, row_no: int, tolerance: float
+    row: pd.Series,
+    comp_cols: dict[str, ColumnSpec],
+    *,
+    row_no: int,
+    tolerance: float,
+    stated: Optional[dict[str, Uncertainty]] = None,
 ) -> Optional[Composition]:
     """Build the fixed Composition of one sample from its fraction columns.
 
@@ -206,7 +266,13 @@ def _composition_for(
             raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
         values.append(value)
         if value > 0:
-            entries.append(CompositionEntry(compoundID=s.compound, value=value))
+            entries.append(
+                CompositionEntry(
+                    compoundID=s.compound,
+                    value=value,
+                    uncertainty=(stated or {}).get(col),
+                )
+            )
 
     if not entries:
         return None
@@ -301,6 +367,16 @@ def build_document(
     spec = load_spec(spec)
     df = read_table(table)
 
+    if spec.layout is not None:
+        # The page's layout is undone before anything reads a column name, since
+        # a caption sitting in the header row renames every column at once.
+        from .layout import LayoutError, apply_layout
+
+        try:
+            df = apply_layout(df, spec.layout)
+        except LayoutError as exc:
+            raise TabularIngestError(str(exc)) from exc
+
     if spec.lookup is not None:
         # The formulation is joined on before anything else, so `columns` and
         # `reshape` describe one table regardless of which file each part
@@ -335,6 +411,8 @@ def build_document(
             f"mapping names column(s) {missing} that the table does not have. "
             f"Table columns: {list(df.columns)}"
         )
+
+    df = _resolve_footnotes(df, spec)
 
     inputs = spec.by_role("input")
     outputs = spec.by_role("output")
@@ -408,6 +486,10 @@ def build_document(
         out_dims.append(d)
         dim_of_column[col] = d
 
+    stated_uncertainties = {
+        col: _stated_uncertainty(u) for col, u in spec.uncertainties.items()
+    }
+
     # -- constants become fixed conditions, shared by every series --------
     const_dims: list[Dimension] = []
     const_conditions: list[Condition] = []
@@ -431,6 +513,7 @@ def build_document(
                 quantity=d.quantity,
                 value=c.value,
                 unit=_unit(c.unit),
+                uncertainty=_stated_uncertainty(c.uncertainty) if c.uncertainty else None,
                 appliesTo=c.compound,
             )
         )
@@ -468,7 +551,11 @@ def build_document(
             comp = (
                 _fixed_composition(spec, composition_tolerance)
                 or _composition_for(
-                    first, comp_cols, row_no=row_no, tolerance=composition_tolerance
+                    first,
+                    comp_cols,
+                    row_no=row_no,
+                    tolerance=composition_tolerance,
+                    stated=stated_uncertainties,
                 )
                 or _composition_from_ratios(first, ratio_cols, spec, row_no=row_no)
             )
@@ -490,8 +577,8 @@ def build_document(
                     continue  # sparse output is allowed
                 dv = DimensionValue(
                     dimensionID=dim_of_column[col].dimensionID,
-                    value=value,
-                    uncertainty=_uncertainty(row, s, row_no, col),
+                    value=_scaled(value, s),
+                    uncertainty=_uncertainty(row, s, row_no, col, stated_uncertainties),
                 )
                 (out_vals if s.role == "output" else in_vals).append(dv)
             if not in_vals and not out_vals:
@@ -508,6 +595,7 @@ def build_document(
                 description=_series_label(group_cols, key),
                 condition=conditions,
                 datapoint=datapoints,
+                preparation=_preparation_for(chunk, spec.preparation_columns),
             )
         )
 
@@ -698,22 +786,106 @@ def _uncertainty_type(s: ColumnSpec) -> UncertaintyType:
     return _UNCERTAINTY_TYPES[key]
 
 
+def _scaled(value: float, s: ColumnSpec) -> float:
+    """Apply the column's scale factor, if the header carried one.
+
+    A header reading ``V_m^E (x 10^6 m3 mol-1)`` prints every value multiplied
+    by a million. Declaring the factor keeps the arithmetic out of the mapping
+    author's head, which is where it turns into a silent factor-of-ten.
+
+    The multiplication runs in decimal. Moving the point by a power of ten is
+    exact there, while in binary ``-0.1234 * 1e-6`` lands on
+    ``-1.2339999999999998e-07`` and puts sixteen digits into a document that
+    reported four.
+    """
+    if s.scale is None:
+        return value
+    return float(Decimal(str(value)) * Decimal(str(s.scale)))
+
+
+def _stated_uncertainty(u: Any) -> Uncertainty:
+    """The uncertainty a footnote states for a whole column.
+
+    The footnote itself is kept as the source, because the number is the one
+    part of the uncertainty that does not sit in a cell — without the sentence
+    there is no way to see where it came from.
+    """
+    kind = _UNCERTAINTY_TYPES.get(str(u.type or "standard").strip().lower())
+    if kind is None:
+        raise TabularIngestError(
+            f"unknown uncertainty type {u.type!r}; "
+            f"expected one of {sorted(_UNCERTAINTY_TYPES)}"
+        )
+    return Uncertainty(value=abs(u.value), type=kind, source=u.quote)
+
+
 def _uncertainty(
-    row: pd.Series, s: ColumnSpec, row_no: int, column: Optional[str] = None
+    row: pd.Series,
+    s: ColumnSpec,
+    row_no: int,
+    column: Optional[str] = None,
+    stated: Optional[dict[str, Uncertainty]] = None,
 ) -> Optional[Uncertainty]:
     if s.inline_uncertainty:
         _, reported = split_inline_uncertainty(row.get(column))
         if reported is None:
             return None
         value = _number(reported, column=column or "", row=row_no)
-        return None if value is None else Uncertainty(value=abs(value), type=_uncertainty_type(s))
+        if value is None:
+            return None
+        return Uncertainty(value=abs(_scaled(value, s)), type=_uncertainty_type(s))
 
     if not s.uncertainty:
-        return None
+        # A value stated once under the table applies to every row of it.
+        return (stated or {}).get(column or "")
     value = _number(row.get(s.uncertainty), column=s.uncertainty, row=row_no)
     if value is None:
         return None
-    return Uncertainty(value=abs(value), type=_uncertainty_type(s))
+    # The uncertainty column is printed at the value's scale, not in `unit`.
+    return Uncertainty(value=abs(_scaled(value, s)), type=_uncertainty_type(s))
+
+
+def _preparation_for(chunk: pd.DataFrame, columns: dict[str, ColumnSpec]) -> Optional[Preparation]:
+    """Build the Preparation a series' rows describe, if any column does.
+
+    A formulation table prints how a sample was made next to what it is made
+    of — the temperature it was stirred at until it turned liquid, say. That is
+    not measured *on* the sample, so it belongs here rather than on an axis;
+    calling it a melting point would be a reading the paper never made.
+
+    One series is one physical sample, so its rows must agree about how it was
+    prepared. They disagree only when the grouping is wrong, and silently
+    taking the first row would bury that.
+    """
+    if not columns:
+        return None
+
+    fields: dict[str, Any] = {}
+    for col, spec in columns.items():
+        values = {
+            str(v).strip()
+            for v in chunk[col].tolist()
+            if v is not None
+            and str(v).strip()
+            and not (isinstance(v, float) and math.isnan(v))
+        }
+        if not values:
+            continue
+        if len(values) > 1:
+            raise TabularIngestError(
+                f"column {col!r} describes how the sample was prepared, but its rows "
+                f"disagree within one series ({sorted(values)}). Rows that were "
+                "prepared differently are different samples — add the column to "
+                "`series.key`."
+            )
+        raw = values.pop()
+        if PREPARATION_FIELDS[spec.field]:
+            fields[spec.field] = _number(raw, column=col, row=int(chunk.index[0]) + 2)
+            fields[f"{spec.field}Unit"] = _unit(spec.unit)
+        else:
+            fields[spec.field] = raw
+
+    return Preparation(**fields) if fields else None
 
 
 def _series_label(group_cols: list[str], key: Any) -> Optional[str]:
