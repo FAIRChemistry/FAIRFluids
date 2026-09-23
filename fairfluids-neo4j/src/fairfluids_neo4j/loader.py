@@ -5,18 +5,26 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
 from pydantic import BaseModel
 
-from .cypher import WRITE_QUERIES
+from .cypher import (
+    DELETE_DOCUMENT,
+    DELETE_ORPHAN_FLUIDS,
+    DELETE_ORPHAN_SYSTEMS,
+    WRITE_QUERIES,
+)
 from .driver import Neo4jConfig, Neo4jConnection
 from .input_adapter import DocumentIR, load_document
 from .projection import GraphProjection, project_document
+from .review import ReviewGateError, assert_loadable
 
 LOGGER = logging.getLogger(__name__)
+
+_DOCUMENT_SUFFIXES = {".json", ".yaml", ".yml"}
 
 
 @dataclass(frozen=True)
@@ -25,6 +33,8 @@ class LoadSummary:
     system_keys: dict[str, str]
     projected_counts: dict[str, int]
     written_rows: int
+    review_status: str = "unreviewed"
+    replaced: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -32,6 +42,25 @@ class LoadSummary:
             "systemKeys": self.system_keys,
             "projectedCounts": self.projected_counts,
             "writtenRows": self.written_rows,
+            "reviewStatus": self.review_status,
+            "replaced": self.replaced,
+        }
+
+
+@dataclass
+class DirectoryLoadSummary:
+    loaded: list[LoadSummary] = field(default_factory=list)
+    skipped: list[dict[str, str]] = field(default_factory=list)
+    failed: list[dict[str, str]] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "loaded": [item.as_dict() for item in self.loaded],
+            "skipped": self.skipped,
+            "failed": self.failed,
+            "nLoaded": len(self.loaded),
+            "nSkipped": len(self.skipped),
+            "nFailed": len(self.failed),
         }
 
 
@@ -67,16 +96,36 @@ class Neo4jLoader:
     def init_schema(self) -> None:
         self.connection.init_schema()
 
+    def unload(self, document_id: str) -> None:
+        """Delete one document's owned subgraph, then drop orphan shared nodes."""
+
+        self.connection.execute(DELETE_DOCUMENT, {"docId": document_id})
+        self.connection.execute(DELETE_ORPHAN_SYSTEMS)
+        self.connection.execute(DELETE_ORPHAN_FLUIDS)
+
     def load(
         self,
         source: str | Path | dict[str, Any] | BaseModel | DocumentIR,
         *,
         init_schema: bool = True,
+        include_unreviewed: bool = False,
+        replace: bool = True,
     ) -> LoadSummary:
         document = source if isinstance(source, DocumentIR) else load_document(source)
+        status = assert_loadable(document, include_unreviewed=include_unreviewed)
         projection: GraphProjection = project_document(document)
         if init_schema:
             self.init_schema()
+
+        replaced = False
+        if replace:
+            existing = self.connection.query(
+                "MATCH (d:Document {documentId: $docId}) RETURN d.documentId AS id",
+                {"docId": document.documentID},
+            )
+            if existing:
+                self.unload(document.documentID)
+                replaced = True
 
         batches = projection.batches()
         written_rows = 0
@@ -93,7 +142,44 @@ class Neo4jLoader:
             system_keys=system_keys,
             projected_counts=projection.counts(),
             written_rows=written_rows,
+            review_status=status,
+            replaced=replaced,
         )
+
+    def load_directory(
+        self,
+        directory: str | Path,
+        *,
+        include_unreviewed: bool = False,
+        init_schema: bool = True,
+    ) -> DirectoryLoadSummary:
+        root = Path(directory)
+        if not root.is_dir():
+            raise FileNotFoundError(f"directory not found: {root}")
+        if init_schema:
+            self.init_schema()
+        summary = DirectoryLoadSummary()
+        paths = sorted(
+            path
+            for path in root.rglob("*")
+            if path.is_file() and path.suffix.lower() in _DOCUMENT_SUFFIXES
+        )
+        for path in paths:
+            try:
+                summary.loaded.append(
+                    self.load(
+                        path,
+                        init_schema=False,
+                        include_unreviewed=include_unreviewed,
+                    )
+                )
+            except ReviewGateError as exc:
+                LOGGER.info("Skipping %s: %s", path, exc)
+                summary.skipped.append({"path": str(path), "reason": str(exc)})
+            except Exception as exc:
+                LOGGER.error("Failed to load %s: %s", path, exc)
+                summary.failed.append({"path": str(path), "reason": str(exc)})
+        return summary
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -113,8 +199,24 @@ def _parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    load = subparsers.add_parser("load", help="Load one FAIRFluids document.")
-    load.add_argument("document", type=Path)
+    load = subparsers.add_parser("load", help="Load one FAIRFluids document or a folder.")
+    load.add_argument(
+        "document",
+        type=Path,
+        nargs="?",
+        help="FAIRFluids JSON/YAML file",
+    )
+    load.add_argument(
+        "--dir",
+        type=Path,
+        dest="directory",
+        help="Load every JSON/YAML document in this folder (recursive)",
+    )
+    load.add_argument(
+        "--include-unreviewed",
+        action="store_true",
+        help="Load documents whose reviewStatus is still unreviewed",
+    )
     load.add_argument(
         "--batch-size",
         type=int,
@@ -145,6 +247,11 @@ def _parser() -> argparse.ArgumentParser:
     load_thermoml.add_argument("--fail-fast", action="store_true")
     load_thermoml.add_argument("--no-init-schema", action="store_true")
     load_thermoml.add_argument("--fetch-from-pubchem", action="store_true")
+    load_thermoml.add_argument(
+        "--include-unreviewed",
+        action="store_true",
+        help="ThermoML ingest writes unreviewed documents; required to load them",
+    )
     load_thermoml.add_argument("--report", type=Path)
     load_thermoml.add_argument("--progress-every", type=int, default=25)
     load_thermoml.add_argument("--verbose", action="store_true")
@@ -173,6 +280,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 continue_on_error=not args.fail_fast,
                 init_schema=not args.no_init_schema,
                 fetch_from_pubchem=args.fetch_from_pubchem,
+                include_unreviewed=args.include_unreviewed,
                 progress_every=args.progress_every,
             )
             payload = summary.as_dict()
@@ -192,8 +300,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.command == "init-schema":
                 loader.init_schema()
                 print("Neo4j constraints and indexes are ready.")
+            elif args.directory:
+                summary = loader.load_directory(
+                    args.directory,
+                    include_unreviewed=args.include_unreviewed,
+                )
+                print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+                return 1 if summary.failed else 0
             else:
-                summary = loader.load(args.document)
+                if args.document is None:
+                    raise SystemExit("load requires a document path or --dir")
+                summary = loader.load(
+                    args.document,
+                    include_unreviewed=args.include_unreviewed,
+                )
                 print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
         return 0
     except Exception as exc:
@@ -201,4 +321,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
 
-__all__ = ["LoadSummary", "Neo4jLoader", "main"]
+__all__ = ["DirectoryLoadSummary", "LoadSummary", "Neo4jLoader", "main"]

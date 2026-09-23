@@ -1,12 +1,13 @@
 from pathlib import Path
 
 import pytest
-from neo4j.exceptions import Neo4jError
-
 from fairfluids_neo4j.cypher import WORKED_QUERY
 from fairfluids_neo4j.driver import Neo4jConfig, Neo4jConnection
 from fairfluids_neo4j.loader import Neo4jLoader
-
+from fairfluids_neo4j.query import GraphQuery
+from fairfluids_neo4j.review import ReviewGateError
+from neo4j.exceptions import Neo4jError
+from test_projection import _composed_document
 
 pytestmark = pytest.mark.integration
 
@@ -150,8 +151,8 @@ def test_idempotent_load_and_worked_query():
     try:
         with Neo4jConnection(config) as connection:
             loader = Neo4jLoader(config, connection)
-            first = loader.load(document)
-            second = loader.load(document)
+            first = loader.load(document, include_unreviewed=True)
+            second = loader.load(document, include_unreviewed=True)
             assert first.system_keys == second.system_keys
 
             counts = connection.query(
@@ -178,3 +179,93 @@ def test_idempotent_load_and_worked_query():
     assert [row["T_K"] for row in rows] == [280.0, 290.0, 300.0]
     assert [row["eta"] for row in rows] == pytest.approx([1.0, 1.2, 1.1])
     assert {row["method"] for row in rows} == {"Integration viscometer"}
+
+
+def test_review_gate_blocks_unreviewed_documents():
+    config = _config_or_skip()
+    with Neo4jLoader(config) as loader:
+        with pytest.raises(ReviewGateError):
+            loader.load(integration_document())
+
+
+def test_reload_of_a_changed_document_drops_removed_points():
+    config = _config_or_skip()
+    document = integration_document()
+    document["curation"] = {"reviewStatus": "auto_validated"}
+    with Neo4jConnection(config) as connection:
+        loader = Neo4jLoader(config, connection)
+        loader.load(document)
+        document["dataset"][0]["series"][1]["datapoint"] = [
+            document["dataset"][0]["series"][1]["datapoint"][0]
+        ]
+        loader.load(document)
+        counts = connection.query(
+            """
+            MATCH (:Document {documentId: $docId})-[:HAS_DATASET]->(:DataSet)
+                  -[:HAS_SERIES]->(:Series)-[:HAS_POINT]->(dp:DataPoint)
+            RETURN count(DISTINCT dp) AS points
+            """,
+            {"docId": document["documentID"]},
+        )[0]
+        assert counts == {"points": 3}
+
+
+def test_fluid_identity_and_property_table_across_two_documents():
+    config = _config_or_skip()
+    first = _composed_document("paper-a", 0.30)
+    second = _composed_document("paper-b", 0.30004)
+    with Neo4jConnection(config) as connection:
+        loader = Neo4jLoader(config, connection)
+        loader.load(first)
+        loader.load(second)
+        fluids = connection.query(
+            """
+            MATCH (f:FluidIdentity)<-[:OF_FLUID]-(dp:DataPoint)
+            MATCH (dp)<-[:HAS_POINT]-(:Series)<-[:HAS_SERIES]-(:DataSet)
+                  <-[:HAS_DATASET]-(doc:Document)
+            WITH f, collect(DISTINCT doc.documentId) AS documents
+            WHERE size(documents) = 2
+            RETURN f.fluidKey AS fluidKey, documents
+            """
+        )
+        assert len(fluids) == 1
+        assert set(fluids[0]["documents"]) == {"paper-a", "paper-b"}
+
+        query = GraphQuery(config, connection)
+        table = query.property_table("viscosity", against="temperature")
+        assert not table.empty
+        visc_col = [col for col in table.columns if col.startswith("viscosity")][0]
+        temp_col = [col for col in table.columns if col.startswith("temperature")][0]
+        assert set(table["documentID"]) == {"paper-a", "paper-b"}
+        assert set(table["doi"]) == {"10.example/paper-a", "10.example/paper-b"}
+        assert set(table["reviewStatus"]) == {"auto_validated"}
+        assert table[visc_col].tolist() == pytest.approx([0.0015, 0.0015])
+        assert table[temp_col].tolist() == pytest.approx([298.15, 298.15])
+
+        systems = query.find_systems(["glycerol", "water"])
+        assert len(systems) == 1
+        sources = query.sources(system=systems.iloc[0]["systemKey"])
+        assert set(sources["documentID"]) == {"paper-a", "paper-b"}
+        cross = query.fluids(min_documents=2)
+        assert len(cross) == 1
+
+        cookbook_fluids = connection.query(
+            """
+            MATCH (f:FluidIdentity)<-[:OF_FLUID]-(:DataPoint)
+                  <-[:HAS_POINT]-(:Series)<-[:HAS_SERIES]-(:DataSet)
+                  <-[:HAS_DATASET]-(doc:Document)
+            WITH f, collect(DISTINCT doc.documentId) AS documents
+            WHERE size(documents) > 1
+            RETURN f.fluidKey AS fluid, documents
+            """
+        )
+        assert len(cookbook_fluids) == 1
+        cookbook_review = connection.query(
+            """
+            MATCH (doc:Document)-[:HAS_DATASET]->(:DataSet)-[:HAS_SERIES]->(:Series)
+                  -[:HAS_POINT]->(:DataPoint)-[:MEASURED]->(v:PropValue)
+            WHERE doc.reviewStatus IN ['auto_validated', 'human_reviewed', 'published']
+            RETURN doc.reviewStatus AS status, v.quantity AS property, count(*) AS n
+            """
+        )
+        assert {row["status"] for row in cookbook_review} == {"auto_validated"}

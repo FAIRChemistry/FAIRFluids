@@ -583,3 +583,253 @@ def test_non_scalar_projection_links_same_point_density_derivation():
     assert molality["value"] == pytest.approx(1000.0 / 982.0)
     assert len(projection.prop_derivations) == 1
     assert projection.prop_derivations[0]["sourceValueKey"].endswith(":rho")
+
+
+def _concentration_document(quantity: str) -> dict:
+    return {
+        "documentID": f"conc-{quantity}",
+        "compound": [
+            {
+                "compoundID": "solute",
+                "standardInChIKey": "EEEEEEEEEEEEEE-FFFFFFFFFF-G",
+                "molecularWeight": 18.0,
+            }
+        ],
+        "system": [
+            {
+                "systemID": "solution",
+                "component": [{"compoundID": "solute"}],
+            }
+        ],
+        "stateSpace": [
+            {
+                "stateSpaceID": "state",
+                "inputDimension": [
+                    {
+                        "dimensionID": "T",
+                        "quantity": "temperature",
+                        "unit": {"ucumCode": "K"},
+                    }
+                ],
+                "outputDimension": [
+                    {
+                        "dimensionID": "c",
+                        "quantity": quantity,
+                        "unit": {"ucumCode": "mol/L"},
+                        "appliesTo": "solute",
+                    }
+                ],
+            }
+        ],
+        "dataset": [
+            {
+                "datasetID": "ds",
+                "systemID": "solution",
+                "stateSpaceID": "state",
+                "series": [
+                    {
+                        "seriesID": "s",
+                        "datapoint": [
+                            {
+                                "datapointID": "dp",
+                                "inputValue": [{"dimensionID": "T", "value": 298.15}],
+                                "outputValue": [{"dimensionID": "c", "value": 1.0}],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_molarity_and_molar_concentration_land_under_one_label():
+    molarity = project_document(_concentration_document("molarity"))
+    concentration = project_document(_concentration_document("molar_concentration"))
+    left = next(row["props"] for row in molarity.prop_values)
+    right = next(row["props"] for row in concentration.prop_values)
+    assert left["quantity"] == right["quantity"] == "molar_concentration"
+    assert left["ucum"] == right["ucum"] == "mol/m3"
+    assert left["value"] == pytest.approx(right["value"]) == pytest.approx(1000.0)
+    assert left["sourceQuantity"] == "molarity"
+    assert right["sourceQuantity"] == "molar_concentration"
+
+
+def test_molar_concentration_with_density_derives_molality_like_molarity():
+    source = {
+        "documentID": "conc-derived",
+        "compound": [
+            {
+                "compoundID": "solute",
+                "standardInChIKey": "EEEEEEEEEEEEEE-FFFFFFFFFF-G",
+                "molecularWeight": 18.0,
+            }
+        ],
+        "system": [
+            {"systemID": "solution", "component": [{"compoundID": "solute"}]}
+        ],
+        "stateSpace": [
+            {
+                "stateSpaceID": "state",
+                "inputDimension": [
+                    {
+                        "dimensionID": "T",
+                        "quantity": "temperature",
+                        "unit": {"ucumCode": "K"},
+                    }
+                ],
+                "outputDimension": [
+                    {
+                        "dimensionID": "rho",
+                        "quantity": "density",
+                        "unit": {"ucumCode": "kg/m3"},
+                    },
+                    {
+                        "dimensionID": "c",
+                        "quantity": "molar_concentration",
+                        "unit": {"ucumCode": "mol/L"},
+                        "appliesTo": "solute",
+                    },
+                ],
+            }
+        ],
+        "dataset": [
+            {
+                "datasetID": "ds",
+                "systemID": "solution",
+                "stateSpaceID": "state",
+                "series": [
+                    {
+                        "seriesID": "s",
+                        "datapoint": [
+                            {
+                                "datapointID": "dp",
+                                "inputValue": [{"dimensionID": "T", "value": 298.15}],
+                                "outputValue": [
+                                    {"dimensionID": "rho", "value": 1000.0},
+                                    {"dimensionID": "c", "value": 1.0},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    projection = project_document(source)
+    stored = next(
+        row["props"]
+        for row in projection.prop_values
+        if row["props"]["dimensionId"] == "c"
+    )
+    assert stored["quantity"] == "molality"
+    assert stored["sourceQuantity"] == "molar_concentration"
+    assert stored["value"] == pytest.approx(1000.0 / 982.0)
+
+
+def _composed_document(document_id: str, water_fraction: float = 0.3) -> dict:
+    return {
+        "documentID": document_id,
+        "version": "3.2",
+        "citation": {"doi": f"10.example/{document_id}", "title": document_id},
+        "curation": {"reviewStatus": "auto_validated"},
+        "compound": [
+            {
+                "compoundID": "gly",
+                "standardInChIKey": "PEDCQBHIVMGVHV-UHFFFAOYSA-N",
+                "commonName": "glycerol",
+            },
+            {
+                "compoundID": "water",
+                "standardInChIKey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+                "commonName": "water",
+            },
+        ],
+        "system": [
+            {
+                "systemID": "gw",
+                "name": "glycerol/water",
+                "component": [
+                    {"compoundID": "gly"},
+                    {"compoundID": "water"},
+                ],
+            }
+        ],
+        "method": [{"methodID": "visc", "name": "capillary viscometer"}],
+        "stateSpace": [
+            {
+                "stateSpaceID": "t-eta",
+                "inputDimension": [
+                    {
+                        "dimensionID": "T",
+                        "quantity": "temperature",
+                        "unit": {"ucumCode": "K"},
+                    }
+                ],
+                "outputDimension": [
+                    {
+                        "dimensionID": "eta",
+                        "quantity": "viscosity",
+                        "unit": {"ucumCode": "mPa.s"},
+                    }
+                ],
+            }
+        ],
+        "dataset": [
+            {
+                "datasetID": "visc",
+                "systemID": "gw",
+                "stateSpaceID": "t-eta",
+                "methodID": "visc",
+                "series": [
+                    {
+                        "seriesID": "s1",
+                        "phase": "liquid",
+                        "condition": [
+                            {
+                                "conditionID": "comp",
+                                "composition": {
+                                    "type": "mole_fraction",
+                                    "entry": [
+                                        {"compoundID": "water", "value": water_fraction},
+                                        {
+                                            "compoundID": "gly",
+                                            "value": 1.0 - water_fraction,
+                                        },
+                                    ],
+                                },
+                            }
+                        ],
+                        "datapoint": [
+                            {
+                                "datapointID": "p1",
+                                "inputValue": [{"dimensionID": "T", "value": 298.15}],
+                                "outputValue": [{"dimensionID": "eta", "value": 1.5}],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_two_documents_share_one_fluid_identity():
+    first = project_document(_composed_document("paper-a", 0.3000))
+    second = project_document(_composed_document("paper-b", 0.30004))
+    assert len(first.fluid_identities) == 1
+    assert first.fluid_identities[0]["fluidKey"] == second.fluid_identities[0]["fluidKey"]
+    assert first.datapoint_fluids[0]["fluidKey"] == second.datapoint_fluids[0]["fluidKey"]
+
+
+def test_different_composition_gets_a_different_fluid():
+    dilute = project_document(_composed_document("paper-a", 0.30))
+    rich = project_document(_composed_document("paper-b", 0.50))
+    assert dilute.fluid_identities[0]["fluidKey"] != rich.fluid_identities[0]["fluidKey"]
+
+
+def test_document_carries_review_status_and_doi():
+    projection = project_document(_composed_document("paper-a"))
+    doc = projection.documents[0]
+    assert doc["reviewStatus"] == "auto_validated"
+    assert doc["doi"] == "10.example/paper-a"

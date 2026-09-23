@@ -12,12 +12,14 @@ from typing import Any
 from pydantic import BaseModel
 
 from .canonicalize import (
+    CONCENTRATION_ALIASES,
     StateContext,
     canonical_quantity,
     canonical_unit,
     canonicalize,
     canonicalize_with_metadata,
 )
+from .identity import bin_fraction, composition_signature, fluid_identity_key
 from .input_adapter import (
     CompositionEntryIR,
     CompositionIR,
@@ -80,6 +82,10 @@ class GraphProjection:
     composition_derivations: list[dict[str, Any]] = field(default_factory=list)
     state_derivations: list[dict[str, Any]] = field(default_factory=list)
     prop_derivations: list[dict[str, Any]] = field(default_factory=list)
+    fluid_identities: list[dict[str, Any]] = field(default_factory=list)
+    fluid_components: list[dict[str, Any]] = field(default_factory=list)
+    series_fluids: list[dict[str, Any]] = field(default_factory=list)
+    datapoint_fluids: list[dict[str, Any]] = field(default_factory=list)
 
     def batches(self) -> dict[str, list[dict[str, Any]]]:
         return {item.name: getattr(self, item.name) for item in fields(self)}
@@ -633,7 +639,7 @@ def _state_context_for(
         if target.dimension.referenceState:
             return {"referenceState": target.dimension.referenceState}
         return None
-    if target.dimension.quantity.lower() != "molarity":
+    if target.dimension.quantity.lower() not in CONCENTRATION_ALIASES:
         return None
 
     density_specs = [
@@ -642,10 +648,9 @@ def _state_context_for(
         if canonical_quantity(spec.dimension.quantity) == "density"
     ]
     if len(density_specs) != 1:
-        raise ProjectionError(
-            f"molarity value {target.value_key!r} needs exactly one density "
-            f"value in datapoint {datapoint_id!r}"
-        )
+        # No same-state density: store as molar_concentration in mol/m3
+        # (the document-side label). Deriving molality needs density.
+        return None
     density_spec = density_specs[0]
     density = canonicalize(
         density_spec.value,
@@ -865,7 +870,26 @@ def project_document(
     doc = document if isinstance(document, DocumentIR) else load_document(document)
     projection = GraphProjection()
     doc_id = doc.documentID
-    projection.documents.append({"docId": doc_id, "version": doc.version})
+    citation = doc.citation
+    curation = doc.curation
+    projection.documents.append(
+        {
+            "docId": doc_id,
+            "version": doc.version,
+            "doi": citation.doi if citation else None,
+            "title": citation.title if citation else None,
+            "publicationYear": (
+                str(citation.publicationYear)
+                if citation and citation.publicationYear is not None
+                else None
+            ),
+            "reviewStatus": (
+                (curation.reviewStatus or "unreviewed").lower()
+                if curation
+                else "unreviewed"
+            ),
+        }
+    )
 
     compounds = {compound.compoundID: compound for compound in doc.compound}
     compound_identities: dict[str, str] = {}
@@ -926,6 +950,59 @@ def project_document(
                     "role": _enum_value(component.role),
                 }
             )
+
+    seen_fluids: set[str] = set()
+    seen_series_fluids: set[tuple[str, str]] = set()
+
+    def _record_fluid(
+        *,
+        system_key: str,
+        fractions: dict[str, float],
+        phase: str | None,
+        series_key: str,
+        datapoint: DataPointIR,
+        series_id: str,
+    ) -> None:
+        keyed = {
+            compound_identities[compound_id]: fraction
+            for compound_id, fraction in fractions.items()
+            if compound_id in compound_identities
+        }
+        fluid_key = fluid_identity_key(
+            system_key=system_key, fractions=keyed, phase=phase
+        )
+        if fluid_key not in seen_fluids:
+            seen_fluids.add(fluid_key)
+            projection.fluid_identities.append(
+                {
+                    "fluidKey": fluid_key,
+                    "systemKey": system_key,
+                    "phase": phase,
+                    "compositionSignature": composition_signature(keyed),
+                }
+            )
+            for identity, fraction in keyed.items():
+                projection.fluid_components.append(
+                    {
+                        "fluidKey": fluid_key,
+                        "compoundIdentityKey": identity,
+                        "fraction": bin_fraction(fraction),
+                    }
+                )
+        pair = (series_key, fluid_key)
+        if pair not in seen_series_fluids:
+            seen_series_fluids.add(pair)
+            projection.series_fluids.append(
+                {"seriesKey": series_key, "fluidKey": fluid_key}
+            )
+        projection.datapoint_fluids.append(
+            {
+                "docId": doc_id,
+                "seriesId": series_id,
+                "datapointId": datapoint.datapointID,
+                "fluidKey": fluid_key,
+            }
+        )
 
     methods = {method.methodID: method for method in doc.method}
     for method in doc.method:
@@ -1172,6 +1249,15 @@ def project_document(
                     )
                     point_comp = None
                 if point_comp is not None:
+                    _record_fluid(
+                        system_key=system_keys[dataset.systemID],
+                        fractions=point_comp.fractions,
+                        phase=_enum_value(datapoint.observedPhase)
+                        or _enum_value(series.phase),
+                        series_key=series_key,
+                        datapoint=datapoint,
+                        series_id=series.seriesID,
+                    )
                     for compound_id, fraction in sorted(point_comp.fractions.items()):
                         value_key = (
                             f"state:{doc_id}:{series.seriesID}:"

@@ -185,6 +185,19 @@ class DataSetIR(_IRModel):
     series: list[SeriesIR] = Field(default_factory=list)
 
 
+class CitationIR(_IRModel):
+    doi: str | None = None
+    title: str | None = None
+    publicationYear: int | str | None = None
+    pubName: str | None = None
+
+
+class CurationIR(_IRModel):
+    reviewStatus: str | None = None
+    extractionMethod: str | None = None
+    tool: str | None = None
+
+
 def _unique(items: list[Any], attribute: str, scope: str) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for item in items:
@@ -200,6 +213,8 @@ class DocumentIR(_IRModel):
 
     documentID: str
     version: str | None = None
+    citation: CitationIR | None = None
+    curation: CurationIR | None = None
     compound: list[CompoundIR] = Field(default_factory=list)
     system: list[SystemIR] = Field(default_factory=list)
     stateSpace: list[StateSpaceIR] = Field(default_factory=list)
@@ -351,9 +366,11 @@ def load_document(
 
 
 __all__ = [
+    "CitationIR",
     "CompoundIR",
     "CompositionIR",
     "ConditionIR",
+    "CurationIR",
     "DataPointIR",
     "DataSetIR",
     "DimensionIR",

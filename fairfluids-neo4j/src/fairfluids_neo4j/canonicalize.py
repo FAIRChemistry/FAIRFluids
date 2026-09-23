@@ -106,7 +106,10 @@ CANONICAL_UNITS: dict[str, str] = {
     "molar_gibbs_energy": "J/mol",
     "molar_heat_capacity": "J.mol-1.K-1",
     "molar_volume": "m3/mol",
-    "molarity": "mol/kg",
+    # Same physical quantity as molar_concentration (document-side ThermoML
+    # canonicalisation). Stored as mol/m3 unless same-state density lets us
+    # derive molality below.
+    "molarity": "mol/m3",
     "mole_fraction": "1",
     "osmotic_coefficient": "1",
     "partial_pressure": "kPa",
@@ -130,9 +133,15 @@ CANONICAL_UNITS: dict[str, str] = {
     "water_content_mole": "1",
 }
 
+# Document-side: ThermoML "molarity" and "amount concentration (molarity)"
+# both become QuantityKind.MOLAR_CONCENTRATION. The graph follows that
+# relabel. Molality is a *derived* store form, used only when density and
+# molar mass are present on the same point.
 CANONICAL_QUANTITIES: dict[str, str] = {
-    "molarity": "molality",
+    "molarity": "molar_concentration",
 }
+
+CONCENTRATION_ALIASES = frozenset({"molarity", "molar_concentration"})
 
 _ALIASES: dict[str, str] = {
     "": "1",
@@ -318,7 +327,7 @@ def derive_with_state(
     """Convert molarity to molality using same-state density and molar mass."""
 
     name = _quantity_name(quantity)
-    if name != "molarity":
+    if name not in CONCENTRATION_ALIASES:
         raise NonScalarConversionError(name, ucum_from, "unsupported derivation")
 
     context = _coerce_state_context(state_context)
@@ -357,23 +366,25 @@ def canonicalize(
 
     if not math.isfinite(float(value)):
         raise CanonicalizationError(f"value must be finite, got {value!r}")
-    target = canonical_unit(quantity)
-    is_difference = _quantity_name(quantity) == "temperature" and _has_reference_state(
-        state_context
-    )
-    factor = ucum_scalar_factor(
-        ucum_from,
-        target,
-        is_difference=is_difference,
-    )
-    if factor is not None:
-        result = float(value) * factor.scale + factor.offset
+    name = _quantity_name(quantity)
+    if name in CONCENTRATION_ALIASES and state_context is not None:
+        result = derive_with_state(float(value), str(ucum_from), quantity, state_context)
     else:
-        if state_context is None:
-            raise NonScalarConversionError(_quantity_name(quantity), str(ucum_from))
-        result = derive_with_state(
-            float(value), str(ucum_from), quantity, state_context
+        target = canonical_unit(quantity)
+        is_difference = name == "temperature" and _has_reference_state(state_context)
+        factor = ucum_scalar_factor(
+            ucum_from,
+            target,
+            is_difference=is_difference,
         )
+        if factor is not None:
+            result = float(value) * factor.scale + factor.offset
+        else:
+            if state_context is None:
+                raise NonScalarConversionError(name, str(ucum_from))
+            result = derive_with_state(
+                float(value), str(ucum_from), quantity, state_context
+            )
     if not math.isfinite(result):
         raise CanonicalizationError("conversion produced a non-finite value")
     return result
@@ -385,29 +396,24 @@ def canonicalize_with_metadata(
     quantity: Any,
     state_context: StateContext | Mapping[str, Any] | None = None,
 ) -> CanonicalValue:
-    target = canonical_unit(quantity)
-    factor = ucum_scalar_factor(
-        ucum_from,
-        target,
-        is_difference=(
-            _quantity_name(quantity) == "temperature"
-            and _has_reference_state(state_context)
-        ),
-    )
+    name = _quantity_name(quantity)
+    derived = name in CONCENTRATION_ALIASES and state_context is not None
+    if derived:
+        target = "mol/kg"
+        stored_quantity = "molality"
+    else:
+        target = canonical_unit(quantity)
+        stored_quantity = canonical_quantity(quantity)
     result = canonicalize(value, ucum_from, quantity, state_context)
-    context = (
-        _coerce_state_context(state_context)
-        if factor is None and state_context is not None
-        else None
-    )
+    context = _coerce_state_context(state_context) if derived else None
     return CanonicalValue(
         value=result,
         ucum=target,
         original_value=float(value),
         original_ucum=str(ucum_from),
-        quantity=canonical_quantity(quantity),
-        source_quantity=_quantity_name(quantity),
-        is_derived=factor is None,
+        quantity=stored_quantity,
+        source_quantity=name,
+        is_derived=derived,
         source_datapoint=context.source_datapoint if context else None,
         source_value_key=context.source_value_key if context else None,
     )
@@ -415,6 +421,7 @@ def canonicalize_with_metadata(
 
 __all__ = [
     "CANONICAL_UNITS",
+    "CONCENTRATION_ALIASES",
     "CanonicalValue",
     "CanonicalizationError",
     "MissingUnitError",

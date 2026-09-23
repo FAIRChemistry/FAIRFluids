@@ -6,6 +6,7 @@ One entry point over the pipeline stages::
     fairfluids validate doc.json --format text
     fairfluids export rocrate doc.json -o doc.eln
     fairfluids info doc.json
+    fairfluids graph load doc.json --include-unreviewed
 
 Every subcommand reads and writes plain files, so the CLI composes with shell
 tooling. ``validate`` exits non-zero when the document has ERROR-level issues,
@@ -222,6 +223,58 @@ def _cmd_info(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# graph
+# ---------------------------------------------------------------------------
+
+
+def _cmd_graph_load(args: argparse.Namespace) -> int:
+    try:
+        from fairfluids_neo4j.driver import Neo4jConfig
+        from fairfluids_neo4j.loader import Neo4jLoader
+        from fairfluids_neo4j.review import ReviewGateError
+    except ImportError:
+        print(
+            "error: graph commands need the fairfluids-neo4j extra.\n"
+            "  pip install -e fairfluids-neo4j",
+            file=sys.stderr,
+        )
+        return EXIT_USAGE
+
+    if args.directory is None and args.document is None:
+        print("error: graph load requires a document or --dir", file=sys.stderr)
+        return EXIT_USAGE
+    if args.directory is not None and args.document is not None:
+        print("error: pass a document or --dir, not both", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        config = Neo4jConfig.from_env()
+        with Neo4jLoader(config) as loader:
+            if args.directory:
+                summary = loader.load_directory(
+                    args.directory,
+                    include_unreviewed=args.include_unreviewed,
+                )
+                print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+                return EXIT_INVALID if summary.failed else EXIT_OK
+            summary = loader.load(
+                args.document,
+                include_unreviewed=args.include_unreviewed,
+            )
+            print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+            return EXIT_OK
+    except ReviewGateError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+    except FileNotFoundError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INVALID
+
+
+# ---------------------------------------------------------------------------
 # parser
 # ---------------------------------------------------------------------------
 
@@ -338,6 +391,32 @@ def build_parser() -> argparse.ArgumentParser:
     info.add_argument("input", type=Path, help="FAIRFluids document JSON")
     info.add_argument("--format", choices=["text", "json"], default="text")
     info.set_defaults(func=_cmd_info)
+
+    # --- graph ---
+    graph = sub.add_parser("graph", help="load documents into Neo4j")
+    graph_sub = graph.add_subparsers(dest="action", required=True)
+    gload = graph_sub.add_parser(
+        "load",
+        help="project a document (or a folder of documents) into Neo4j",
+    )
+    gload.add_argument(
+        "document",
+        type=Path,
+        nargs="?",
+        help="FAIRFluids JSON/YAML file",
+    )
+    gload.add_argument(
+        "--dir",
+        type=Path,
+        dest="directory",
+        help="load every JSON/YAML document in this folder (recursive)",
+    )
+    gload.add_argument(
+        "--include-unreviewed",
+        action="store_true",
+        help="also load documents whose curation reviewStatus is still unreviewed",
+    )
+    gload.set_defaults(func=_cmd_graph_load)
 
     return parser
 

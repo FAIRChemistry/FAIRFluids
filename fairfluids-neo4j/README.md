@@ -46,13 +46,30 @@ Connection settings come from `.env` or the process environment.
 ## Python input
 
 ```python
-from core.lib import FAIRFluidsDocument
-from fairfluids_neo4j import Neo4jConfig, Neo4jLoader
+from fairfluids.core.lib import FAIRFluidsDocument
+from fairfluids_neo4j import GraphQuery, Neo4jConfig, Neo4jLoader
 
 document = FAIRFluidsDocument(...)
 with Neo4jLoader(Neo4jConfig.from_env()) as loader:
-    summary = loader.load(document)
+    summary = loader.load(document, include_unreviewed=True)
+
+with GraphQuery(Neo4jConfig.from_env()) as q:
+    table = q.property_table("viscosity", against="temperature")
 ```
+
+The main CLI is the same path:
+
+```bash
+fairfluids graph load document.json --include-unreviewed
+fairfluids graph load --dir corpus/ --include-unreviewed
+```
+
+By default only documents whose ``reviewStatus`` is ``auto_validated`` or
+above are loaded. ThermoML and CSV ingest write ``unreviewed``, so the flag
+is required for those files.
+
+Re-loading a document deletes its owned subgraph first, then writes again.
+Shared ``Compound``, ``System`` and ``FluidIdentity`` nodes are reused.
 
 The same loader accepts a path, raw mapping, or the internal `DocumentIR`.
 

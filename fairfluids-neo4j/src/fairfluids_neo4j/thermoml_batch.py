@@ -115,6 +115,7 @@ def load_thermoml_directory(
     continue_on_error: bool = True,
     init_schema: bool = True,
     fetch_from_pubchem: bool = False,
+    include_unreviewed: bool = False,
     progress_every: int = 25,
     on_file_loaded: Callable[[FileResult], None] | None = None,
 ) -> BatchSummary:
@@ -146,6 +147,7 @@ def load_thermoml_directory(
                 summary: LoadSummary = loader.load(
                     document,
                     init_schema=not schema_initialized,
+                    include_unreviewed=include_unreviewed,
                 )
                 schema_initialized = True
                 loaded += 1

@@ -67,6 +67,14 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
       FOR (d:Derivation) REQUIRE d.derivationKey IS UNIQUE
     """,
     """
+    CREATE CONSTRAINT fluid_key IF NOT EXISTS
+      FOR (f:FluidIdentity) REQUIRE f.fluidKey IS UNIQUE
+    """,
+    """
+    CREATE INDEX document_review IF NOT EXISTS
+      FOR (d:Document) ON (d.reviewStatus)
+    """,
+    """
     CREATE INDEX statevalue_qty_val IF NOT EXISTS
       FOR (sv:StateValue) ON (sv.quantity, sv.value)
     """,
@@ -88,7 +96,11 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
 MERGE_DOCUMENTS = """
 UNWIND $rows AS row
 MERGE (d:Document {documentId: row.docId})
-SET d.version = row.version
+SET d.version = row.version,
+    d.doi = row.doi,
+    d.title = row.title,
+    d.publicationYear = row.publicationYear,
+    d.reviewStatus = row.reviewStatus
 """
 
 MERGE_IDENTIFIED_COMPOUNDS = """
@@ -376,6 +388,73 @@ FOREACH (_ IN CASE WHEN sourceProp IS NULL THEN [] ELSE [1] END |
 )
 """
 
+MERGE_FLUID_IDENTITIES = """
+UNWIND $rows AS row
+MATCH (sys:System {systemKey: row.systemKey})
+MERGE (f:FluidIdentity {fluidKey: row.fluidKey})
+SET f.systemKey = row.systemKey,
+    f.phase = row.phase,
+    f.compositionSignature = row.compositionSignature
+MERGE (f)-[:OF_SYSTEM]->(sys)
+"""
+
+MERGE_FLUID_COMPONENTS = """
+UNWIND $rows AS row
+MATCH (f:FluidIdentity {fluidKey: row.fluidKey})
+MATCH (c:Compound {identityKey: row.compoundIdentityKey})
+MERGE (f)-[r:HAS_COMPOSITION]->(c)
+SET r.fraction = row.fraction,
+    r.quantity = 'mole_fraction',
+    r.ucum = '1'
+"""
+
+MERGE_SERIES_FLUIDS = """
+UNWIND $rows AS row
+MATCH (s:Series {seriesKey: row.seriesKey})
+MATCH (f:FluidIdentity {fluidKey: row.fluidKey})
+MERGE (s)-[:OF_FLUID]->(f)
+"""
+
+MERGE_DATAPOINT_FLUIDS = """
+UNWIND $rows AS row
+MATCH (dp:DataPoint {
+  docId: row.docId,
+  seriesId: row.seriesId,
+  datapointId: row.datapointId
+})
+MATCH (f:FluidIdentity {fluidKey: row.fluidKey})
+MERGE (dp)-[:OF_FLUID]->(f)
+"""
+
+# Document-owned subgraph only. Shared Compound / System / Unit / FluidIdentity
+# nodes stay; orphan cleanup runs after the delete.
+DELETE_DOCUMENT = """
+MATCH (d:Document {documentId: $docId})
+OPTIONAL MATCH (d)-[:HAS_DATASET]->(ds:DataSet)
+OPTIONAL MATCH (ds)-[:HAS_SERIES]->(s:Series)
+OPTIONAL MATCH (s)-[:HAS_POINT]->(dp:DataPoint)
+OPTIONAL MATCH (dp)-[:AT|MEASURED]->(val)
+OPTIONAL MATCH (val)-[:DERIVED_BY]->(der1)
+OPTIONAL MATCH (s)-[:DERIVED_BY]->(der2)
+OPTIONAL MATCH (d)-[:DECLARES_METHOD]->(m:Method)
+OPTIONAL MATCH (d)-[:DECLARES_STATE_SPACE]->(ss:StateSpace)
+OPTIONAL MATCH (ss)-[:HAS_INPUT_DIM|HAS_OUTPUT_DIM]->(dim:Dimension)
+OPTIONAL MATCH (c:Compound {unmergedIdentity: true, sourceDocId: $docId})
+DETACH DELETE der1, der2, val, dp, s, ds, m, dim, ss, c, d
+"""
+
+DELETE_ORPHAN_SYSTEMS = """
+MATCH (sys:System)
+WHERE NOT (sys)<-[:DECLARES_SYSTEM]-() AND NOT (sys)<-[:OF_SYSTEM]-()
+DETACH DELETE sys
+"""
+
+DELETE_ORPHAN_FLUIDS = """
+MATCH (f:FluidIdentity)
+WHERE NOT (f)<-[:OF_FLUID]-()
+DETACH DELETE f
+"""
+
 
 WRITE_QUERIES: tuple[tuple[str, str], ...] = (
     ("documents", MERGE_DOCUMENTS),
@@ -400,6 +479,10 @@ WRITE_QUERIES: tuple[tuple[str, str], ...] = (
     ("composition_derivations", MERGE_COMPOSITION_DERIVATIONS),
     ("state_derivations", MERGE_STATE_DERIVATIONS),
     ("prop_derivations", MERGE_PROP_DERIVATIONS),
+    ("fluid_identities", MERGE_FLUID_IDENTITIES),
+    ("fluid_components", MERGE_FLUID_COMPONENTS),
+    ("series_fluids", MERGE_SERIES_FLUIDS),
+    ("datapoint_fluids", MERGE_DATAPOINT_FLUIDS),
 )
 
 
@@ -418,4 +501,11 @@ ORDER BY T_K
 """
 
 
-__all__ = ["SCHEMA_STATEMENTS", "WORKED_QUERY", "WRITE_QUERIES"]
+__all__ = [
+    "DELETE_DOCUMENT",
+    "DELETE_ORPHAN_FLUIDS",
+    "DELETE_ORPHAN_SYSTEMS",
+    "SCHEMA_STATEMENTS",
+    "WORKED_QUERY",
+    "WRITE_QUERIES",
+]

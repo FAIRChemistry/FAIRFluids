@@ -1,11 +1,11 @@
 import pytest
-
 from fairfluids_neo4j.canonicalize import (
     MissingUnitError,
-    NonScalarConversionError,
     StateContext,
     UnknownQuantityError,
+    canonical_quantity,
     canonicalize,
+    canonicalize_with_metadata,
 )
 
 
@@ -24,9 +24,17 @@ def test_temperature_difference_does_not_apply_offset():
     assert canonicalize(10.0, "°C", "temperature", context) == pytest.approx(10.0)
 
 
-def test_non_scalar_conversion_fails_without_same_state_context():
-    with pytest.raises(NonScalarConversionError):
-        canonicalize(1.0, "mol/L", "molarity")
+def test_molarity_relabels_to_molar_concentration_without_state():
+    # Document-side ThermoML maps both names onto MOLAR_CONCENTRATION / mol/m3.
+    assert canonicalize(1.0, "mol/L", "molarity") == pytest.approx(1000.0)
+    assert canonicalize(1.0, "mol/L", "molar_concentration") == pytest.approx(1000.0)
+    molarity = canonicalize_with_metadata(1.0, "mol/L", "molarity")
+    concentration = canonicalize_with_metadata(1.0, "mol/L", "molar_concentration")
+    assert molarity.quantity == concentration.quantity == "molar_concentration"
+    assert molarity.ucum == concentration.ucum == "mol/m3"
+    assert molarity.source_quantity == "molarity"
+    assert concentration.source_quantity == "molar_concentration"
+    assert canonical_quantity("molarity") == "molar_concentration"
 
 
 def test_molarity_to_molality_uses_density_and_molar_mass():

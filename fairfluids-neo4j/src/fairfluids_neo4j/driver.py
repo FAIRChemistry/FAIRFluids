@@ -147,6 +147,12 @@ class Neo4jConnection:
                     time.sleep(delay)
         return written
 
+    def execute(
+        self, query: str, parameters: Mapping[str, Any] | None = None
+    ) -> None:
+        with self._driver.session(database=self.config.database) as session:
+            session.run(query, parameters or {}).consume()
+
     def query(
         self, query: str, parameters: Mapping[str, Any] | None = None
     ) -> list[dict[str, Any]]:

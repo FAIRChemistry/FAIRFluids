@@ -25,6 +25,12 @@ canonical (lowercase, SI): temperature in `K`, pressure in `kPa`, viscosity in
 (:PropValue)-[:EFFECTIVE_METHOD]->(:Method)
 (:Series)-[:EFFECTIVE_METHOD]->(:Method)
 
+// Fluid identity — System + binned composition + phase, shared across papers
+(:DataPoint)-[:OF_FLUID]->(:FluidIdentity)-[:OF_SYSTEM]->(:System)
+(:Series)-[:OF_FLUID]->(:FluidIdentity)
+(:FluidIdentity)-[:HAS_COMPOSITION {fraction}]->(:Compound)
+(:Document {doi, reviewStatus})
+
 // Provenance (off the retrieval path) — Rule 2 / non-scalar conversions
 (:StateValue|:PropValue)-[:DERIVED_BY]->(:Derivation {operationType, operationName})
 ```
@@ -195,6 +201,68 @@ LIMIT 20
 
 ---
 
+## 7. Fluid identity — same mixture across papers
+
+A ``FluidIdentity`` node is System + binned mole fractions + phase. Two
+documents that measured glycerol/water at *x*\(water) ≈ 0.30, liquid, share
+one node. That is the graph feature the schema leaves to consumers.
+
+```cypher
+MATCH (f:FluidIdentity)<-[:OF_FLUID]-(:DataPoint)
+      <-[:HAS_POINT]-(:Series)<-[:HAS_SERIES]-(:DataSet)
+      <-[:HAS_DATASET]-(doc:Document)
+WITH f, collect(DISTINCT doc.documentId) AS documents,
+     collect(DISTINCT doc.doi) AS dois
+WHERE size(documents) > 1
+RETURN f.fluidKey AS fluid,
+       f.phase AS phase,
+       f.compositionSignature AS composition,
+       documents,
+       dois
+ORDER BY size(documents) DESC
+```
+
+Members of one fluid, with the property they measured:
+
+```cypher
+MATCH (f:FluidIdentity {fluidKey: $fluidKey})<-[:OF_FLUID]-(dp:DataPoint)
+      -[:MEASURED]->(v:PropValue)
+MATCH (dp)<-[:HAS_POINT]-(:Series)<-[:HAS_SERIES]-(:DataSet)
+      <-[:HAS_DATASET]-(doc:Document)
+RETURN doc.doi AS doi,
+       v.quantity AS property,
+       v.value AS value,
+       v.ucum AS unit
+```
+
+The Python equivalent is ``GraphQuery.fluids(min_documents=2)``.
+
+---
+
+## 8. Review-status filter
+
+Documents enter the store with ``reviewStatus`` on the ``:Document`` node.
+The loader refuses ``unreviewed`` unless ``--include-unreviewed`` is passed.
+Queries can still filter:
+
+```cypher
+MATCH (doc:Document)-[:HAS_DATASET]->(:DataSet)-[:HAS_SERIES]->(:Series)
+      -[:HAS_POINT]->(dp:DataPoint)-[:MEASURED]->(v:PropValue)
+WHERE doc.reviewStatus IN ['auto_validated', 'human_reviewed', 'published']
+RETURN doc.reviewStatus AS status, v.quantity AS property, count(*) AS n
+ORDER BY status, property
+```
+
+Unreviewed documents (only present if someone opted in):
+
+```cypher
+MATCH (doc:Document)
+WHERE coalesce(doc.reviewStatus, 'unreviewed') = 'unreviewed'
+RETURN doc.documentId AS documentId, doc.doi AS doi
+```
+
+---
+
 > The queries are written against the schema above and Neo4j 5 syntax. Start the
-> database with `./install.sh` and load documents (`fairfluids-neo4j load …` or
-> `load-thermoml …`) before running them.
+> database with `./install.sh` and load documents (`fairfluids graph load …`,
+> `fairfluids-neo4j load …`, or `load-thermoml …`) before running them.
