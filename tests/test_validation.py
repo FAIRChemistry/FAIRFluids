@@ -984,7 +984,7 @@ def test_cmp007_signature_coverage():
     found = by_code(validate(doc), "CMP007")
     assert found and found[0].severity is Severity.ERROR
 
-    # no axis declared at all -> one aggregated WARNING on the dataset
+    # no axis declared at all -> one aggregated finding on the dataset
     doc = base_doc()
     doc["dataset"][0]["series"][0]["condition"] = [
         {"conditionID": "c1",
@@ -994,8 +994,13 @@ def test_cmp007_signature_coverage():
     ]
     found = by_code(validate(doc), "CMP007")
     assert len(found) == 1
-    assert found[0].severity is Severity.WARNING
+    assert found[0].severity is Severity.ERROR
     assert found[0].path == "/dataset/0"
+
+    # ... relaxable per call, for reading a 3.2 document before migrating it
+    relaxed = validate(doc, config=Config(severity_overrides={"CMP007": Severity.WARNING}))
+    assert by_code(relaxed, "CMP007")[0].severity is Severity.WARNING
+    assert relaxed.ok()
 
     # fully bound -> silent
     doc = with_composition(

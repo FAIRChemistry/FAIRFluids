@@ -1,7 +1,7 @@
 # FAIRFluids — altes vs. neues Datenmodell
 
 *Internes Arbeitsdokument. Vergleich der alten FAIRFluids-Struktur (v3.1,
-`Fluid`/`Measurement`) mit dem neuen State-Space-Modell (v3.2, `core/lib.py`):
+`Fluid`/`Measurement`) mit dem neuen State-Space-Modell (v3.3, `core/lib.py`):
 Vorteile, Abdeckung, Lücken, mögliche Erweiterungen, Vergleich mit ThermoML,
 DB-Anbindung.*
 

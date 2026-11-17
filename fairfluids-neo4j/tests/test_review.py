@@ -28,3 +28,23 @@ def test_include_unreviewed_overrides():
         )
         == "unreviewed"
     )
+
+
+def test_the_batch_cli_can_pass_the_override():
+    """The gate's error message tells the caller to pass --include-unreviewed,
+    and the ThermoML ingest marks every document unreviewed — so a corpus
+    batch is only possible if the flag actually exists."""
+    from fairfluids_neo4j.thermoml_batch import _parser
+
+    assert _parser().parse_args(["dir"]).include_unreviewed is False
+    assert _parser().parse_args(["dir", "--include-unreviewed"]).include_unreviewed
+
+
+def test_the_message_names_a_flag_the_cli_has():
+    from fairfluids_neo4j.thermoml_batch import _parser
+
+    with pytest.raises(ReviewGateError) as caught:
+        assert_loadable({"documentID": "x"})
+    flag = "--include-unreviewed"
+    assert flag in str(caught.value)
+    assert any(flag in (action.option_strings or []) for action in _parser()._actions)

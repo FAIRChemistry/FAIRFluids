@@ -241,6 +241,15 @@ def _parser() -> argparse.ArgumentParser:
         help="Stop on the first file that cannot be loaded.",
     )
     parser.add_argument(
+        "--include-unreviewed",
+        action="store_true",
+        help=(
+            "Load documents the review gate would hold back. The ThermoML "
+            "ingest marks every document 'unreviewed' (nobody has looked at "
+            "it), so a corpus batch needs this; the gate's default stays."
+        ),
+    )
+    parser.add_argument(
         "--no-init-schema",
         action="store_true",
         help="Do not create constraints/indexes before loading.",
@@ -282,6 +291,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             limit=args.limit,
             skip=args.skip,
             continue_on_error=not args.fail_fast,
+            include_unreviewed=args.include_unreviewed,
             init_schema=not args.no_init_schema,
             fetch_from_pubchem=args.fetch_from_pubchem,
             progress_every=args.progress_every,

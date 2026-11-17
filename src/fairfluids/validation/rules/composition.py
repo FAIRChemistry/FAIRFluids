@@ -362,18 +362,25 @@ def cmp006_entry_binding_resolves(doc: dict, idx: Indexes, cfg: Config) -> list[
     return issues
 
 
-@rule("CMP007", level=3, severity=Severity.WARNING)
+@rule("CMP007", level=3, severity=Severity.ERROR)
 def cmp007_signature_coverage(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """Composition coordinates are part of the signature (v3.3, D1).
 
     Two findings, aggregated per dataset to keep reports readable:
 
     * an entry whose matching axis IS declared but not bound
-      (``dimensionID`` missing) — ERROR, the ID join silently drops it;
-    * entries with no matching axis declared at all — one WARNING naming the
-      missing axes. Pre-v3.3 documents produce exactly this warning; it is the
-      migration signal, and ``Config.severity_overrides`` can raise it to ERROR
-      once the corpus is re-ingested (Phase 5).
+      (``dimensionID`` missing) — the ID join silently drops the coordinate;
+    * entries with no matching axis declared at all — one finding naming the
+      missing axes.
+
+    Both are ERRORs since the corpus was re-ingested (Phase 5): in v3.3 a fixed
+    composition coordinate *is* an input dimension, so a document that keeps it
+    outside the signature is not an incomplete v3.3 document but a 3.2 one. The
+    ThermoML and tabular writers bind every entry (747008/747008 over the
+    6305-file corpus), and `scripts/migrate_3_2_to_3_3.py` does it for
+    hand-built documents. To inspect a pre-v3.3 document without the noise,
+    relax it per call: ``Config(severity_overrides={"CMP007":
+    Severity.WARNING})``.
     """
     issues: list[Issue] = []
     for di, ds in enumerate(doc.get("dataset", []) or []):
@@ -418,7 +425,7 @@ def cmp007_signature_coverage(doc: dict, idx: Indexes, cfg: Config) -> list[Issu
         if missing:
             keys = sorted(f"{t}:{c}" for t, c in missing)
             issues.append(
-                Issue("CMP007", cfg.severity_for("CMP007", Severity.WARNING),
+                Issue("CMP007", cfg.severity_for("CMP007", Severity.ERROR),
                       json_pointer("dataset", di),
                       f"composition coordinates not declared as input dimensions "
                       f"({', '.join(keys)}) — the v3.3 signature rule expects one "

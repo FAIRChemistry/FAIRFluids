@@ -789,6 +789,15 @@ def scenario_7() -> FAIRFluidsDocument:
                         unit=_u("1"),
                         appliesTo="ethanol",
                     ),
+                    # The feed is a coordinate of the state like any other, so
+                    # both components get an axis (CMP007): a stated entry
+                    # without one would sit outside the signature.
+                    Dimension(
+                        dimensionID="z_water",
+                        quantity=QuantityKind.MOLE_FRACTION,
+                        unit=_u("1"),
+                        appliesTo="water",
+                    ),
                 ],
                 outputDimension=[
                     Dimension(
@@ -845,7 +854,9 @@ def scenario_7() -> FAIRFluidsDocument:
                                         CompositionEntry(
                                             compoundID="ethanol", value=0.3, dimensionID="z_etoh"
                                         ),
-                                        CompositionEntry(compoundID="water", value=0.7),
+                                        CompositionEntry(
+                                            compoundID="water", value=0.7, dimensionID="z_water"
+                                        ),
                                     ],
                                 ),
                             ),

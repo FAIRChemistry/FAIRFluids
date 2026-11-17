@@ -170,10 +170,13 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
   ID-Join (D1).
 - `CMP007` (v3.3) Signatur-Abdeckung (D1), aggregiert pro Dataset: Achse
   deklariert, aber Entry ungebunden → ERROR (der Join verliert die Koordinate
-  still); gar keine Achse deklariert → **eine** WARNING pro Dataset mit den
-  fehlenden Achsen. Prä-v3.3-Dokumente erzeugen genau diese Warnung — das ist
-  das Migrationssignal; nach dem Korpus-Re-Ingest (Phase 5) per
-  `severity_overrides` auf ERROR hebbar.
+  still); gar keine Achse deklariert → **ein** ERROR pro Dataset mit den
+  fehlenden Achsen. Seit dem Korpus-Re-Ingest (Phase 5) sind beide Befunde
+  ERROR: in v3.3 *ist* eine fixe Kompositionskoordinate eine Input-Dimension,
+  ein Dokument ohne sie ist kein unvollständiges 3.3-, sondern ein
+  3.2-Dokument. Zum Lesen eines Altdokuments vor der Migration pro Aufruf
+  entschärfbar: `Config(severity_overrides={"CMP007": Severity.WARNING})`;
+  `scripts/migrate_3_2_to_3_3.py` erledigt die Bindung mechanisch.
 
 **L4 — Einheiten & Unsicherheit**
 - `UNI001` `ucumCode` UCUM-parsebar (keine Klammern) (R5.1).

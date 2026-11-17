@@ -1,4 +1,4 @@
-# FAIRFluids v3.2
+# FAIRFluids v3.3
 
 A focused, FAIR data model for **thermophysical property data of fluid systems at
 thermodynamic equilibrium** — pure substances and mixtures, including phase-
@@ -15,7 +15,7 @@ The schema itself is generated from a single Markdown spec
 
 ```
 ThermoML XML ──ingest──▶ FAIRFluidsDocument ──viz──▶ tidy DataFrame / plots
-                 (v3.2, JSON-LD)         │
+                 (v3.3, JSON-LD)         │
                                          ├──semantics──▶ QUDT/schema.org @context
                                          └──analysis──▶ fits ──▶ DataSet.fittedModel
                                                        (LS + Bayesian)
@@ -25,7 +25,7 @@ Everything ships as one installable package, `fairfluids`, under `src/`:
 
 | Subpackage | Role |
 |---|---|
-| [`fairfluids.core`](src/fairfluids/core) | The generated v3.2 schema (`FAIRFluidsDocument`). |
+| [`fairfluids.core`](src/fairfluids/core) | The generated v3.3 schema (`FAIRFluidsDocument`). |
 | [`fairfluids.ingest`](src/fairfluids/ingest) | `ingest.thermoml`: ThermoML XML → `FAIRFluidsDocument`. |
 | [`fairfluids.validation`](src/fairfluids/validation) | Semantic validator (L1–L7) over the serialized document. |
 | [`fairfluids.viz`](src/fairfluids/viz) | `to_dataframe`, `plot_property`, UCUM unit conversion, JSON-LD compaction. |
@@ -81,7 +81,7 @@ pip install -r requirements-bayesian.txt   # everything incl. NumPyro/JAX
 from fairfluids import analysis, validate, viz
 from fairfluids.ingest.thermoml import from_thermoml
 
-doc = from_thermoml("paper.xml")            # ThermoML -> FAIRFluidsDocument (v3.2)
+doc = from_thermoml("paper.xml")            # ThermoML -> FAIRFluidsDocument (v3.3)
 report = validate(doc)                       # semantic check (L1-L7)
 
 df = viz.to_dataframe(doc)                   # tidy, one row per DataPoint

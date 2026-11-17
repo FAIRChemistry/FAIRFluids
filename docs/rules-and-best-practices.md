@@ -1,4 +1,4 @@
-# FAIRFluids v3.2 — Regeln, Grenzen & Best Practices
+# FAIRFluids v3.3 — Regeln, Grenzen & Best Practices
 
 *Regelwerk für Autoren von Dokumenten, Ingest-Adaptern und Erweiterungen. Die
 „MUST/SHOULD/MAY"-Sprache folgt RFC 2119. Was hier steht, ist teils vom Schema
@@ -203,7 +203,7 @@ lassen (das NIST-Archiv ist so ERROR-frei ingestierbar).
 
 ## 11. Versionierung
 
-- **V11.1** `FAIRFluidsDocument.version` trägt die Schema-Version (`"3.2"`).
+- **V11.1** `FAIRFluidsDocument.version` trägt die Schema-Version (`"3.3"`).
 - **V11.2** Breaking Changes am Schema erhöhen die Minor/Major-Version; der
 Ingest-`SCHEMA_VERSION` und die Doku ziehen nach.
 - **V11.3** Rückwärtskompatibilität wird über Konverter (alt→neu) hergestellt,

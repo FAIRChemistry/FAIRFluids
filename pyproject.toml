@@ -40,6 +40,8 @@ mcp = ["fairfluids[tabular]", "mcp>=1.2"]
 authoring = ["fairfluids[tabular]", "marimo>=0.9"]
 # Test suite + linting.
 dev = ["pytest>=8.0", "ruff>=0.6"]
+# Executing the demo notebooks (scripts/run_notebooks.py) with stored outputs.
+notebooks = ["nbclient>=0.10", "nbformat>=5.10", "ipykernel>=6.29"]
 # Everything.
 all = ["fairfluids[viz,semantics,analysis,bayesian,tabular,mcp]"]
 
