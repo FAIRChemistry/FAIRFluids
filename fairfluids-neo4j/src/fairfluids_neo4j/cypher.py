@@ -186,6 +186,7 @@ SET d.docId = row.docId,
     d.quantity = row.quantity,
     d.appliesTo = row.appliesTo,
     d.referenceState = row.referenceState,
+    d.molarBasis = row.molarBasis,
     d.direction = 'input'
 MERGE (ss)-[r:HAS_INPUT_DIM]->(d)
 SET r.index = row.index
@@ -203,6 +204,7 @@ SET d.docId = row.docId,
     d.quantity = row.quantity,
     d.appliesTo = row.appliesTo,
     d.referenceState = row.referenceState,
+    d.molarBasis = row.molarBasis,
     d.direction = 'output'
 MERGE (ss)-[r:HAS_OUTPUT_DIM]->(d)
 SET r.index = row.index
@@ -233,7 +235,8 @@ SET s.docId = row.docId,
     s.seriesId = row.seriesId,
     s.description = row.description,
     s.replicateGroup = row.replicateGroup,
-    s.phase = row.phase
+    s.phase = row.phase,
+    s.stateConstraint = row.stateConstraint
 MERGE (ds)-[:HAS_SERIES]->(s)
 """
 
@@ -247,7 +250,9 @@ MATCH (c:Compound {identityKey: row.compoundIdentityKey})
 MERGE (s)-[r:HAS_COMPOSITION]->(c)
 SET r.fraction = row.fraction,
     r.quantity = 'mole_fraction',
-    r.ucum = '1'
+    r.ucum = '1',
+    r.closure = row.closure,
+    r.waterBasis = row.waterBasis
 """
 
 MERGE_DATAPOINTS = """
@@ -328,6 +333,57 @@ MATCH (m:Method {docId: row.docId, methodId: row.methodId})
 OPTIONAL MATCH (pv)-[old:EFFECTIVE_METHOD]->(:Method)
 DELETE old
 MERGE (pv)-[:EFFECTIVE_METHOD]->(m)
+"""
+
+# A Derivation the *document* declares (v3.3, D8): defined once, referenced
+# from a Dimension (the whole column is computed), a DataPoint (the point is
+# not primary) or a single DimensionValue. The loader's own unit conversions
+# keep their separate statements below.
+MERGE_DERIVATIONS = """
+UNWIND $rows AS row
+MATCH (doc:Document {documentId: row.docId})
+MERGE (d:Derivation {derivationKey: row.derivationKey})
+SET d.docId = row.docId,
+    d.derivationId = row.derivationId,
+    d.operationType = row.operationType,
+    d.operationName = row.operationName,
+    d.description = row.description,
+    d.sourceDimension = row.sourceDimension,
+    d.sourceDatapoint = row.sourceDatapoint,
+    d.sourceSeries = row.sourceSeries,
+    d.sourceFittedModel = row.sourceFittedModel
+MERGE (doc)-[:DECLARES_DERIVATION]->(d)
+"""
+
+MERGE_DIMENSION_DERIVATIONS = """
+UNWIND $rows AS row
+MATCH (dim:Dimension {dimensionKey: row.dimensionKey})
+MATCH (d:Derivation {derivationKey: row.derivationKey})
+MERGE (dim)-[:DERIVED_BY]->(d)
+"""
+
+MERGE_DATAPOINT_DERIVATIONS = """
+UNWIND $rows AS row
+MATCH (dp:DataPoint {
+  docId: row.docId,
+  seriesId: row.seriesId,
+  datapointId: row.datapointId
+})
+MATCH (d:Derivation {derivationKey: row.derivationKey})
+MERGE (dp)-[:DERIVED_BY]->(d)
+"""
+
+MERGE_VALUE_DERIVATIONS = """
+UNWIND $rows AS row
+MATCH (d:Derivation {derivationKey: row.derivationKey})
+OPTIONAL MATCH (sv:StateValue {valueKey: row.valueKey})
+OPTIONAL MATCH (pv:PropValue {valueKey: row.valueKey})
+FOREACH (_ IN CASE WHEN sv IS NULL THEN [] ELSE [1] END |
+  MERGE (sv)-[:DERIVED_BY]->(d)
+)
+FOREACH (_ IN CASE WHEN pv IS NULL THEN [] ELSE [1] END |
+  MERGE (pv)-[:DERIVED_BY]->(d)
+)
 """
 
 MERGE_COMPOSITION_DERIVATIONS = """
@@ -436,11 +492,15 @@ OPTIONAL MATCH (s)-[:HAS_POINT]->(dp:DataPoint)
 OPTIONAL MATCH (dp)-[:AT|MEASURED]->(val)
 OPTIONAL MATCH (val)-[:DERIVED_BY]->(der1)
 OPTIONAL MATCH (s)-[:DERIVED_BY]->(der2)
+// v3.3 (D8): a Derivation the document declares is owned by it, and an
+// inline one (<= v3.2) hangs off the DataPoint — both go with the document.
+OPTIONAL MATCH (d)-[:DECLARES_DERIVATION]->(der3:Derivation)
+OPTIONAL MATCH (dp)-[:DERIVED_BY]->(der4:Derivation)
 OPTIONAL MATCH (d)-[:DECLARES_METHOD]->(m:Method)
 OPTIONAL MATCH (d)-[:DECLARES_STATE_SPACE]->(ss:StateSpace)
 OPTIONAL MATCH (ss)-[:HAS_INPUT_DIM|HAS_OUTPUT_DIM]->(dim:Dimension)
 OPTIONAL MATCH (c:Compound {unmergedIdentity: true, sourceDocId: $docId})
-DETACH DELETE der1, der2, val, dp, s, ds, m, dim, ss, c, d
+DETACH DELETE der1, der2, der3, der4, val, dp, s, ds, m, dim, ss, c, d
 """
 
 DELETE_ORPHAN_SYSTEMS = """
@@ -476,6 +536,10 @@ WRITE_QUERIES: tuple[tuple[str, str], ...] = (
     ("prop_values", MERGE_PROP_VALUES),
     ("series_methods", MERGE_SERIES_METHODS),
     ("prop_methods", MERGE_PROP_METHODS),
+    ("derivations", MERGE_DERIVATIONS),
+    ("dimension_derivations", MERGE_DIMENSION_DERIVATIONS),
+    ("datapoint_derivations", MERGE_DATAPOINT_DERIVATIONS),
+    ("value_derivations", MERGE_VALUE_DERIVATIONS),
     ("composition_derivations", MERGE_COMPOSITION_DERIVATIONS),
     ("state_derivations", MERGE_STATE_DERIVATIONS),
     ("prop_derivations", MERGE_PROP_DERIVATIONS),

@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 from .core.lib import FAIRFluidsDocument
 from .store import DocumentStore
 from .validation import Config, Issue, Report, Severity, validate
-from .viz import summary, to_dataframe
+from .viz import summary, to_dataframe, uncertainty_budget
 
 __version__ = "3.3.0"
 
@@ -50,6 +50,7 @@ __all__ = [
     "FAIRFluidsDocument",
     "validate",
     "to_dataframe",
+    "uncertainty_budget",
     "DocumentStore",
     "summary",
     "Report",

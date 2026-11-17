@@ -70,6 +70,11 @@ class DimensionIR(_IRModel):
     phaseOf: str | None = None
     referenceState: dict[str, Any] | None = None
     methodID: str | None = None
+    # v3.3: the formula unit a molar quantity counts as one mole (D9), the
+    # declared error budget (D7), and a derivation covering the whole column (D8).
+    molarBasis: dict[str, Any] | None = None
+    uncertaintyComponent: list[dict[str, Any]] = Field(default_factory=list)
+    derivationID: str | None = None
 
 
 class StateSpaceIR(_IRModel):
@@ -90,6 +95,7 @@ class MethodIR(_IRModel):
 class CompositionEntryIR(_IRModel):
     compoundID: str
     value: float
+    dimensionID: str | None = None  # v3.3 (D1): the axis this coordinate binds
     sourceBasis: str | None = None
     sourceValue: float | None = None
     sourceUnit: UnitIR | None = None
@@ -109,6 +115,9 @@ class CompositionIR(_IRModel):
     )
     ratio: dict[str, float] | list[float] | str | None = None
     ratioComponents: list[str] = Field(default_factory=list)
+    closure: str | None = None
+    waterBasis: str | None = None   # v3.3 (D10): NOMINAL | WATER_INCLUDED
+    phase: str | None = None        # v3.3 (D11): which phase it describes
 
 
 class ConditionIR(_IRModel):
@@ -121,20 +130,33 @@ class ConditionIR(_IRModel):
     composition: CompositionIR | None = None
     impliedComponent: str | None = None
     basis: str | None = None
+    # v3.3 (D11): a third form — the quantity is pinned by a state constraint
+    # (p = p_sat at each point's T) instead of by a number.
+    constraint: str | None = None
+    phase: str | None = None
 
     @model_validator(mode="after")
     def _validate_shape(self) -> "ConditionIR":
-        scalar = (
-            self.value is not None or self.quantity is not None or self.unit is not None
-        )
-        if self.composition is not None and scalar:
-            raise ValueError(
-                "condition cannot contain both scalar and composition forms"
+        forms = [
+            name
+            for name, present in (
+                ("value", self.value is not None),
+                ("composition", self.composition is not None),
+                ("constraint", self.constraint is not None),
             )
-        if self.composition is None and self.value is None:
-            raise ValueError("scalar condition requires value")
-        if self.composition is None and self.quantity is None:
-            raise ValueError("scalar condition requires quantity")
+            if present
+        ]
+        if len(forms) > 1:
+            raise ValueError(
+                f"condition gives several forms at once ({', '.join(forms)}); "
+                "exactly one of value | composition | constraint"
+            )
+        if not forms:
+            raise ValueError(
+                "condition requires one of value | composition | constraint"
+            )
+        if self.composition is None and self.quantity is None and not self.dimensionID:
+            raise ValueError("a scalar condition requires quantity or dimensionID")
         return self
 
 
@@ -143,15 +165,20 @@ class DimensionValueIR(_IRModel):
     value: float
     limitType: str | None = None
     reportedDigits: int | None = None
+    derivationID: str | None = None  # v3.3 (D8): this one value is derived
 
 
 class DerivationIR(_IRModel):
     derivationID: str | None = None
     operationType: str | None = None
     operationName: str | None = None
+    description: str | None = None
     sourceDatapoint: list[str] = Field(default_factory=list)
     sourceSeries: list[str] = Field(default_factory=list)
     sourceFittedModel: list[str] = Field(default_factory=list)
+    # v3.3 (D8): "consumed the values of these axes of the same DataPoint" —
+    # row-wise rho -> V^E without per-row datapoint references.
+    sourceDimension: list[str] = Field(default_factory=list)
 
 
 class DataPointIR(_IRModel):
@@ -161,7 +188,8 @@ class DataPointIR(_IRModel):
     phaseGroup: str | None = None
     observedPhase: str | None = None
     observedPhaseOf: str | None = None
-    derivation: DerivationIR | None = None
+    derivation: DerivationIR | None = None  # <= v3.2: inline, hoisted in v3.3
+    derivationID: str | None = None         # v3.3 (D8): document-level reference
 
 
 class SeriesIR(_IRModel):
@@ -219,6 +247,7 @@ class DocumentIR(_IRModel):
     system: list[SystemIR] = Field(default_factory=list)
     stateSpace: list[StateSpaceIR] = Field(default_factory=list)
     method: list[MethodIR] = Field(default_factory=list)
+    derivation: list[DerivationIR] = Field(default_factory=list)
     dataset: list[DataSetIR] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -227,7 +256,20 @@ class DocumentIR(_IRModel):
         systems = _unique(self.system, "systemID", "document")
         state_spaces = _unique(self.stateSpace, "stateSpaceID", "document")
         methods = _unique(self.method, "methodID", "document")
+        derivations = _unique(
+            [item for item in self.derivation if item.derivationID],
+            "derivationID",
+            "document",
+        )
         _unique(self.dataset, "datasetID", "document")
+
+        def _check_derivation(reference: str | None, scope: str) -> None:
+            # A dangling reference would silently drop the provenance of a
+            # derived value, which is the one thing the graph must not lose.
+            if reference and reference not in derivations:
+                raise ValueError(
+                    f"{scope} references unknown derivation {reference!r}"
+                )
 
         for system in self.system:
             components = _unique(
@@ -242,6 +284,13 @@ class DocumentIR(_IRModel):
 
         all_series: dict[str, SeriesIR] = {}
         for state_space in self.stateSpace:
+            for dimension in (
+                state_space.inputDimension + state_space.outputDimension
+            ):
+                _check_derivation(
+                    dimension.derivationID,
+                    f"dimension {dimension.dimensionID!r}",
+                )
             _unique(
                 state_space.inputDimension,
                 "dimensionID",
@@ -285,6 +334,14 @@ class DocumentIR(_IRModel):
                     "datapointID",
                     f"series {series.seriesID!r}",
                 )
+                for datapoint in series.datapoint:
+                    scope = f"datapoint {datapoint.datapointID!r}"
+                    _check_derivation(datapoint.derivationID, scope)
+                    for value in datapoint.inputValue + datapoint.outputValue:
+                        _check_derivation(
+                            value.derivationID,
+                            f"{scope} value {value.dimensionID!r}",
+                        )
         return self
 
 

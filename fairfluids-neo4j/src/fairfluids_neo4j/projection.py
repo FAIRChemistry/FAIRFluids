@@ -79,6 +79,10 @@ class GraphProjection:
     prop_values: list[dict[str, Any]] = field(default_factory=list)
     series_methods: list[dict[str, Any]] = field(default_factory=list)
     prop_methods: list[dict[str, Any]] = field(default_factory=list)
+    derivations: list[dict[str, Any]] = field(default_factory=list)
+    dimension_derivations: list[dict[str, Any]] = field(default_factory=list)
+    datapoint_derivations: list[dict[str, Any]] = field(default_factory=list)
+    value_derivations: list[dict[str, Any]] = field(default_factory=list)
     composition_derivations: list[dict[str, Any]] = field(default_factory=list)
     state_derivations: list[dict[str, Any]] = field(default_factory=list)
     prop_derivations: list[dict[str, Any]] = field(default_factory=list)
@@ -113,6 +117,7 @@ class _ValueSpec:
     is_fixed: bool = False
     limit_type: str | None = None
     reported_digits: int | None = None
+    derivation_id: str | None = None  # v3.3 (D8): this single value is derived
 
 
 def _enum_value(value: Any) -> str | None:
@@ -601,6 +606,22 @@ def _series_composition(
     )
 
 
+def _state_constraints(
+    series: SeriesIR,
+    input_map: dict[str, DimensionIR],
+) -> list[str]:
+    """``["pressure=saturation"]`` for the conditions that pin by constraint."""
+    out: list[str] = []
+    for condition in series.condition:
+        constraint = _enum_value(getattr(condition, "constraint", None))
+        if not constraint:
+            continue
+        dimension = input_map.get(condition.dimensionID or "")
+        quantity = dimension.quantity if dimension else condition.quantity
+        out.append(f"{quantity}={constraint}" if quantity else constraint)
+    return out
+
+
 def _dimension_row(
     doc_id: str,
     state_space_id: str,
@@ -623,6 +644,14 @@ def _dimension_row(
                 separators=(",", ":"),
             )
             if dimension.referenceState
+            else None
+        ),
+        # v3.3 (D9): absent means "per mole of true compounds"; present means
+        # the molar quantity counts this formula unit as one mole, so two
+        # documents' molar volumes are only comparable when both agree.
+        "molarBasis": (
+            json.dumps(dimension.molarBasis, sort_keys=True, separators=(",", ":"))
+            if dimension.molarBasis
             else None
         ),
         "index": index,
@@ -837,6 +866,7 @@ def _point_value_specs(
                 is_fixed=is_fixed,
                 limit_type=limit_type,
                 reported_digits=reported_digits,
+                derivation_id=(value.derivationID if value is not None else None),
             )
         )
 
@@ -856,6 +886,7 @@ def _point_value_specs(
                     f"{dimension.dimensionID}"
                 ),
                 limit_type=value.limitType,
+                derivation_id=value.derivationID,
                 reported_digits=value.reportedDigits,
             )
         )
@@ -1025,6 +1056,31 @@ def project_document(
         ],
     ] = {}
     unit_codes: set[str] = {"1"}
+    # v3.3 (D8): Derivation is defined once per document and referenced from a
+    # Dimension (the whole column is computed), a DataPoint (the point is not
+    # primary) or a single DimensionValue. The graph mirrors that: one node,
+    # three kinds of DERIVED_BY edge.
+    derivation_keys: dict[str, str] = {}
+    for derivation in doc.derivation:
+        if not derivation.derivationID:
+            raise ProjectionError("a document-level derivation needs a derivationID")
+        key = f"derivation:{doc_id}:{derivation.derivationID}"
+        derivation_keys[derivation.derivationID] = key
+        projection.derivations.append(
+            {
+                "docId": doc_id,
+                "derivationId": derivation.derivationID,
+                "derivationKey": key,
+                "operationType": _enum_value(derivation.operationType),
+                "operationName": derivation.operationName,
+                "description": derivation.description,
+                "sourceDimension": list(derivation.sourceDimension),
+                "sourceDatapoint": list(derivation.sourceDatapoint),
+                "sourceSeries": list(derivation.sourceSeries),
+                "sourceFittedModel": list(derivation.sourceFittedModel),
+            }
+        )
+
     for state_space in doc.stateSpace:
         state_space_key = f"{doc_id}|{state_space.stateSpaceID}"
         projection.state_spaces.append(
@@ -1061,6 +1117,13 @@ def project_document(
             row = _dimension_row(doc_id, state_space.stateSpaceID, dimension, index)
             unit_codes.add(row["ucum"])
             projection.input_dimensions.append(row)
+            if dimension.derivationID:
+                projection.dimension_derivations.append(
+                    {
+                        "dimensionKey": row["dimensionKey"],
+                        "derivationKey": derivation_keys[dimension.derivationID],
+                    }
+                )
         for dimension, index in outputs:
             if dimension.methodID and dimension.methodID not in methods:
                 raise ProjectionError(
@@ -1070,6 +1133,13 @@ def project_document(
             row = _dimension_row(doc_id, state_space.stateSpaceID, dimension, index)
             unit_codes.add(row["ucum"])
             projection.output_dimensions.append(row)
+            if dimension.derivationID:
+                projection.dimension_derivations.append(
+                    {
+                        "dimensionKey": row["dimensionKey"],
+                        "derivationKey": derivation_keys[dimension.derivationID],
+                    }
+                )
 
     for dataset in doc.dataset:
         dataset_key = f"{doc_id}|{dataset.datasetID}"
@@ -1105,6 +1175,9 @@ def project_document(
                     "description": series.description,
                     "replicateGroup": series.replicateGroup,
                     "phase": _enum_value(series.phase),
+                    # v3.3 (D11): "p = p_sat at each point's T" — no pressure
+                    # number exists, so the series says which quantity is pinned.
+                    "stateConstraint": _state_constraints(series, input_map),
                 }
             )
 
@@ -1132,6 +1205,14 @@ def project_document(
                     exc,
                 )
                 composition = None
+            comp_condition = next(
+                (
+                    condition.composition
+                    for condition in series.condition
+                    if condition.composition is not None
+                ),
+                None,
+            )
             if composition:
                 for compound_id, fraction in sorted(composition.fractions.items()):
                     projection.series_composition.append(
@@ -1139,6 +1220,16 @@ def project_document(
                             "seriesKey": series_key,
                             "compoundIdentityKey": compound_identities[compound_id],
                             "fraction": fraction,
+                            # v3.3 (D10/closure): nominal and water-corrected
+                            # readings of one sample are different numbers, and
+                            # under UNDER_DETERMINED a missing component is
+                            # unknown rather than absent.
+                            "closure": _enum_value(
+                                getattr(comp_condition, "closure", None)
+                            ),
+                            "waterBasis": _enum_value(
+                                getattr(comp_condition, "waterBasis", None)
+                            ),
                         }
                     )
                 if composition.converted:
@@ -1196,12 +1287,47 @@ def project_document(
             comp_input_ids = frozenset(
                 dimension.dimensionID for dimension, _ in comp_input_dims
             )
-            if comp_input_dims and composition is not None:
+            # v3.3 (D1): a fixed composition declares its axes too and binds
+            # each coordinate through CompositionEntry.dimensionID. Declared and
+            # bound is not a scan — the two channels then carry the same
+            # information, so only an axis that nothing binds is scanned, and
+            # only that case still conflicts with a composition condition.
+            bound_comp_ids = comp_input_ids & (
+                frozenset(
+                    entry.dimensionID
+                    for condition in series.condition
+                    if condition.composition is not None
+                    for entry in condition.composition.entry
+                    if entry.dimensionID
+                )
+                | frozenset(fixed_conditions)
+            )
+            # Series of one dataset share a state space, so a composition axis
+            # that this series neither binds nor values belongs to a sibling
+            # series (a pure-water series in a water/urea dataset) — it is not
+            # a scan, and it is not this series' coordinate either.
+            point_comp_ids = comp_input_ids & frozenset(
+                value.dimensionID
+                for datapoint in series.datapoint
+                for value in datapoint.inputValue
+            )
+            double_bound = bound_comp_ids & point_comp_ids
+            if double_bound:
+                raise ProjectionError(
+                    f"series {series.seriesID!r} fixes and varies composition "
+                    f"dimensions {sorted(double_bound)}"
+                )
+            scanned_comp_dims = [
+                (dimension, index)
+                for dimension, index in comp_input_dims
+                if dimension.dimensionID in point_comp_ids
+            ]
+            if scanned_comp_dims and composition is not None:
                 raise ProjectionError(
                     f"series {series.seriesID!r} mixes a composition condition "
-                    "with composition dimensions"
+                    "with scanned composition dimensions"
                 )
-            composition_is_fixed = not comp_input_dims
+            composition_is_fixed = not scanned_comp_dims
             comp_derivation_logged = False
 
             for datapoint in series.datapoint:
@@ -1219,6 +1345,43 @@ def project_document(
                         "observedPhaseOf": datapoint.observedPhaseOf,
                     }
                 )
+                point_ref = {
+                    "docId": doc_id,
+                    "seriesId": series.seriesID,
+                    "datapointId": datapoint.datapointID,
+                }
+                if datapoint.derivationID:
+                    projection.datapoint_derivations.append(
+                        {
+                            **point_ref,
+                            "derivationKey": derivation_keys[datapoint.derivationID],
+                        }
+                    )
+                elif datapoint.derivation is not None:
+                    # <= v3.2 carried the derivation inline; give it the same
+                    # node shape so a query form does not depend on the version.
+                    inline = datapoint.derivation
+                    inline_key = (
+                        f"derivation:{doc_id}:{series.seriesID}:"
+                        f"{datapoint.datapointID}:inline"
+                    )
+                    projection.derivations.append(
+                        {
+                            "docId": doc_id,
+                            "derivationId": inline.derivationID or inline_key,
+                            "derivationKey": inline_key,
+                            "operationType": _enum_value(inline.operationType),
+                            "operationName": inline.operationName,
+                            "description": inline.description,
+                            "sourceDimension": list(inline.sourceDimension),
+                            "sourceDatapoint": list(inline.sourceDatapoint),
+                            "sourceSeries": list(inline.sourceSeries),
+                            "sourceFittedModel": list(inline.sourceFittedModel),
+                        }
+                    )
+                    projection.datapoint_derivations.append(
+                        {**point_ref, "derivationKey": inline_key}
+                    )
                 # Rule 1 applied to composition: whether the composition is a
                 # fixed series condition or a per-point scan (composition input
                 # dimensions), it is expanded to per-DataPoint mole-fraction :AT
@@ -1229,14 +1392,14 @@ def project_document(
                 try:
                     point_comp = (
                         _point_composition(
-                            comp_input_dims,
+                            scanned_comp_dims,
                             datapoint,
                             fixed_conditions,
                             series,
                             system,
                             compounds,
                         )
-                        if comp_input_dims
+                        if scanned_comp_dims
                         else composition
                     )
                 except CompositionNormalizationError as exc:
@@ -1294,7 +1457,7 @@ def project_document(
                     # series-level HAS_COMPOSITION edge; record one derivation for
                     # the series when normalization was non-trivial.
                     if (
-                        comp_input_dims
+                        scanned_comp_dims
                         and point_comp.converted
                         and not comp_derivation_logged
                     ):
@@ -1322,6 +1485,13 @@ def project_document(
                     skip_dimension_ids=comp_input_ids,
                 )
                 for spec in specs:
+                    if spec.derivation_id:
+                        projection.value_derivations.append(
+                            {
+                                "valueKey": spec.value_key,
+                                "derivationKey": derivation_keys[spec.derivation_id],
+                            }
+                        )
                     state_context = _state_context_for(
                         spec, specs, compounds, datapoint.datapointID
                     )

@@ -4,6 +4,16 @@ Wide format (default) is one row per DataPoint; long format is one row per
 observed value. Both are semantically faithful: censored values are not treated
 as exact, phase-split dimensions keep distinct column labels, and derived
 points are flagged.
+
+Every value joins on ``dimensionID`` — per-point values, fixed scalar
+conditions and fixed composition coordinates alike (v3.3, D1). A composition
+that is constant for a series therefore lands in the same column as one that is
+scanned, instead of in a look-alike column named by its quantity.
+
+Metadata that belongs to a *column* rather than a row — the molar basis of a
+molar quantity, a column-wide derivation, the axis' uncertainty budget — is in
+``df.attrs["axes"]``, keyed by column label; :func:`uncertainty_budget` returns
+the budget as a table of its own.
 """
 
 from __future__ import annotations
@@ -65,6 +75,8 @@ _WIDE_META = (
     "derived",
     "replicateGroup",
     "composition_closure",
+    "composition_water_basis",
+    "state_constraint",
 )
 
 _LONG_COLUMNS = (
@@ -84,13 +96,35 @@ _LONG_COLUMNS = (
     "uncertainty",
     "uncertainty_lower",
     "uncertainty_upper",
+    "uncertainty_relative",
     "limit_type",
     "derived",
     "method",
     "replicateGroup",
     "phaseGroup",
     "composition_closure",
+    "composition_water_basis",
+    "state_constraint",
     "source_basis",
+    "molar_basis",
+)
+
+_BUDGET_COLUMNS = (
+    "documentID",
+    "datasetID",
+    "stateSpaceID",
+    "dimensionID",
+    "quantity",
+    "applies_to",
+    "unit",
+    "role",
+    "name",
+    "value",
+    "relative_value",
+    "type",
+    "evaluation_type",
+    "correlation_scope",
+    "description",
 )
 
 
@@ -168,8 +202,66 @@ def _condition_label(cond: dict, dim: Optional[dict], *, phase_suffix: bool) -> 
     q = _as_str(cond.get("quantity")) or "condition"
     if cond.get("appliesTo"):
         q = f"{q}({cond['appliesTo']})"
+    if cond.get("phase"):  # only the dimension-less form may carry it (v3.3, D11)
+        q = f"{q}@{_as_str(cond['phase'])}"
     unit = _unit_label(cond.get("unit"))
     return f"{q} [{unit}]" if unit else q
+
+
+def _molar_basis_label(dim: Optional[dict]) -> Optional[str]:
+    """``ChCl + 2 glycerol`` for a declared pseudo-component mole (v3.3, D9).
+
+    Absent means "per mole of true compounds" — the composition's own basis.
+    """
+    basis = (dim or {}).get("molarBasis")
+    if not basis:
+        return None
+    parts: list[str] = []
+    for con in basis.get("constituent", []) or []:
+        cid = con.get("compoundID")
+        if cid is None:
+            continue
+        coeff = con.get("stoichiometricCoefficient")
+        parts.append(str(cid) if coeff in (None, 1) else f"{coeff:g} {cid}")
+    return " + ".join(parts) or _as_str(basis.get("description"))
+
+
+def _axis_attrs(state_spaces: list[dict], split_ids: set[str]) -> dict[str, dict]:
+    """Column-level metadata, keyed by the column label the table uses.
+
+    A row-oriented table has nowhere to say that ``molar_volume`` counts a
+    pseudo-component as one mole, that a whole column is derived, or what the
+    axis' uncertainty budget is — so it goes to ``df.attrs["axes"]``.
+    """
+    attrs: dict[str, dict] = {}
+    for ss in state_spaces:
+        phase_suffix = ss.get("stateSpaceID") in split_ids
+        for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+            for dim in ss.get(key, []) or []:
+                label = _col_name(dim, phase_suffix=phase_suffix)
+                if label in attrs:
+                    continue
+                attrs[label] = {
+                    "role": role,
+                    "quantity": _as_str(dim.get("quantity")),
+                    "unit": _unit_label(dim.get("unit")) or None,
+                    "applies_to": dim.get("appliesTo"),
+                    "phase": _as_str(dim.get("phase")),
+                    "molar_basis": _molar_basis_label(dim),
+                    "derivation": dim.get("derivationID"),
+                    "uncertainty_components": [
+                        {
+                            "name": con.get("name"),
+                            "value": con.get("value"),
+                            "relative_value": con.get("relativeValue"),
+                            "type": _as_str(con.get("type")),
+                            "evaluation_type": _as_str(con.get("evaluationType")),
+                            "correlation_scope": _as_str(con.get("correlationScope")),
+                        }
+                        for con in dim.get("uncertaintyComponent", []) or []
+                    ],
+                }
+    return attrs
 
 
 def _phase_split_ids(state_spaces: list[dict]) -> set[str]:
@@ -198,15 +290,30 @@ def _dim_index(state_spaces: list[dict]) -> dict[str, dict[str, dict]]:
     return index
 
 
-def _uncertainty_parts(unc: Optional[dict]) -> tuple[Optional[float], Optional[float], Optional[float]]:
-    """Return ``(symmetric, lower, upper)`` from an Uncertainty object."""
+def _uncertainty_parts(
+    unc: Optional[dict], measured: Any = None
+) -> tuple[Optional[float], Optional[float], Optional[float]]:
+    """Return ``(symmetric, lower, upper)`` from an Uncertainty object.
+
+    A ``relativeValue`` (v3.3, D7) is reported as its absolute equivalent
+    u_r·|x| — exact arithmetic, and what an error bar needs. The long format
+    additionally keeps the relative figure as reported, in
+    ``uncertainty_relative``, so the form the source used is not lost.
+    """
     if not unc:
         return None, None, None
     lower = unc.get("lowerValue")
     upper = unc.get("upperValue")
     if lower is not None or upper is not None:
         return None, lower, upper
-    return unc.get("value"), None, None
+    value = unc.get("value")
+    relative = unc.get("relativeValue")
+    if value is None and relative is not None and measured is not None:
+        try:
+            return abs(float(relative) * float(measured)), None, None
+        except (TypeError, ValueError):
+            return None, None, None
+    return value, None, None
 
 
 def match_column(df: pd.DataFrame, key: str) -> Optional[str]:
@@ -339,7 +446,7 @@ def _handle_censored(dv: dict, label: str, mode: CensoredMode) -> bool:
 
 
 def _attach_uncertainty(row: dict[str, Any], label: str, dv: dict) -> None:
-    sym, lower, upper = _uncertainty_parts(dv.get("uncertainty"))
+    sym, lower, upper = _uncertainty_parts(dv.get("uncertainty"), dv.get("value"))
     if sym is not None:
         row[f"{label} ±"] = sym
     if lower is not None:
@@ -353,53 +460,88 @@ def _series_conditions(
     dims: dict[str, dict],
     *,
     phase_suffix: bool,
-) -> tuple[dict[str, Any], Optional[str], list[dict[str, Any]]]:
-    """Fixed wide-format values, composition closure, and long-format condition rows."""
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """Fixed wide values, series-level composition/constraint meta, long rows.
+
+    Both condition forms join on ``dimensionID``: the scalar one via
+    ``Condition.dimensionID``, each composition coordinate via
+    ``CompositionEntry.dimensionID`` (v3.3, D1). Only a document that declares
+    no composition axes at all falls back to the quantity label.
+    """
     fixed: dict[str, Any] = {}
-    closure: Optional[str] = None
+    meta: dict[str, Any] = {
+        "composition_closure": None,
+        "composition_water_basis": None,
+        "state_constraint": None,
+    }
     long_rows: list[dict[str, Any]] = []
+    constraints: list[str] = []
     for cond in series.get("condition", []):
         composition = cond.get("composition")
         if composition:
             ctype = _as_str(composition.get("type")) or "mole_fraction"
-            closure = _as_str(composition.get("closure")) or closure
+            closure = _as_str(composition.get("closure"))
+            meta["composition_closure"] = closure or meta["composition_closure"]
+            meta["composition_water_basis"] = (
+                _as_str(composition.get("waterBasis"))
+                or meta["composition_water_basis"]
+            )
+            comp_phase = _as_str(composition.get("phase"))
             for entry in composition.get("entry", []) or []:
                 cid = entry.get("compoundID")
                 if cid is None:
                     continue
-                label = f"{ctype}({cid})"
+                dim = dims.get(entry.get("dimensionID"))
+                label = (
+                    _col_name(dim, phase_suffix=phase_suffix) if dim
+                    else f"{ctype}({cid})"
+                )
                 fixed[label] = entry.get("value")
                 long_rows.append({
-                    "quantity": ctype,
-                    "applies_to": cid,
+                    "quantity": _as_str((dim or {}).get("quantity")) or ctype,
+                    "applies_to": (dim or {}).get("appliesTo") or cid,
+                    "phase": _as_str((dim or {}).get("phase")) or comp_phase,
                     "value": entry.get("value"),
-                    "unit": None,
+                    "unit": _unit_label((dim or {}).get("unit")) or None,
                     "source_basis": _as_str(entry.get("sourceBasis")),
-                    "composition_closure": _as_str(composition.get("closure")),
+                    "composition_closure": closure,
+                    "molar_basis": _molar_basis_label(dim),
                     "limit_type": "exact",
                 })
             continue
         dim = dims.get(cond.get("dimensionID"))
         label = _condition_label(cond, dim, phase_suffix=phase_suffix)
-        fixed[label] = cond.get("value")
+        constraint = _as_str(cond.get("constraint"))
+        if constraint:
+            # There is no number to put in the cell: the quantity is pinned by a
+            # state constraint (p = p_sat at each point's T), so name it instead.
+            quantity = _as_str((dim or {}).get("quantity") or cond.get("quantity"))
+            constraints.append(f"{quantity}={constraint}" if quantity else constraint)
+        else:
+            fixed[label] = cond.get("value")
         long_rows.append({
             "quantity": _as_str((dim or {}).get("quantity") or cond.get("quantity")) or "condition",
             "applies_to": (dim or {}).get("appliesTo") or cond.get("appliesTo"),
-            "phase": _as_str((dim or {}).get("phase")),
+            "phase": _as_str((dim or {}).get("phase") or cond.get("phase")),
             "value": cond.get("value"),
             "unit": _unit_label((dim or {}).get("unit") or cond.get("unit")) or None,
             "limit_type": "exact",
-            **_long_uncertainty(cond.get("uncertainty")),
+            "state_constraint": constraint,
+            "molar_basis": _molar_basis_label(dim),
+            **_long_uncertainty(cond.get("uncertainty"), cond.get("value")),
         })
-    return fixed, closure, long_rows
+    if constraints:
+        meta["state_constraint"] = ";".join(constraints)
+    return fixed, meta, long_rows
 
 
-def _long_uncertainty(unc: Optional[dict]) -> dict[str, Any]:
-    sym, lower, upper = _uncertainty_parts(unc)
+def _long_uncertainty(unc: Optional[dict], measured: Any = None) -> dict[str, Any]:
+    sym, lower, upper = _uncertainty_parts(unc, measured)
     return {
         "uncertainty": sym,
         "uncertainty_lower": lower,
         "uncertainty_upper": upper,
+        "uncertainty_relative": (unc or {}).get("relativeValue"),
     }
 
 
@@ -444,6 +586,7 @@ def to_dataframe(
     d = load(doc)
     dim_index = _dim_index(d.get("stateSpace", []))
     split_ids = _phase_split_ids(d.get("stateSpace", []))
+    axis_attrs = _axis_attrs(d.get("stateSpace", []), split_ids)
     methods = _method_lookup(d)
     meta = _doc_meta(d)
 
@@ -475,6 +618,7 @@ def to_dataframe(
         if dropped:
             log.info("dropped %d censored value(s) (censored='drop')", dropped)
         frame = builder.to_frame(_LONG_COLUMNS)
+        frame.attrs["axes"] = axis_attrs
         if units:
             frame = _convert_long_units(frame, units)
         return frame
@@ -508,6 +652,7 @@ def to_dataframe(
     if dropped:
         log.info("dropped %d censored value(s) (censored='drop')", dropped)
     frame = store.to_frame()
+    frame.attrs["axes"] = axis_attrs
     if units:
         frame = convert_units(frame, units)
     return frame
@@ -529,7 +674,7 @@ def _assemble_wide(
     include_uncertainty: bool,
     censored: CensoredMode,
 ) -> tuple[int, int]:
-    fixed, closure, _ = _series_conditions(series, dims, phase_suffix=phase_suffix)
+    fixed, cmeta, _ = _series_conditions(series, dims, phase_suffix=phase_suffix)
     series_phase = _as_str(series.get("phase"))
     replicate = series.get("replicateGroup")
     dropped = 0
@@ -548,7 +693,7 @@ def _assemble_wide(
     c_group = col("phaseGroup")
     c_derived = col("derived")
     c_rep = col("replicateGroup")
-    c_closure = col("composition_closure")
+    c_meta = [(col(key), value) for key, value in cmeta.items()]
     c_method = col("method")
     doc_id = meta.get("documentID")
     doi = meta.get("doi")
@@ -568,7 +713,8 @@ def _assemble_wide(
         c_group[i] = dp.get("phaseGroup")
         c_derived[i] = (dp.get("derivationID") or dp.get("derivation")) is not None
         c_rep[i] = replicate
-        c_closure[i] = closure
+        for bucket, value in c_meta:
+            bucket[i] = value
         for bucket, value in fixed_cols:
             bucket[i] = value
 
@@ -584,7 +730,9 @@ def _assemble_wide(
                     continue
                 col(label)[i] = dv.get("value")
                 if include_uncertainty:
-                    sym, lower, upper = _uncertainty_parts(dv.get("uncertainty"))
+                    sym, lower, upper = _uncertainty_parts(
+                        dv.get("uncertainty"), dv.get("value")
+                    )
                     if sym is not None:
                         col(f"{label} ±")[i] = sym
                     if lower is not None:
@@ -616,7 +764,7 @@ def _assemble_long(
     include_uncertainty: bool,
     censored: CensoredMode,
 ) -> int:
-    _, closure, cond_rows = _series_conditions(series, dims, phase_suffix=phase_suffix)
+    _, cmeta, cond_rows = _series_conditions(series, dims, phase_suffix=phase_suffix)
     series_phase = _as_str(series.get("phase"))
     replicate = series.get("replicateGroup")
     dropped = 0
@@ -632,7 +780,7 @@ def _assemble_long(
             "derived": (dp.get("derivationID") or dp.get("derivation")) is not None,
             "replicateGroup": replicate,
             "phaseGroup": dp.get("phaseGroup"),
-            "composition_closure": closure,
+            **cmeta,
         }
         point_phase = _as_str(dp.get("observedPhase")) or series_phase
 
@@ -640,8 +788,10 @@ def _assemble_long(
             row = dict(base)
             row.update(cond)
             row["role"] = "condition"
-            row.setdefault("phase", point_phase)
-            row.setdefault("method", ds_method)
+            if row.get("phase") is None:
+                row["phase"] = point_phase
+            if row.get("method") is None:
+                row["method"] = ds_method
             builder.append(row)
 
         for slot, role in (("inputValue", "input"), ("outputValue", "output")):
@@ -652,7 +802,10 @@ def _assemble_long(
                     dropped += 1
                     continue
                 dim_phase = _as_str((dim or {}).get("phase"))
-                unc = _long_uncertainty(dv.get("uncertainty")) if include_uncertainty else {}
+                unc = (
+                    _long_uncertainty(dv.get("uncertainty"), dv.get("value"))
+                    if include_uncertainty else {}
+                )
                 builder.append({
                     **base,
                     "role": role,
@@ -662,6 +815,7 @@ def _assemble_long(
                     "value": dv.get("value"),
                     "unit": _unit_label((dim or {}).get("unit")) or None,
                     "limit_type": _limit_type(dv),
+                    "molar_basis": _molar_basis_label(dim),
                     "method": _effective_method(dim, ds_method_id, methods),
                     **unc,
                 })
@@ -701,7 +855,60 @@ def convert_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFrame:
             if sib in out.columns:
                 out[sib] = out[sib] * factor
                 rename[sib] = f"{new_col}{suffix}"
-    return out.rename(columns=rename)
+    out = out.rename(columns=rename)
+    axes = out.attrs.get("axes")
+    if axes and rename:
+        remapped: dict[str, dict] = {}
+        for label, info in axes.items():
+            new_label = rename.get(label, label)
+            if new_label != label and new_label.endswith("]"):
+                info = {**info, "unit": new_label[:-1].split(" [", 1)[1] or None}
+            remapped[new_label] = info
+        out.attrs["axes"] = remapped
+    return out
+
+
+def uncertainty_budget(doc: Any) -> pd.DataFrame:
+    """One row per declared :class:`UncertaintyComponent` (v3.3, D7).
+
+    The ``±`` columns of the main table carry the *combined* standard
+    uncertainty — what sources report and simple consumers use. This table is
+    the budget behind it, and its point is ``correlation_scope``: a POINT
+    component averages down over repeats, a SERIES or DATASET one does not.
+    ``(name, correlation_scope)`` is the correlation key — the same pair on two
+    axes of one dataset is one error source, correlated across both, which is
+    what a GLS covariance block or a hierarchical offset needs.
+    """
+    d = load(doc)
+    by_space: dict[Any, list[Any]] = {}
+    for ds in d.get("dataset", []):
+        by_space.setdefault(ds.get("stateSpaceID"), []).append(ds.get("datasetID"))
+
+    rows: list[dict[str, Any]] = []
+    for ss in d.get("stateSpace", []):
+        ssid = ss.get("stateSpaceID")
+        for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+            for dim in ss.get(key, []) or []:
+                for con in dim.get("uncertaintyComponent", []) or []:
+                    for dataset_id in by_space.get(ssid) or [None]:
+                        rows.append({
+                            "documentID": d.get("documentID"),
+                            "datasetID": dataset_id,
+                            "stateSpaceID": ssid,
+                            "dimensionID": dim.get("dimensionID"),
+                            "quantity": _as_str(dim.get("quantity")),
+                            "applies_to": dim.get("appliesTo"),
+                            "unit": _unit_label(dim.get("unit")) or None,
+                            "role": role,
+                            "name": con.get("name"),
+                            "value": con.get("value"),
+                            "relative_value": con.get("relativeValue"),
+                            "type": _as_str(con.get("type")),
+                            "evaluation_type": _as_str(con.get("evaluationType")),
+                            "correlation_scope": _as_str(con.get("correlationScope")),
+                            "description": con.get("description"),
+                        })
+    return pd.DataFrame(rows, columns=list(_BUDGET_COLUMNS))
 
 
 def _convert_long_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFrame:
@@ -723,6 +930,7 @@ def _convert_long_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFra
         out.at[idx, "value"] = units.convert(row["value"], ucum, target)
         out.at[idx, "unit"] = target
         for col in ("uncertainty", "uncertainty_lower", "uncertainty_upper"):
+            # uncertainty_relative is dimensionless: it does not rescale.
             if col in out.columns and row.get(col) is not None:
                 out.at[idx, col] = row[col] * factor
     return out

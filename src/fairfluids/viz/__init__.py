@@ -1,5 +1,5 @@
 """
-Small visualization / inspection toolkit for FAIRFluids (v3.2) documents.
+Small visualization / inspection toolkit for FAIRFluids (v3.3) documents.
 
 The schema stores measurements as a *state-space* model: a ``DataSet`` points at
 a ``StateSpace`` (which names the input/output ``Dimension``s), and each
@@ -11,6 +11,8 @@ Main entry points
 -----------------
 - :func:`to_dataframe`  – flatten a document into a tidy ``pandas.DataFrame``
   (wide: one row per DataPoint; long: one row per observation).
+- :func:`uncertainty_budget` – the declared per-axis uncertainty components,
+  with the correlation scope that says which values share them.
 - :func:`plot_property` – quick property-vs-input scatter/line plot.
 - :func:`summary`       – counts of compounds / systems / datasets / points.
 - :func:`compact_jsonld`– hoist the repeated per-node ``@context`` to the root,
@@ -34,6 +36,7 @@ from .dataframe import (
     load,
     match_column,
     to_dataframe,
+    uncertainty_budget,
 )
 from .fitted import plot_fitted_models
 from .units import (  # re-export scalar conversion + canonicalisation
@@ -237,6 +240,7 @@ __all__ = [
     "CANONICAL_UNITS",
     "CensoredValueError",
     "match_column",
+    "uncertainty_budget",
     "units",
     "summary",
     "plot_property",

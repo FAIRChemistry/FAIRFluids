@@ -74,6 +74,33 @@ def _iter_documents(doc: DocLike) -> list[dict]:
 
 
 @dataclass(frozen=True)
+class ErrorComponent:
+    """One declared uncertainty component of an axis (v3.3, D7).
+
+    ``(name, scope)`` is the correlation key: the same pair on two axes of one
+    dataset is the *same* error source, fully correlated across both. ``scope``
+    is POINT (independent per DataPoint, averages down), SERIES or DATASET
+    (systematic, does not average down) — the split a GLS covariance block or a
+    hierarchical offset needs, and the one a single combined u cannot express.
+    """
+
+    name: Optional[str]
+    value: Optional[float]
+    relative_value: Optional[float]
+    scope: Optional[str]
+    type: Optional[str] = None
+    evaluation_type: Optional[str] = None
+
+    def absolute(self, measured: Optional[float]) -> Optional[float]:
+        """Magnitude in the axis unit; a relative component needs *measured*."""
+        if self.value is not None:
+            return abs(self.value)
+        if self.relative_value is not None and measured is not None:
+            return abs(self.relative_value * measured)
+        return None
+
+
+@dataclass(frozen=True)
 class Axis:
     """One state-space dimension, named semantically (not by array position)."""
 
@@ -82,11 +109,48 @@ class Axis:
     unit: Optional[str]
     compound: Optional[str]  # appliesTo compoundID, for component-specific quantities
     role: str  # "input" | "output"
+    molar_basis: Optional[str] = None  # "chcl + 2 glycerol" (v3.3, D9)
+    error_budget: tuple[ErrorComponent, ...] = ()  # declared components (v3.3, D7)
+    derivation_id: Optional[str] = None  # the whole column is derived (v3.3, D8)
 
     @property
     def key(self) -> str:
         """Stable column key: ``quantity`` or ``quantity[compound]``."""
         return f"{self.quantity}[{self.compound}]" if self.compound else self.quantity
+
+
+def _molar_basis_label(dim: dict) -> Optional[str]:
+    basis = dim.get("molarBasis")
+    if not basis:
+        return None
+    parts: list[str] = []
+    for con in basis.get("constituent", []) or []:
+        cid = con.get("compoundID")
+        if cid is None:
+            continue
+        coeff = con.get("stoichiometricCoefficient")
+        parts.append(str(cid) if coeff in (None, 1) else f"{coeff:g} {cid}")
+    return " + ".join(parts) or basis.get("description")
+
+
+def _error_budget(dim: dict) -> tuple[ErrorComponent, ...]:
+    out: list[ErrorComponent] = []
+    for con in dim.get("uncertaintyComponent", []) or []:
+        out.append(
+            ErrorComponent(
+                name=con.get("name"),
+                value=con.get("value"),
+                relative_value=con.get("relativeValue"),
+                scope=_enum_value(con.get("correlationScope")),
+                type=_enum_value(con.get("type")),
+                evaluation_type=_enum_value(con.get("evaluationType")),
+            )
+        )
+    return tuple(out)
+
+
+def _enum_value(value: Any) -> Any:
+    return value.value if hasattr(value, "value") and not isinstance(value, str) else value
 
 
 def _dim_to_axis(dim: dict, role: str) -> Optional[Axis]:
@@ -100,6 +164,9 @@ def _dim_to_axis(dim: dict, role: str) -> Optional[Axis]:
         unit=None if unit in ("", "1") else unit,
         compound=dim.get("appliesTo"),
         role=role,
+        molar_basis=_molar_basis_label(dim),
+        error_budget=_error_budget(dim),
+        derivation_id=dim.get("derivationID"),
     )
 
 
@@ -121,6 +188,8 @@ class SeriesView:
     points: pd.DataFrame                # one row per DataPoint; columns = keys (+ "<key> ±", phase, is_derived)
     derived: frozenset[str] = frozenset()  # keys added by normalisation (provenance-safe)
     composition_provenance: dict = field(default_factory=dict)  # key -> {basis, value}
+    water_basis: Optional[str] = None   # NOMINAL | WATER_INCLUDED (v3.3, D10)
+    constraints: dict = field(default_factory=dict)  # quantity -> StateConstraint (D11)
 
     # -- regime, by quantity (compound-agnostic) --------------------------
 
@@ -155,8 +224,15 @@ class SeriesView:
 
     @property
     def regime(self) -> frozenset[str]:
-        """The set of held-fixed QuantityKinds — the canonical regime key."""
-        return frozenset(self.held_fixed)
+        """The set of held-fixed QuantityKinds — the canonical regime key.
+
+        A state constraint joins it as ``"<quantity>=<constraint>"``: a series
+        along the saturation line is its own regime, and it is *not* isobaric,
+        because no pressure is held fixed.
+        """
+        return frozenset(self.held_fixed) | {
+            f"{quantity}={constraint}" for quantity, constraint in self.constraints.items()
+        }
 
     def fixed_value(self, quantity: str, *, compound: Optional[str] = None) -> Optional[float]:
         """The held-fixed value of ``quantity`` (optionally for ``compound``)."""
@@ -272,7 +348,8 @@ class ResolvedDataset:
             df["dataset_id"] = s.dataset_id
             df["series_id"] = s.series_id
             df["system_id"] = s.system_id
-            df["regime"] = "+".join(sorted(s.held_fixed)) or "none"
+            df["regime"] = "+".join(sorted(s.regime)) or "none"
+            df["water_basis"] = s.water_basis
             frames.append(df)
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
@@ -413,36 +490,58 @@ def resolve(
                 series_axes = dict(axes_by_key)   # per-series: composition axes vary
                 fixed: dict[str, float] = {}
                 provenance: dict[str, dict] = {}
+                water_basis: Optional[str] = None
+                constraints: dict[str, str] = {}
                 for cond in series.get("condition", []):
                     comp = cond.get("composition")
                     if comp:
-                        ctype = comp.get("type") or "mole_fraction"
+                        ctype = _enum_value(comp.get("type")) or "mole_fraction"
+                        water_basis = _enum_value(comp.get("waterBasis")) or water_basis
                         for e in comp.get("entry", []):
                             cid, val = e.get("compoundID"), e.get("value")
                             if cid is None or val is None:
                                 continue
-                            key = f"{ctype}[{cid}]"
-                            fixed[key] = float(val)
-                            series_axes.setdefault(
-                                key, Axis(f"comp_{cid}", ctype, None, cid, "input")
+                            # v3.3 (D1): the entry names its axis, so a fixed
+                            # composition joins exactly like a scanned one. Only
+                            # documents declaring no composition axes fall back
+                            # to a synthetic axis.
+                            ax = axes_by_dim.get(e.get("dimensionID")) or Axis(
+                                f"comp_{cid}", ctype, None, cid, "input"
                             )
+                            fixed[ax.key] = float(val)
+                            series_axes.setdefault(ax.key, ax)
                             if e.get("sourceBasis") is not None:
-                                provenance[key] = {
+                                provenance[ax.key] = {
                                     "basis": e["sourceBasis"],
                                     "value": e.get("sourceValue"),
                                 }
                         continue
                     ax = axes_by_dim.get(cond.get("dimensionID"))
-                    if ax is not None and cond.get("value") is not None:
+                    constraint = _enum_value(cond.get("constraint"))
+                    if constraint is not None:
+                        # No number: the quantity is pinned by a state
+                        # constraint (p = p_sat at each point's T).
+                        quantity = (ax.quantity if ax is not None
+                                    else _enum_value(cond.get("quantity")))
+                        constraints[str(quantity)] = str(constraint)
+                    elif ax is not None and cond.get("value") is not None:
                         fixed[ax.key] = float(cond["value"])
-                    elif cond.get("quantity") and cond.get("appliesTo") and cond.get("value") is not None:
-                        # scalar metadata composition without a dimension (e.g. molality)
-                        q, cid = cond["quantity"], cond["appliesTo"]
-                        key = f"{q}[{cid}]"
-                        fixed[key] = float(cond["value"])
-                        series_axes.setdefault(
-                            key, Axis(f"cond_{cid}", q, (cond.get("unit") or {}).get("ucumCode"), cid, "input")
+                    elif cond.get("quantity") and cond.get("value") is not None:
+                        # A free metadata condition: no axis is declared for it,
+                        # but it is still what holds this series' regime (the
+                        # isobaric p of a T-x-y set, a molality not scanned).
+                        q = _enum_value(cond["quantity"])
+                        cid = cond.get("appliesTo")
+                        unit = (cond.get("unit") or {}).get("ucumCode")
+                        ax = Axis(
+                            dimension_id=f"cond_{cid or q}",
+                            quantity=q,
+                            unit=None if unit in ("", "1") else unit,
+                            compound=cid,
+                            role="input",
                         )
+                        fixed[ax.key] = float(cond["value"])
+                        series_axes.setdefault(ax.key, ax)
 
                 rows: list[dict[str, Any]] = []
                 varying_keys: set[str] = set()
@@ -491,6 +590,8 @@ def resolve(
                         outputs=output_keys,
                         points=pd.DataFrame(rows),
                         composition_provenance=provenance,
+                        water_basis=water_basis,
+                        constraints=constraints,
                     )
                 )
 

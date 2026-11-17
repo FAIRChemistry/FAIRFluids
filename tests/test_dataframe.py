@@ -400,3 +400,223 @@ def test_vectorised_path_throughput_and_matches_legacy_values():
     assert len(slow) == 80_000
     assert fast["temperature [K]"].iloc[-1] == pytest.approx(slow["temperature [K]"].iloc[-1])
     assert elapsed < 2.0, f"80k-point assemble took {elapsed:.3f}s"
+
+
+# ---------------------------------------------------------------------------
+# v3.3: every value joins on dimensionID (D1)
+# ---------------------------------------------------------------------------
+
+
+def test_fixed_composition_joins_on_the_declared_axis():
+    """A molality axis has a unit, so the joined label carries it. The old
+    quantity heuristic produced an unsuffixed look-alike column instead."""
+    doc = _doc(
+        inputs=[
+            {"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}},
+            {"dimensionID": "b", "quantity": "molality", "appliesTo": "nacl",
+             "unit": {"ucumCode": "mol/kg"}},
+        ],
+        outputs=[_density_output()],
+        condition=[{
+            "conditionID": "c1",
+            "composition": {
+                "type": "molality",
+                "closure": "under_determined",
+                "entry": [{"compoundID": "nacl", "value": 0.5, "dimensionID": "b"}],
+            },
+        }],
+        points=[_point("dp1", 298.15, 1018.0), _point("dp2", 308.15, 1014.0)],
+    )
+    df = to_dataframe(doc)
+    assert "molality(nacl) [mol/kg]" in df.columns
+    assert "molality(nacl)" not in df.columns
+    assert df["molality(nacl) [mol/kg]"].tolist() == [0.5, 0.5]
+
+
+def test_fixed_composition_lands_in_the_phase_tagged_column():
+    doc = _doc(
+        inputs=[
+            {"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}},
+            {"dimensionID": "x_l", "quantity": "mole_fraction", "appliesTo": "water",
+             "phase": "liquid", "unit": {"ucumCode": "1"}},
+            {"dimensionID": "x_g", "quantity": "mole_fraction", "appliesTo": "water",
+             "phase": "gas", "unit": {"ucumCode": "1"}},
+        ],
+        outputs=[_density_output()],
+        condition=[{
+            "conditionID": "c1",
+            "composition": {
+                "type": "mole_fraction",
+                "closure": "under_determined",
+                "entry": [{"compoundID": "water", "value": 0.4, "dimensionID": "x_l"}],
+            },
+        }],
+        points=[_point("dp1", 298.15, 997.0)],
+    )
+    df = to_dataframe(doc)
+    assert df["mole_fraction(water)@liquid"].tolist() == [0.4]
+    assert "mole_fraction(water)" not in df.columns
+
+
+def test_unbound_composition_entry_keeps_the_old_label():
+    """Documents that declare no composition axis at all (the validator warns
+    with CMP007) must still produce the coordinate, not drop it."""
+    doc = _doc(
+        outputs=[_density_output()],
+        condition=[{
+            "conditionID": "c1",
+            "composition": {
+                "type": "mole_fraction",
+                "entry": [{"compoundID": "water", "value": 1.0}],
+            },
+        }],
+        points=[_point("dp1", 298.15, 997.0)],
+    )
+    df = to_dataframe(doc)
+    assert df["mole_fraction(water)"].tolist() == [1.0]
+
+
+# ---------------------------------------------------------------------------
+# v3.3: water basis, state constraint, molar basis, uncertainty budget
+# ---------------------------------------------------------------------------
+
+
+def test_water_basis_and_closure_are_columns():
+    doc = _doc(
+        outputs=[_density_output()],
+        condition=[{
+            "conditionID": "c1",
+            "composition": {
+                "type": "mole_fraction",
+                "closure": "complete",
+                "waterBasis": "water_included",
+                "entry": [{"compoundID": "water", "value": 1.0}],
+            },
+        }],
+        points=[_point("dp1", 298.15, 997.0)],
+    )
+    df = to_dataframe(doc)
+    assert df["composition_water_basis"].tolist() == ["water_included"]
+    assert df["composition_closure"].tolist() == ["complete"]
+
+
+def test_saturation_constraint_is_named_not_numbered():
+    doc = _doc(
+        outputs=[_density_output()],
+        inputs=[
+            {"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}},
+            {"dimensionID": "p", "quantity": "pressure", "unit": {"ucumCode": "kPa"}},
+        ],
+        condition=[{"conditionID": "c1", "dimensionID": "p", "constraint": "saturation"}],
+        points=[_point("dp1", 298.15, 997.0)],
+    )
+    df = to_dataframe(doc)
+    assert df["state_constraint"].tolist() == ["pressure=saturation"]
+    # no fabricated pressure number
+    assert "pressure [kPa]" not in df.columns or df["pressure [kPa]"].isna().all()
+    long = to_dataframe(doc, format="long")
+    cond = long.loc[long["role"] == "condition"].iloc[0]
+    assert cond["state_constraint"] == "saturation"
+    assert pd.isna(cond["value"])
+
+
+def test_molar_basis_and_derivation_live_in_axis_attrs():
+    doc = _doc(
+        outputs=[_density_output(
+            dimensionID="vexc",
+            quantity="excess_molar_volume",
+            unit={"ucumCode": "cm3/mol"},
+            derivationID="der-1",
+            molarBasis={
+                "description": "one mole of DES",
+                "constituent": [
+                    {"compoundID": "chcl", "stoichiometricCoefficient": 1.0},
+                    {"compoundID": "glycerol", "stoichiometricCoefficient": 2.0},
+                ],
+            },
+        )],
+        points=[{
+            "datapointID": "dp1",
+            "inputValue": [{"dimensionID": "T", "value": 298.15}],
+            "outputValue": [{"dimensionID": "vexc", "value": -0.21}],
+        }],
+    )
+    axes = to_dataframe(doc).attrs["axes"]
+    axis = axes["excess_molar_volume [cm3/mol]"]
+    assert axis["molar_basis"] == "chcl + 2 glycerol"
+    assert axis["derivation"] == "der-1"
+    assert axis["role"] == "output"
+
+
+def test_axis_attrs_follow_a_unit_conversion():
+    doc = _doc(outputs=[_density_output()], points=[_point("dp1", 298.15, 997.0)])
+    df = to_dataframe(doc, units={"temperature": "Cel"})
+    assert "temperature [Cel]" in df.columns
+    assert df.attrs["axes"]["temperature [Cel]"]["unit"] == "Cel"
+    assert "temperature [K]" not in df.attrs["axes"]
+
+
+def _budget_doc():
+    shared = {
+        "name": "composition",
+        "relativeValue": 0.001,
+        "correlationScope": "series",
+        "evaluationType": "type_b",
+    }
+    return _doc(
+        outputs=[
+            _density_output(uncertaintyComponent=[
+                shared,
+                {"name": "calibration", "value": 0.05, "correlationScope": "dataset"},
+            ]),
+            {"dimensionID": "eta", "quantity": "viscosity",
+             "unit": {"ucumCode": "mPa.s"},
+             "uncertaintyComponent": [shared]},
+        ],
+        points=[{
+            "datapointID": "dp1",
+            "inputValue": [{"dimensionID": "T", "value": 298.15}],
+            "outputValue": [
+                {"dimensionID": "rho", "value": 997.0},
+                {"dimensionID": "eta", "value": 0.89,
+                 "uncertainty": {"relativeValue": 0.02,
+                                 "type": "standard_uncertainty"}},
+            ],
+        }],
+    )
+
+
+def test_uncertainty_budget_is_a_table_with_the_correlation_key():
+    from fairfluids.viz import uncertainty_budget
+
+    budget = uncertainty_budget(_budget_doc())
+    assert len(budget) == 3
+    assert set(budget["datasetID"]) == {"ds1"}
+    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"]))
+    # one error source, same (name, scope) on both axes = correlated across them
+    assert ("rho", "composition", "series") in key
+    assert ("eta", "composition", "series") in key
+    assert ("rho", "calibration", "dataset") in key
+    rel = budget.loc[budget["name"] == "composition", "relative_value"].unique()
+    assert rel.tolist() == [0.001]
+
+
+def test_uncertainty_budget_is_empty_but_typed_without_components():
+    from fairfluids.viz import uncertainty_budget
+
+    budget = uncertainty_budget(
+        _doc(outputs=[_density_output()], points=[_point("dp1", 298.15, 997.0)])
+    )
+    assert budget.empty
+    assert "correlation_scope" in budget.columns
+
+
+def test_relative_uncertainty_becomes_an_error_bar_and_stays_relative():
+    doc = _budget_doc()
+    df = to_dataframe(doc)
+    # u_r * |x| = 0.02 * 0.89
+    assert df["viscosity [mPa.s] ±"].tolist() == pytest.approx([0.0178])
+    long = to_dataframe(doc, format="long")
+    eta = long.loc[long["quantity"] == "viscosity"].iloc[0]
+    assert eta["uncertainty"] == pytest.approx(0.0178)
+    assert eta["uncertainty_relative"] == 0.02

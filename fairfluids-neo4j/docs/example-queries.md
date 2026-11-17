@@ -19,7 +19,11 @@ canonical (lowercase, SI): temperature in `K`, pressure in `kPa`, viscosity in
 // Composition rides the SAME :AT axis as T and p (one query form for T/p/x)
 (:DataPoint)-[:AT {isFixed}]->(:StateValue {quantity:'mole_fraction'})
             -[:OF_COMPOUND]->(:Compound)                 // per-point, cross-document
-(:Series)-[:HAS_COMPOSITION {fraction}]->(:Compound)     // series-level constant, coarse filter
+(:Series)-[:HAS_COMPOSITION {fraction, closure, waterBasis}]->(:Compound)
+            // series-level constant, coarse filter. closure=UNDER_DETERMINED means a
+            // missing component is unknown, not absent; waterBasis=WATER_INCLUDED
+            // means KF water is in the fractions, so the numbers are not comparable
+            // with a nominal one.
 
 // Method — Rule 3: precedence resolved to a direct edge
 (:PropValue)-[:EFFECTIVE_METHOD]->(:Method)
@@ -33,6 +37,20 @@ canonical (lowercase, SI): temperature in `K`, pressure in `kPa`, viscosity in
 
 // Provenance (off the retrieval path) — Rule 2 / non-scalar conversions
 (:StateValue|:PropValue)-[:DERIVED_BY]->(:Derivation {operationType, operationName})
+
+// Provenance the document itself declares (v3.3): one Derivation node, referenced
+// from the column, the point, or the single value — most specific wins
+(:Document)-[:DECLARES_DERIVATION]->(:Derivation {derivationId, operationType,
+                                                  operationName, sourceDimension})
+(:Dimension)-[:DERIVED_BY]->(:Derivation)   // the whole column is computed
+(:DataPoint)-[:DERIVED_BY]->(:Derivation)   // the point is not primary
+(:StateValue|:PropValue)-[:DERIVED_BY]->(:Derivation)
+
+// v3.3 context that changes what a number means
+(:Dimension {molarBasis})   // JSON: the formula unit counted as one mole, so two
+                            // papers' molar volumes are comparable only if it matches
+(:Series {stateConstraint}) // e.g. ["pressure=saturation"]: the quantity is pinned by
+                            // a constraint, and no pressure number exists to store
 ```
 
 Key identifiers used below:

@@ -57,12 +57,7 @@ from fairfluids.core.lib import (
     WaterBasis,
 )
 from fairfluids.validation import Severity, validate
-from fairfluids.viz import to_dataframe
-
-PHASE4 = pytest.mark.xfail(
-    reason="DataFrame support lands in Phase 4 of Project 10", strict=False
-)
-
+from fairfluids.viz import to_dataframe, uncertainty_budget
 
 # ---------------------------------------------------------------------------
 # helpers
@@ -1084,21 +1079,67 @@ def test_s7_mixed_encoding_rejected():
 
 
 # ---------------------------------------------------------------------------
-# Stage 3 — DataFrame (Phase 4)
+# Stage 3 — DataFrame: can a consumer read back what the scenario encoded?
 # ---------------------------------------------------------------------------
 
 
-@PHASE4
-def test_s8_dataframe_pure_join():
+def test_s8_dataframe_pure_id_join():
     df = to_dataframe(scenario_8().model_dump(mode="json", exclude_none=True))
     assert len(df) == 3
-    # every row carries the condition-bound composition coordinates
-    for frac in (0.3333, 0.6667):
-        assert df.isin([frac]).any(axis=None)
-        assert (df.isin([frac]).any(axis=1)).all()
+    # the fixed composition sits in the columns the axes name, on every row
+    for label, value in (("mole_fraction(chcl)", 0.3333),
+                         ("mole_fraction(glycerol)", 0.6667)):
+        assert df[label].tolist() == [value] * 3
+    # the raw dimensionIDs never become columns
+    assert not {"x_chcl", "x_gly"} & set(df.columns)
 
 
-@PHASE4
+def test_s3_dataframe_carries_the_molar_basis():
+    axes = to_dataframe(
+        scenario_3().model_dump(mode="json", exclude_none=True)
+    ).attrs["axes"]
+    assert axes["excess_molar_volume [cm3/mol]"]["molar_basis"] == "chcl + 2 glycerol"
+
+
+def test_s4_dataframe_separates_the_two_water_bases():
+    df = to_dataframe(scenario_4().model_dump(mode="json", exclude_none=True))
+    assert set(df["composition_water_basis"]) == {"nominal", "water_included"}
+    # the two series are the same sample; only the basis tells them apart
+    assert df["composition_water_basis"].nunique() == 2
+
+
+def test_s5_dataframe_exposes_the_budget_and_the_relative_u():
+    doc = scenario_5().model_dump(mode="json", exclude_none=True)
+    budget = uncertainty_budget(doc)
+    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"]))
+    assert ("rho", "composition", "series") in key
+    assert ("eta", "composition", "series") in key  # one source, correlated across axes
+    assert ("rho", "calibration", "dataset") in key
+    long = to_dataframe(doc, format="long")
+    eta = long.loc[long["quantity"] == "viscosity"].iloc[0]
+    assert eta["uncertainty_relative"] == 0.02           # as reported
+    assert eta["uncertainty"] == pytest.approx(5.62)     # 0.02 * 281.0
+
+
+def test_s6_dataframe_flags_the_derived_column():
+    df = to_dataframe(scenario_6().model_dump(mode="json", exclude_none=True))
+    axes = df.attrs["axes"]
+    assert axes["excess_molar_volume [cm3/mol]"]["derivation"] == "der_vexc"
+    assert axes["density [kg/m3]"]["derivation"] is None
+    # the points themselves are primary — only the column is derived
+    assert not df["derived"].any()
+
+
+def test_s7_dataframe_keeps_phases_apart_and_names_the_constraint():
+    df = to_dataframe(scenario_7().model_dump(mode="json", exclude_none=True))
+    assert "mole_fraction(ethanol)@liquid" in df.columns
+    assert "mole_fraction(ethanol)@gas" in df.columns
+    sat = df.loc[df["state_constraint"].notna(), "state_constraint"].unique()
+    assert sat.tolist() == ["pressure=saturation"]
+    # the saturation series gets no invented pressure
+    assert df.loc[df["state_constraint"].notna(), "pressure [kPa]"].isna().all()
+
+
 @pytest.mark.parametrize(
     "builder",
     [scenario_1, scenario_2, scenario_3, scenario_4, scenario_5, scenario_6, scenario_7],

@@ -269,3 +269,70 @@ def test_fluid_identity_and_property_table_across_two_documents():
             """
         )
         assert {row["status"] for row in cookbook_review} == {"auto_validated"}
+
+
+def test_v33_document_loads_with_its_composition_and_derivation():
+    """Smoke load of a v3.3 document: the declared-and-bound composition axes
+    reach the graph as :AT edges, and the hoisted Derivation keeps one node
+    with an edge from the column, the point and the single value."""
+    from test_projection_v33 import v33_document
+
+    config = _config_or_skip()
+    document = v33_document("v33-integration-test")
+    document["curation"] = {"reviewStatus": "auto_validated"}
+    with Neo4jConnection(config) as connection:
+        loader = Neo4jLoader(config, connection)
+        loader.load(document)
+
+        counts = connection.query(
+            """
+            MATCH (:Document {documentId: $docId})-[:HAS_DATASET]->(:DataSet)
+                  -[:HAS_SERIES]->(s:Series)-[:HAS_POINT]->(dp:DataPoint)
+            OPTIONAL MATCH (dp)-[:AT]->(sv:StateValue {quantity: 'mole_fraction'})
+            OPTIONAL MATCH (s)-[comp:HAS_COMPOSITION]->(:Compound)
+            RETURN count(DISTINCT dp) AS points,
+                   count(DISTINCT sv) AS fractions,
+                   count(DISTINCT comp) AS compositionEdges
+            """,
+            {"docId": document["documentID"]},
+        )[0]
+        assert counts == {"points": 2, "fractions": 4, "compositionEdges": 4}
+
+        derivation = connection.query(
+            """
+            MATCH (doc:Document {documentId: $docId})
+                  -[:DECLARES_DERIVATION]->(d:Derivation)
+            OPTIONAL MATCH (dim:Dimension)-[:DERIVED_BY]->(d)
+            OPTIONAL MATCH (dp:DataPoint)-[:DERIVED_BY]->(d)
+            OPTIONAL MATCH (pv:PropValue)-[:DERIVED_BY]->(d)
+            RETURN d.derivationId AS derivationId,
+                   d.sourceDimension AS sourceDimension,
+                   collect(DISTINCT dim.dimensionId) AS dimensions,
+                   collect(DISTINCT dp.datapointId) AS datapoints,
+                   collect(DISTINCT pv.dimensionId) AS values
+            """,
+            {"docId": document["documentID"]},
+        )
+        assert len(derivation) == 1
+        row = derivation[0]
+        assert row["derivationId"] == "der-excess"
+        assert row["sourceDimension"] == ["eta"]
+        assert row["dimensions"] == ["eta"]
+        assert row["datapoints"] == ["p1"]
+        assert row["values"] == ["eta"]
+
+        basis = connection.query(
+            """
+            MATCH (d:Dimension {docId: $docId, dimensionId: 'eta'})
+            RETURN d.molarBasis AS molarBasis
+            """,
+            {"docId": document["documentID"]},
+        )[0]["molarBasis"]
+        assert "stoichiometricCoefficient" in basis
+
+        # Unloading owns the hoisted Derivation too, so nothing is orphaned.
+        loader.unload(document["documentID"])
+        assert connection.query(
+            "MATCH (d:Derivation {docId: $docId}) RETURN count(d) AS n",
+            {"docId": document["documentID"]},
+        )[0] == {"n": 0}

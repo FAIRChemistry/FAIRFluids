@@ -1,0 +1,221 @@
+"""Projection of FAIRFluids v3.3 documents.
+
+v3.3 declares composition axes even when the composition is fixed (D1), hoists
+Derivation to the document (D8), and adds the molar basis (D9), the water basis
+(D10) and the saturation constraint (D11). The projection has to read all of
+that: a fixed composition is still fixed, and provenance keeps its node.
+"""
+
+import json
+
+import pytest
+from fairfluids_neo4j.input_adapter import DocumentIR
+from fairfluids_neo4j.projection import ProjectionError, project_document
+from pydantic import ValidationError
+from test_projection import example_document
+
+
+def v33_document(document_id: str = "doc-33") -> dict:
+    """The example document, migrated to v3.3: composition axes declared and
+    bound, a hoisted derivation referenced from all three levels."""
+    document = example_document(document_id)
+    document["version"] = "3.3"
+    document["derivation"] = [
+        {
+            "derivationID": "der-excess",
+            "operationType": "calculation",
+            "operationName": "excess_from_density",
+            "description": "V^E computed from rho via eq. 2",
+            "sourceDimension": ["eta"],
+        }
+    ]
+    space = document["stateSpace"][0]
+    space["inputDimension"] += [
+        {
+            "dimensionID": "x_fluid",
+            "axisIndex": 2,
+            "quantity": "mole_fraction",
+            "appliesTo": "fluid",
+            "unit": {"ucumCode": "1"},
+        },
+        {
+            "dimensionID": "x_water",
+            "axisIndex": 3,
+            "quantity": "mole_fraction",
+            "appliesTo": "water",
+            "unit": {"ucumCode": "1"},
+        },
+    ]
+    space["outputDimension"][0]["derivationID"] = "der-excess"
+    space["outputDimension"][0]["molarBasis"] = {
+        "description": "one mole of the pseudo-component",
+        "constituent": [
+            {"compoundID": "fluid", "stoichiometricCoefficient": 1.0},
+            {"compoundID": "water", "stoichiometricCoefficient": 2.0},
+        ],
+    }
+
+    series = document["dataset"][0]["series"]
+    # the isobar binds only its own component's axis (implied water)
+    series[0]["condition"][1]["composition"]["entry"][0]["dimensionID"] = "x_fluid"
+    series[0]["condition"][1]["composition"]["closure"] = "complete"
+    series[0]["condition"][1]["composition"]["waterBasis"] = "water_included"
+    series[0]["datapoint"][0]["derivationID"] = "der-excess"
+    # the isotherm binds both, and marks one value derived
+    isotherm_entries = series[1]["condition"][1]["composition"]["entry"]
+    isotherm_entries[0]["dimensionID"] = "x_fluid"
+    isotherm_entries[1]["dimensionID"] = "x_water"
+    series[1]["datapoint"][0]["outputValue"][0]["derivationID"] = "der-excess"
+    return document
+
+
+def test_declared_and_bound_composition_axes_are_not_a_scan():
+    projection = project_document(v33_document())
+    # the fixed composition still reaches every DataPoint as :AT edges
+    by_point: dict[str, dict] = {}
+    for row in projection.composition_state_values:
+        by_point.setdefault(row["datapointId"], {})[row["props"]["appliesTo"]] = row
+    assert set(by_point) == {"p1", "p2"}
+    for point in ("p1", "p2"):
+        assert set(by_point[point]) == {"fluid", "water"}
+        assert all(row["isFixed"] is True for row in by_point[point].values())
+    # ... and as a series-level HAS_COMPOSITION edge, which a scan would not get
+    assert len(projection.series_composition) == 4
+
+
+def test_composition_axes_never_become_raw_state_values():
+    projection = project_document(v33_document())
+    assert all(
+        row["props"]["quantity"] != "mole_fraction" for row in projection.state_values
+    )
+
+
+def test_closure_and_water_basis_travel_with_the_composition_edge():
+    projection = project_document(v33_document())
+    by_series: dict[str, dict] = {
+        row["seriesKey"]: row for row in projection.series_composition
+    }
+    isobar = next(row for key, row in by_series.items() if key.endswith("isobar"))
+    assert isobar["closure"] == "complete"
+    assert isobar["waterBasis"] == "water_included"
+    isotherm = next(row for key, row in by_series.items() if key.endswith("isotherm"))
+    assert isotherm["waterBasis"] is None  # nominal is the default, not a claim
+
+
+def test_a_scanned_axis_beside_an_unbound_condition_is_still_a_conflict():
+    document = v33_document()
+    series = document["dataset"][0]["series"][0]
+    # take the binding away and scan the axis per point instead
+    del series["condition"][1]["composition"]["entry"][0]["dimensionID"]
+    series["datapoint"][0]["inputValue"].append(
+        {"dimensionID": "x_fluid", "value": 0.4}
+    )
+    with pytest.raises(ProjectionError, match="scanned composition dimensions"):
+        project_document(document)
+
+
+def test_an_axis_that_is_bound_and_valued_is_rejected():
+    document = v33_document()
+    series = document["dataset"][0]["series"][0]
+    series["datapoint"][0]["inputValue"].append(
+        {"dimensionID": "x_fluid", "value": 0.4}
+    )
+    with pytest.raises(ProjectionError, match="fixes and varies"):
+        project_document(document)
+
+
+def test_a_sibling_series_may_leave_a_composition_axis_unused():
+    """Series of one dataset share a state space: a pure-component series binds
+    no axis for the other component and must still project."""
+    document = v33_document()
+    series = document["dataset"][0]["series"][1]
+    series["condition"][1]["composition"] = {
+        "compositionID": "c-pure",
+        "type": "mole_fraction",
+        "entry": [{"compoundID": "water", "value": 1.0, "dimensionID": "x_water"}],
+    }
+    projection = project_document(document)
+    assert projection.counts()["composition_state_values"] == 3
+
+
+def test_the_hoisted_derivation_is_one_node_with_three_kinds_of_edge():
+    projection = project_document(v33_document())
+    assert len(projection.derivations) == 1
+    node = projection.derivations[0]
+    assert node["derivationKey"] == "derivation:doc-33:der-excess"
+    assert node["operationName"] == "excess_from_density"
+    assert node["sourceDimension"] == ["eta"]
+
+    assert [row["derivationKey"] for row in projection.dimension_derivations] == [
+        node["derivationKey"]
+    ]
+    assert projection.dimension_derivations[0]["dimensionKey"].endswith("|eta")
+    assert projection.datapoint_derivations == [
+        {
+            "docId": "doc-33",
+            "seriesId": "isobar",
+            "datapointId": "p1",
+            "derivationKey": node["derivationKey"],
+        }
+    ]
+    assert projection.value_derivations == [
+        {
+            "valueKey": "prop:doc-33:isotherm:p2:eta",
+            "derivationKey": node["derivationKey"],
+        }
+    ]
+
+
+def test_molar_basis_is_kept_verbatim_on_the_dimension():
+    projection = project_document(v33_document())
+    row = next(
+        row for row in projection.output_dimensions if row["dimensionId"] == "eta"
+    )
+    basis = json.loads(row["molarBasis"])
+    assert [c["compoundID"] for c in basis["constituent"]] == ["fluid", "water"]
+    assert basis["constituent"][1]["stoichiometricCoefficient"] == 2.0
+    # an axis without one claims nothing
+    temperature = next(
+        row for row in projection.input_dimensions if row["dimensionId"] == "T"
+    )
+    assert temperature["molarBasis"] is None
+
+
+def test_a_saturation_condition_pins_a_quantity_without_a_number():
+    document = v33_document()
+    series = document["dataset"][0]["series"][1]
+    series["condition"].append(
+        {"conditionID": "sat", "quantity": "pressure", "constraint": "saturation"}
+    )
+    projection = project_document(document)
+    rows = {row["seriesId"]: row for row in projection.series}
+    assert rows["isotherm"]["stateConstraint"] == ["pressure=saturation"]
+    assert rows["isobar"]["stateConstraint"] == []
+    # no pressure StateValue was invented for the constrained series
+    pressures = [
+        row
+        for row in projection.state_values
+        if row["props"]["quantity"] == "pressure" and row["seriesId"] == "isotherm"
+    ]
+    assert len(pressures) == 1  # the one the series actually reports per point
+
+
+def test_a_condition_with_two_forms_is_rejected():
+    document = v33_document()
+    document["dataset"][0]["series"][1]["condition"].append(
+        {
+            "conditionID": "both",
+            "quantity": "pressure",
+            "value": 1.0,
+            "constraint": "saturation",
+        }
+    )
+    with pytest.raises(ValidationError, match="several forms at once"):
+        DocumentIR.model_validate(document)
+
+
+def test_a_dangling_derivation_reference_is_rejected():
+    document = v33_document()
+    document["dataset"][0]["series"][0]["datapoint"][0]["derivationID"] = "nope"
+    with pytest.raises(ValidationError, match="unknown derivation"):
+        DocumentIR.model_validate(document)
