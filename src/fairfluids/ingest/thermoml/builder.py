@@ -32,6 +32,7 @@ from collections import Counter, OrderedDict
 from datetime import date
 from typing import Any, Optional
 
+from fairfluids.core.composition_axes import declare_composition_axes
 from fairfluids.core.lib import (
     Author,
     Citation,
@@ -74,7 +75,7 @@ from .parser import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "3.2"
+SCHEMA_VERSION = "3.3"
 
 # Composition is pinned per-Series (one sample lineage) and canonicalised to a
 # mole-fraction ``Composition`` object — it is NOT a state-space dimension.
@@ -163,10 +164,70 @@ def _parse_authors(author_text: str) -> list[Author]:
     return authors
 
 
-def _uncertainty(value: Optional[float]) -> Optional[Uncertainty]:
+def _uncertainty(
+    value: Optional[float],
+    kind: Optional[str] = None,
+    decl: Optional[Any] = None,
+) -> Optional[Uncertainty]:
+    """Map a ThermoML uncertainty magnitude to a GUM-typed ``Uncertainty``.
+
+    The magnitude alone does not say what it is. ThermoML's *combined expanded*
+    value is k·u_c, and the coverage that pins it sits in the Property-level
+    declaration (``nCombUncertLevOfConfid``) — so a 95 %-expanded value becomes
+    a coverage interval with its probability, not a k = 1 standard uncertainty.
+    Nothing is invented: where the source states no coverage at all, the value
+    stays typed as expanded with that gap recorded in ``source``.
+    """
     if value is None:
         return None
-    return Uncertainty(value=value, type=UncertaintyType.STANDARD_UNCERTAINTY)
+
+    level = getattr(decl, "level_of_confidence", None) if decl is not None else None
+    method = getattr(decl, "eval_method", None) if decl is not None else None
+    note = f"ThermoML {kind or 'standard'} uncertainty"
+    if method:
+        note += f" ({method})"
+
+    if kind == "combined_expanded":
+        if level is not None and 0 < float(level) < 100:
+            return Uncertainty(
+                value=value,
+                type=UncertaintyType.CONFIDENCE_INTERVAL,
+                coverageProbability=float(level) / 100.0,
+                source=f"{note}, level of confidence {level:g} %",
+            )
+        return Uncertainty(
+            value=value,
+            type=UncertaintyType.EXPANDED_UNCERTAINTY,
+            source=f"{note}; source states no coverage factor or probability",
+        )
+    if kind == "combined_standard":
+        return Uncertainty(
+            value=value,
+            type=UncertaintyType.COMBINED_STANDARD_UNCERTAINTY,
+            source=note,
+        )
+    return Uncertainty(
+        value=value, type=UncertaintyType.STANDARD_UNCERTAINTY, source=note
+    )
+
+
+def _uncert_decl(prop: Optional[Any], pv: Any) -> Optional[Any]:
+    """The Property-level uncertainty declaration a PropertyValue refers to.
+
+    Matched on ``nCombUncertAssessNum``; a single unnumbered declaration is
+    taken as the one in force, which is how most files are written.
+    """
+    if prop is None:
+        return None
+    decls = getattr(prop, "uncertainty_declaration", None) or []
+    if not decls:
+        return None
+    num = getattr(pv, "uncertainty_assess_num", None)
+    if num is not None:
+        for d in decls:
+            if d.assess_num == num:
+                return d
+    return decls[0] if len(decls) == 1 else None
 
 
 # ---------------------------------------------------------------------------
@@ -508,20 +569,23 @@ class _Builder:
             )
             return
 
+        # Series first: the composition coordinates of the signature are only
+        # known once the compositions are resolved (v3.3 D1).
+        ds_id = f"dataset_{len(self.datasets) + 1}"
+        series = self._build_series(
+            ds, ds_id, state_var_dim, comp_var, comp_con,
+            ratio_var, ratio_con, con_dim, prop_dim,
+        )
+        comp_dims = declare_composition_axes(series, axis)
+
         ss_id = f"statespace_{len(self.state_spaces) + 1}"
         self.state_spaces.append(
             StateSpace(
                 stateSpaceID=ss_id,
                 name=self._state_space_name(input_dims, output_dims),
-                inputDimension=input_dims,
+                inputDimension=input_dims + comp_dims,
                 outputDimension=output_dims,
             )
-        )
-
-        ds_id = f"dataset_{len(self.datasets) + 1}"
-        series = self._build_series(
-            ds, ds_id, state_var_dim, comp_var, comp_con,
-            ratio_var, ratio_con, con_dim, prop_dim,
         )
         self.datasets.append(
             DataSet(
@@ -629,6 +693,7 @@ class _Builder:
 
         series: list[Series] = []
         for si, rows in enumerate(groups.values(), 1):
+            series_id = f"{ds_id}_series_{si}"
             comp_conditions = self._composition_condition(
                 components, comp_var, comp_con, ratio_var, ratio_con,
                 solvent_ids, rows[0][1], molar_masses,
@@ -636,13 +701,13 @@ class _Builder:
             if comp_conditions is None:
                 continue  # composition not resolvable to mole fractions — drop series
             datapoints = self._build_datapoints_for_rows(
-                ds, rows, state_var_dim, prop_dim
+                ds, rows, state_var_dim, prop_dim, series_id
             )
             if not datapoints:
                 continue
             series.append(
                 Series(
-                    seriesID=f"{ds_id}_series_{si}",
+                    seriesID=series_id,
                     condition=base_conditions + comp_conditions,
                     datapoint=datapoints,
                 )
@@ -1146,7 +1211,9 @@ class _Builder:
         rows: list[tuple[int, Any]],
         state_var_dim: dict[int, str],
         prop_dim: dict[int, str],
+        series_id: str,
     ) -> list[DataPoint]:
+        prop_by_num = {p.prop_number: p for p in ds.properties}
         datapoints: list[DataPoint] = []
         for i, nv in rows:
             input_values: list[DimensionValue] = []
@@ -1158,7 +1225,7 @@ class _Builder:
                     DimensionValue(
                         dimensionID=dim_id,
                         value=vv.value,
-                        uncertainty=_uncertainty(vv.uncertainty),
+                        uncertainty=_uncertainty(vv.uncertainty),  # var: always std
                     )
                 )
 
@@ -1171,7 +1238,11 @@ class _Builder:
                     DimensionValue(
                         dimensionID=dim_id,
                         value=pv.value,
-                        uncertainty=_uncertainty(pv.uncertainty),
+                        uncertainty=_uncertainty(
+                            pv.uncertainty,
+                            pv.uncertainty_kind,
+                            _uncert_decl(prop_by_num.get(pv.prop_number), pv),
+                        ),
                     )
                 )
 
@@ -1180,7 +1251,10 @@ class _Builder:
 
             datapoints.append(
                 DataPoint(
-                    datapointID=f"{ds.dataset_number}_dp_{i}",
+                    # Document-unique and Identifier-pattern valid (v3.3 D2):
+                    # the old "<n>_dp_<i>" was series-local AND started with a
+                    # digit, which the Identifier pattern forbids.
+                    datapointID=f"{series_id}_p{i}",
                     inputValue=input_values,
                     outputValue=output_values,
                 )

@@ -116,7 +116,10 @@ interpreter or on `PATH`.
 
 | tool | what it does |
 |---|---|
-| `ingest_pdf` | MinerU parses the PDF into markdown + one CSV per table |
+| `ingest_pdf` | MinerU parses the PDF into markdown + one CSV per table (`pdf_base64` if the file is not on this machine) |
+| `find_pdf` | search this host for a PDF by filename fragment, title word or year |
+| `ingest_doi` | fetch an *open-access* paper by DOI (Crossref + Unpaywall); closed articles stay local |
+| `ingest_table_file` | register a CSV or Excel file as tables, without MinerU |
 | `register_parsed` | same, from a MinerU content list produced elsewhere |
 | `list_sources` / `drop_source` | which files this paper is made of |
 | `mark_source_no_data` | record that a file holds nothing to ingest, and why |
@@ -219,6 +222,26 @@ a running head repeats on every page, and eight copies only dilute the text.
 Reference lists (a `list` block, whose text sits in `list_items`, not `text`)
 and figure captions (a `chart` block) were being dropped the same way, and are
 now kept in place.
+
+### Getting the file in
+
+The server reads files on the machine it runs on. An agent in a sandbox does
+not share that disk, which is why `ingest_pdf("/mnt/user-data/uploads/…")`
+returns a structured miss (host, cwd, nearby files) rather than a bare "not
+found". Three other ways in:
+
+- `find_pdf("sharma 2022")` searches `FAIRFLUIDS_PDF_ROOTS` (cwd, `~/Downloads`,
+  `~/Zotero/storage`, `./papers` by default) and returns paths as this host sees
+  them.
+- `ingest_pdf(pdf_base64=…)` writes the bytes here and parses that, for an agent
+  that can see the file but cannot name a path on the server.
+- `ingest_doi("10.1016/…")` asks Crossref for the citation and Unpaywall for a
+  free PDF. Publisher pages are never scraped: a closed article has to be
+  brought in as a local file. This is the one ingest path that leaves the
+  machine — `ingest_pdf` still promises that nothing does.
+
+Supporting information that arrives as `.xlsx` or `.csv` goes through
+`ingest_table_file`, not MinerU: the file already is a table.
 
 ### Word supporting information
 

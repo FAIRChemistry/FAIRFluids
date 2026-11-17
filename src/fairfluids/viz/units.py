@@ -291,11 +291,13 @@ def _canonicalize_dataframe(df: Any, *, table: Optional[Mapping[str, str]] = Non
     :func:`viz.convert_units`, so it shares the plotting path's conversion and is
     likewise idempotent (a second call finds every column already canonical).
     """
-    from . import convert_units  # local import: convert_units lives in viz/__init__
+    from .dataframe import convert_units  # local: convert_units lives next to to_dataframe
 
     mapping: dict[str, str] = {}
     for col in df.columns:
-        if not isinstance(col, str) or col.endswith("±") or " [" not in col or not col.endswith("]"):
+        if not isinstance(col, str) or col.endswith((" ±", " -", " +", " limit", "±")):
+            continue
+        if " [" not in col or not col.endswith("]"):
             continue
         qname, ucum = col[:-1].split(" [", 1)
         base = qname.split("(", 1)[0].strip()

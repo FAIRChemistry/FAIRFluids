@@ -1,6 +1,6 @@
 """Check that the generated schema still matches the Markdown spec.
 
-``src/fairfluids/core/lib.py`` is generated from ``specifications/model3.2.md``
+``src/fairfluids/core/lib.py`` is generated from ``specifications/model3.3.md``
 by md-models. This script regenerates it into a temporary file and compares.
 
 md-models emits the JSON-LD ``@context`` dictionaries in **non-deterministic
@@ -27,7 +27,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = ROOT / "specifications" / "model3.2.md"
+SPEC = ROOT / "specifications" / "model3.3.md"
 TARGET = ROOT / "src" / "fairfluids" / "core" / "lib.py"
 
 #: A plain ``"key": "value",`` entry of a JSON-LD ``@context`` dictionary.

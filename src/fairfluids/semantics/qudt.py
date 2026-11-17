@@ -13,7 +13,7 @@ Two ways to use it, mirroring the two binding points:
   into a document's root ``@context`` and optionally stamps QUDT unit / PubChem
   compound ``@id``s onto the nodes.
 * **At the source** (md-models): the same prefixes + attribute ``Term:``
-  annotations live in ``specifications/model3.2.md`` so md-models bakes them into
+  annotations live in ``specifications/model3.3.md`` so md-models bakes them into
   the generated ``@context``. The *per-value* crosswalk below (``density`` ->
   QUDT ``Density``) is value-level and stays here, because md-models term
   annotations bind *properties*, not individual enum values.

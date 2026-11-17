@@ -80,9 +80,21 @@ def base_doc() -> dict:
 
 
 def with_composition(doc: dict, entries, *, ctype="mole_fraction", closure=None) -> dict:
+    """Fixed composition in v3.3 form (D1): one declared input axis per entry
+    compound, each entry bound to its axis via ``dimensionID``."""
     comp = {"compositionID": "comp1", "type": ctype, "entry": entries}
     if closure is not None:
         comp["closure"] = closure
+    dims = doc["stateSpace"][0]["inputDimension"]
+    declared = {d.get("appliesTo") for d in dims}
+    for entry in entries:
+        cpid = entry.get("compoundID")
+        if cpid is None:
+            continue
+        entry.setdefault("dimensionID", f"x_{cpid}")
+        if cpid not in declared:
+            dims.append(dim(f"x_{cpid}", ctype, appliesTo=cpid))
+            declared.add(cpid)
     doc["dataset"][0]["series"][0]["condition"] = [
         {"conditionID": "c1", "composition": comp}
     ]
@@ -361,6 +373,34 @@ def _two_series(doc: dict, first: list[str], second: list[str]) -> dict:
     return doc
 
 
+def _add_series(doc: dict, members: list[str]) -> dict:
+    """Append one more equimolar sample to the dataset's series."""
+    series = doc["dataset"][0]["series"]
+    value = round(1 / len(members), 6)
+    n = len(series) + 1
+    series.append(
+        {
+            "seriesID": f"s{n}",
+            "condition": [
+                {
+                    "conditionID": "c1",
+                    "composition": {
+                        "type": "mole_fraction",
+                        "entry": [{"compoundID": c, "value": value} for c in members],
+                    },
+                }
+            ],
+            "datapoint": [
+                {
+                    "datapointID": f"p{n}",
+                    "outputValue": [{"dimensionID": "rho", "value": 1.0}],
+                }
+            ],
+        }
+    )
+    return doc
+
+
 def test_cmp005_several_mixtures_under_one_system():
     # What a table of three eutectic solvents produces if they share a system:
     # one membership over all their compounds, naming a mixture nobody prepared.
@@ -373,7 +413,7 @@ def test_cmp005_several_mixtures_under_one_system():
     assert "CMP005" in codes(report)
     issue = by_code(report, "CMP005")[0]
     assert issue.severity is Severity.WARNING
-    assert "neither contained in the other" in issue.message
+    assert "no measured mixture contains all the others" in issue.message
 
 
 def test_cmp005_allows_a_component_absent_from_some_samples():
@@ -383,6 +423,21 @@ def test_cmp005_allows_a_component_absent_from_some_samples():
     doc["compound"].append({"compoundID": "glycerol"})
     doc["system"][0]["component"].append({"compoundID": "glycerol"})
     _two_series(doc, ["water", "urea"], ["water", "urea", "glycerol"])
+
+    assert "CMP005" not in codes(validate(doc))
+
+
+def test_cmp005_allows_a_mixture_measured_with_its_edges():
+    """A ternary study that also measures its binary edges: the memberships are
+    pairwise incomparable, but the ternary contains them all, so it is one
+    mixture sampled across its simplex (found by a corpus sweep — LiCl/ZnCl2/
+    water, J. Fluid Phase Equilib.)."""
+    doc = base_doc()
+    doc["compound"].append({"compoundID": "glycerol"})
+    doc["system"][0]["component"].append({"compoundID": "glycerol"})
+    _two_series(doc, ["water", "urea"], ["water", "glycerol"])
+    # add the full ternary, which contains both binaries
+    _add_series(doc, ["water", "urea", "glycerol"])
 
     assert "CMP005" not in codes(validate(doc))
 
@@ -398,13 +453,7 @@ def test_cmp005_is_silent_without_composition():
 
 def test_ref005_unresolved_derivation_source():
     doc = base_doc()
-    doc["dataset"][0]["series"][0]["datapoint"] = [
-        {
-            "datapointID": "p1",
-            "outputValue": [{"dimensionID": "rho", "value": 1.0}],
-            "derivation": {"derivationID": "d", "sourceSeries": "ghost_series"},
-        }
-    ]
+    doc["derivation"] = [{"derivationID": "d", "sourceSeries": "ghost_series"}]
     report = validate(doc)
     assert "REF005" in codes(report)
 
@@ -438,13 +487,7 @@ def test_ref005_list_sources_report_only_the_bad_entry():
 def test_ref005_fitted_model_reference_resolves():
     doc = base_doc()
     doc["dataset"][0]["fittedModel"] = [{"modelID": "m_vft"}]
-    doc["dataset"][0]["series"][0]["datapoint"] = [
-        {
-            "datapointID": "p1",
-            "outputValue": [{"dimensionID": "rho", "value": 1.0}],
-            "derivation": {"derivationID": "d", "sourceFittedModel": ["m_vft"]},
-        }
-    ]
+    doc["derivation"] = [{"derivationID": "d", "sourceFittedModel": ["m_vft"]}]
     assert "REF005" not in codes(validate(doc))
 
 
@@ -568,16 +611,38 @@ def test_uni002_unmapped_ucum_is_warning():
     assert uni and uni[0].severity is Severity.WARNING
 
 
-def test_unc001_expanded_without_coverage_factor():
-    doc = base_doc()
+def _with_uncertainty(doc: dict, unc: dict) -> dict:
     doc["dataset"][0]["series"][0]["datapoint"] = [
         {"datapointID": "p1", "outputValue": [
-            {"dimensionID": "rho", "value": 1.0,
-             "uncertainty": {"value": 0.1, "type": "expanded_uncertainty"}}
+            {"dimensionID": "rho", "value": 1.0, "uncertainty": unc}
         ]}
     ]
-    report = validate(doc)
-    assert "UNC001" in codes(report)
+    return doc
+
+
+def test_unc001_expanded_without_any_coverage_is_a_warning():
+    """U = k*u_c with neither k nor p stated is an *incomplete* report, not an
+    inconsistent one — and every alternative encoding an ingest could choose
+    (relabel as standard, invent k = 2, drop it) loses more."""
+    report = validate(_with_uncertainty(
+        base_doc(), {"value": 0.1, "type": "expanded_uncertainty"}))
+    found = by_code(report, "UNC001")
+    assert found and found[0].severity is Severity.WARNING
+
+
+@pytest.mark.parametrize("pin", [{"coverageFactor": 2.0}, {"coverageProbability": 0.95}])
+def test_unc001_expanded_pinned_by_either_field(pin):
+    """Both k and p pin the interval; GUM allows reporting U with either."""
+    doc = _with_uncertainty(
+        base_doc(), {"value": 0.1, "type": "expanded_uncertainty", **pin})
+    assert "UNC001" not in codes(validate(doc))
+
+
+def test_unc001_interval_without_probability_stays_an_error():
+    report = validate(_with_uncertainty(
+        base_doc(), {"value": 0.1, "type": "confidence_interval"}))
+    found = by_code(report, "UNC001")
+    assert found and found[0].severity is Severity.ERROR
 
 
 def test_unc002_negative_value_and_asymmetric():
@@ -602,22 +667,16 @@ def test_unc002_negative_value_and_asymmetric():
 def test_prv001_derivation_missing_source():
     # operationType present (STR001's job); the defect is the absent source.
     doc = base_doc()
-    doc["dataset"][0]["series"][0]["datapoint"] = [
-        {"datapointID": "p1", "outputValue": [{"dimensionID": "rho", "value": 1.0}],
-         "derivation": {"derivationID": "d1", "operationType": "averaging"}}
-    ]
+    doc["derivation"] = [{"derivationID": "d1", "operationType": "averaging"}]
     report = validate(doc)
     assert "PRV001" in codes(report)
 
 
 def test_str001_owns_missing_operation_type():
     doc = base_doc()
-    doc["dataset"][0]["series"][0]["datapoint"] = [
-        {"datapointID": "p1", "outputValue": [{"dimensionID": "rho", "value": 1.0}],
-         "derivation": {"derivationID": "d1", "sourceSeries": ["se1"]}}  # no operationType
-    ]
+    doc["derivation"] = [{"derivationID": "d1", "sourceSeries": ["se1"]}]  # no operationType
     found = by_code(validate(doc), "STR001")
-    assert found and found[0].path.endswith("/derivation/operationType")
+    assert found and found[0].path.endswith("/derivation/0/operationType")
 
 
 # covariance is stored FLAT, row-major over the leading k parameters — a nested
@@ -739,3 +798,271 @@ def test_shipped_docs_error_free(fname):
         pytest.skip(f"{fname} not present")
     report = validate(path)
     assert report.ok(), [i.to_dict() for i in report.errors()]
+
+
+# ---------------------------------------------------------------------------
+# v3.3 rules (Project 10, Phase 2) — one positive and one targeted negative
+# per rule; the scenario gate (test_v33_scenarios) covers the integrated case.
+# ---------------------------------------------------------------------------
+
+
+def test_ref001_datapoint_ids_document_unique():
+    doc = base_doc()
+    doc["dataset"][0]["series"] = [
+        {"seriesID": "se1", "datapoint": [{"datapointID": "p1"}]},
+        {"seriesID": "se2", "datapoint": [{"datapointID": "p1"}]},  # collides doc-wide
+    ]
+    found = by_code(validate(doc), "REF001")
+    assert any(i.context["id"] == "p1" and i.context["scope"] == "datapoint" for i in found)
+
+    doc["dataset"][0]["series"][1]["datapoint"][0]["datapointID"] = "p2"
+    assert "REF001" not in codes(validate(doc))
+
+
+def test_ref004_molar_basis_constituent_resolves():
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"][0]["molarBasis"] = {
+        "constituent": [{"compoundID": "ghost", "stoichiometricCoefficient": 1.0}]
+    }
+    found = by_code(validate(doc), "REF004")
+    assert any("MolarBasisConstituent" in i.message for i in found)
+
+
+def test_ref006_derivation_refs():
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "ghost"
+    assert "REF006" in codes(validate(doc))
+
+    doc = base_doc()
+    doc["derivation"] = [
+        {"derivationID": "d1", "operationType": "other", "sourceDimension": ["nope"]}
+    ]
+    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "d1"
+    found = by_code(validate(doc), "REF006")
+    assert any(i.context.get("value") == "nope" for i in found)
+
+    doc["derivation"][0]["sourceDimension"] = ["T"]  # resolves in ss1
+    assert "REF006" not in codes(validate(doc))
+
+
+def test_ss006_atypical_role_is_advisory():
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"].append(
+        dim("x_out", "mole_fraction", appliesTo="water", phase="liquid")
+    )
+    found = by_code(validate(doc), "SS006")
+    assert found and all(i.severity is Severity.INFO for i in found)
+
+    doc["stateSpace"][0]["outputDimension"].append(dim("lam", "wavelength"))
+    found = by_code(validate(doc), "SS006")
+    assert any(i.severity is Severity.WARNING for i in found)  # param as output
+
+    assert "SS006" not in codes(validate(base_doc()))  # typical roles are silent
+
+
+def test_ss007_measurement_parameter_condition_must_bind():
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "quantity": "shear_rate", "value": 100.0,
+         "unit": {"ucumCode": "1/s"}}
+    ]
+    assert "SS007" in codes(validate(doc))
+
+    doc["stateSpace"][0]["inputDimension"].append(
+        {"dimensionID": "gdot", "quantity": "shear_rate", "unit": {"ucumCode": "1/s"}}
+    )
+    doc["dataset"][0]["series"][0]["condition"][0]["dimensionID"] = "gdot"
+    assert "SS007" not in codes(validate(doc))
+
+
+def test_ss008_molar_basis_placement():
+    basis = {"constituent": [{"compoundID": "water", "stoichiometricCoefficient": 2.0}]}
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"][0]["molarBasis"] = basis  # on density
+    found = by_code(validate(doc), "SS008")
+    assert found and found[0].severity is Severity.WARNING
+
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"].append(
+        dim("vexc", "excess_molar_volume", molarBasis=basis,
+            referenceState={"standardState": "pure liquids"})
+    )
+    assert "SS008" not in codes(validate(doc))
+
+    bad = {"constituent": [{"compoundID": "water", "stoichiometricCoefficient": 0}]}
+    doc["stateSpace"][0]["outputDimension"][1]["molarBasis"] = bad
+    found = by_code(validate(doc), "SS008")
+    assert found and found[0].severity is Severity.ERROR
+
+
+def test_cnd001_condition_forms():
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "quantity": "pressure", "value": 100.0,
+         "unit": {"ucumCode": "kPa"},
+         "composition": {"type": "mole_fraction",
+                         "entry": [{"compoundID": "water", "value": 1.0}]}}
+    ]
+    assert "CND001" in codes(validate(doc))
+
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "quantity": "pressure", "constraint": "saturation",
+         "value": 100.0, "unit": {"ucumCode": "kPa"}}
+    ]
+    assert "CND001" in codes(validate(doc))
+
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "quantity": "pressure", "value": 100.0}  # no unit
+    ]
+    assert "CND001" in codes(validate(doc))
+
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "quantity": "pressure", "constraint": "saturation"}
+    ]
+    assert "CND001" not in codes(validate(doc))
+
+
+def test_cnd002_phase_guard():
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1", "dimensionID": "T", "quantity": "temperature",
+         "value": 300.0, "unit": {"ucumCode": "K"}, "phase": "liquid"}
+    ]
+    assert "CND002" in codes(validate(doc))
+
+    doc["dataset"][0]["series"][0]["condition"][0].pop("dimensionID")
+    # SS001 no longer involved; phase on a plain scalar metadata condition is fine
+    assert "CND002" not in codes(validate(doc))
+
+
+def test_phs003_mixed_coexistence_encoding():
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"] = [
+        dim("x_l", "mole_fraction", appliesTo="water", phase="liquid"),
+        dim("y_v", "mole_fraction", appliesTo="water", phase="gas"),
+    ]
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {"datapointID": "p1", "phaseGroup": "eq1",
+         "outputValue": [{"dimensionID": "x_l", "value": 0.3},
+                         {"dimensionID": "y_v", "value": 0.6}]},
+    ]
+    assert "PHS003" in codes(validate(doc))
+
+    # single-phase members in a group are the legitimate phaseGroup encoding
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {"datapointID": "p1", "phaseGroup": "eq1",
+         "outputValue": [{"dimensionID": "x_l", "value": 0.3}]},
+        {"datapointID": "p2", "phaseGroup": "eq1",
+         "outputValue": [{"dimensionID": "y_v", "value": 0.6}]},
+    ]
+    assert "PHS003" not in codes(validate(doc))
+
+
+def test_cmp006_entry_binding():
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+    )
+    entry = doc["dataset"][0]["series"][0]["condition"][0]["composition"]["entry"][0]
+    entry["dimensionID"] = "ghost_axis"
+    assert "CMP006" in codes(validate(doc))
+
+    entry["dimensionID"] = "x_urea"  # wrong compound's axis
+    found = by_code(validate(doc), "CMP006")
+    assert any("bound to axis of" in i.message for i in found)
+
+
+def test_cmp007_signature_coverage():
+    # unbound although the axis is declared -> ERROR
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+    )
+    doc["dataset"][0]["series"][0]["condition"][0]["composition"]["entry"][0].pop(
+        "dimensionID"
+    )
+    found = by_code(validate(doc), "CMP007")
+    assert found and found[0].severity is Severity.ERROR
+
+    # no axis declared at all -> one aggregated WARNING on the dataset
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["condition"] = [
+        {"conditionID": "c1",
+         "composition": {"type": "mole_fraction",
+                         "entry": [{"compoundID": "water", "value": 0.6},
+                                   {"compoundID": "urea", "value": 0.4}]}}
+    ]
+    found = by_code(validate(doc), "CMP007")
+    assert len(found) == 1
+    assert found[0].severity is Severity.WARNING
+    assert found[0].path == "/dataset/0"
+
+    # fully bound -> silent
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+    )
+    assert "CMP007" not in codes(validate(doc))
+
+
+def test_unc002_one_magnitude_form():
+    doc = base_doc()
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {"datapointID": "p1",
+         "outputValue": [{"dimensionID": "rho", "value": 1000.0,
+                          "uncertainty": {"value": 0.1, "relativeValue": 0.01}}]}
+    ]
+    found = by_code(validate(doc), "UNC002")
+    assert any("several magnitude forms" in i.message for i in found)
+
+    doc["dataset"][0]["series"][0]["datapoint"][0]["outputValue"][0]["uncertainty"] = {
+        "relativeValue": 0.01
+    }
+    assert "UNC002" not in codes(validate(doc))
+
+
+def test_unc003_component_magnitude():
+    doc = base_doc()
+    comp = {"name": "calibration", "correlationScope": "dataset"}
+    doc["stateSpace"][0]["outputDimension"][0]["uncertaintyComponent"] = [comp]
+    assert "UNC003" in codes(validate(doc))  # neither value nor relativeValue
+
+    comp["value"] = 0.05
+    comp["relativeValue"] = 0.001
+    assert "UNC003" in codes(validate(doc))  # both
+
+    del comp["relativeValue"]
+    assert "UNC003" not in codes(validate(doc))
+
+
+def test_unc004_budget_consistency_info():
+    doc = base_doc()
+    doc["stateSpace"][0]["outputDimension"][0]["uncertaintyComponent"] = [
+        {"name": "calibration", "correlationScope": "dataset", "value": 0.5},
+    ]
+    doc["dataset"][0]["series"][0]["datapoint"] = [
+        {"datapointID": "p1",
+         "outputValue": [{"dimensionID": "rho", "value": 1000.0,
+                          "uncertainty": {"value": 0.1}}]}  # < budget 0.5
+    ]
+    found = by_code(validate(doc), "UNC004")
+    assert found and found[0].severity is Severity.INFO
+
+    doc["dataset"][0]["series"][0]["datapoint"][0]["outputValue"][0]["uncertainty"] = {
+        "value": 0.6
+    }
+    assert "UNC004" not in codes(validate(doc))
+
+
+def test_mth001_method_parameter_collision():
+    doc = base_doc()
+    doc["method"][0]["parameter"] = [{"name": "Shear rate", "value": "100"}]
+    doc["stateSpace"][0]["inputDimension"].append(
+        {"dimensionID": "gdot", "quantity": "shear_rate", "unit": {"ucumCode": "1/s"}}
+    )
+    found = by_code(validate(doc), "MTH001")
+    assert found and found[0].severity is Severity.WARNING
+    assert found[0].path == "/method/0/parameter/0"
+
+    doc["method"][0]["parameter"] = [{"name": "wavelength", "value": "589.3"}]
+    assert "MTH001" not in codes(validate(doc))  # wavelength is not a declared axis

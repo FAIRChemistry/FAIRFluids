@@ -22,6 +22,7 @@ from typing import Any, Optional, Union
 
 import pandas as pd
 
+from fairfluids.core.composition_axes import declare_composition_axes
 from fairfluids.core.lib import (
     Component,
     Composition,
@@ -49,6 +50,7 @@ from fairfluids.core.lib import (
     UnitDefinition,
 )
 from fairfluids.core.precision import rounding_budget
+from fairfluids.core.version import SCHEMA_VERSION
 
 from .layout import split_footnote_markers
 from .ratio import (
@@ -612,6 +614,12 @@ def build_document(
             software=spec.method.software,
         )
 
+    # Composition coordinates become declared axes, bound per entry (v3.3 D1),
+    # so the input vector assembles by ID join like every other coordinate.
+    state_space.inputDimension.extend(
+        declare_composition_axes(series_list, len(state_space.inputDimension))
+    )
+
     citation = None
     if spec.document.citation:
         from fairfluids.core.lib import Citation
@@ -624,7 +632,7 @@ def build_document(
 
     return FAIRFluidsDocument(
         documentID=spec.document.documentID,
-        version="3.2.1",
+        version=SCHEMA_VERSION,
         citation=citation,
         curation=_curation(source_path),
         compound=compounds,

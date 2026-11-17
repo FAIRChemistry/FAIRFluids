@@ -36,10 +36,31 @@ class RawVariableValue(BaseModel):
     uncertainty: Optional[float] = None
 
 
+class RawUncertaintyDeclaration(BaseModel):
+    """A Property-level ``CombinedUncertainty`` block.
+
+    ThermoML splits an uncertainty statement in two: the *declaration* sits on
+    the Property (evaluator, evaluation method, level of confidence) and the
+    *magnitudes* sit on each PropertyValue, linked by ``nCombUncertAssessNum``.
+    Reading only the magnitude loses the coverage statement — and silently
+    turns an expanded uncertainty into a standard one.
+    """
+
+    assess_num: Optional[int] = None
+    level_of_confidence: Optional[float] = None  # percent, as reported
+    eval_method: Optional[str] = None
+    evaluator: Optional[str] = None
+
+
 class RawPropertyValue(BaseModel):
     prop_number: int
     value: float
     uncertainty: Optional[float] = None
+    #: Which ThermoML uncertainty the magnitude came from: ``combined_standard``,
+    #: ``combined_expanded`` or ``standard``. Decides the GUM type downstream.
+    uncertainty_kind: Optional[str] = None
+    #: ``nCombUncertAssessNum`` linking to the Property-level declaration.
+    uncertainty_assess_num: Optional[int] = None
 
 
 class RawNumValue(BaseModel):
@@ -66,6 +87,10 @@ class RawProperty(BaseModel):
     # ThermoML ePropPhase (e.g. "Liquid", "Gas").
     phase: Optional[str] = None
     solvent_refs: List[int] = Field(default_factory=list)
+    #: Property-level CombinedUncertainty declarations, by assessment number.
+    uncertainty_declaration: List[RawUncertaintyDeclaration] = Field(
+        default_factory=list
+    )
 
 
 class RawConstraint(BaseModel):
@@ -314,9 +339,27 @@ def _parse_properties(pom: ET.Element) -> List[RawProperty]:
                 group_name=group_name,
                 phase=phase,
                 solvent_refs=_parse_solvent_refs(prop),
+                uncertainty_declaration=_parse_uncertainty_declarations(prop),
             )
         )
     return result
+
+
+def _parse_uncertainty_declarations(
+    prop: ET.Element,
+) -> List[RawUncertaintyDeclaration]:
+    """Property-level ``CombinedUncertainty`` blocks (coverage statement)."""
+    out: List[RawUncertaintyDeclaration] = []
+    for cu in prop.findall(_t("CombinedUncertainty")):
+        out.append(
+            RawUncertaintyDeclaration(
+                assess_num=_int(cu.find(_t("nCombUncertAssessNum"))),
+                level_of_confidence=_float(cu.find(_t("nCombUncertLevOfConfid"))),
+                eval_method=_text(cu.find(_t("eCombUncertEvalMethod"))),
+                evaluator=_text(cu.find(_t("sCombUncertEvaluator"))),
+            )
+        )
+    return out
 
 
 def _extract_property_method_id(
@@ -452,11 +495,14 @@ def _parse_num_values(pom: ET.Element) -> List[RawNumValue]:
             pn = _int(pv.find(_t("nPropNumber")))
             val = _float(pv.find(_t("nPropValue")))
             if pn is not None and val is not None:
+                unc, kind, assess = _extract_prop_uncertainty(pv)
                 prop_vals.append(
                     RawPropertyValue(
                         prop_number=pn,
                         value=val,
-                        uncertainty=_extract_prop_uncertainty(pv),
+                        uncertainty=unc,
+                        uncertainty_kind=kind,
+                        uncertainty_assess_num=assess,
                     )
                 )
 
@@ -464,20 +510,33 @@ def _parse_num_values(pom: ET.Element) -> List[RawNumValue]:
     return result
 
 
-def _extract_prop_uncertainty(pv: ET.Element) -> Optional[float]:
+def _extract_prop_uncertainty(
+    pv: ET.Element,
+) -> tuple[Optional[float], Optional[str], Optional[int]]:
+    """``(magnitude, kind, assessment number)`` of a PropertyValue uncertainty.
+
+    The *kind* is kept because the magnitudes are not interchangeable: a
+    combined **standard** uncertainty is k = 1, a combined **expanded** one is
+    k·u_c with the coverage stated on the Property. The standard value is
+    preferred when both are given — it is what an unqualified GUM uncertainty
+    means.
+    """
     cu = pv.find(_t("CombinedUncertainty"))
     if cu is not None:
-        expand = _float(cu.find(_t("nCombExpandUncertValue")))
-        if expand is not None:
-            return expand
+        assess = _int(cu.find(_t("nCombUncertAssessNum")))
         std = _float(cu.find(_t("nCombStdUncertValue")))
         if std is not None:
-            return std
+            return std, "combined_standard", assess
+        expand = _float(cu.find(_t("nCombExpandUncertValue")))
+        if expand is not None:
+            return expand, "combined_expanded", assess
 
     pu = pv.find(_t("PropUncertainty"))
     if pu is not None:
-        return _float(pu.find(_t("nStdUncertValue")))
-    return None
+        std = _float(pu.find(_t("nStdUncertValue")))
+        if std is not None:
+            return std, "standard", _int(pu.find(_t("nUncertAssessNum")))
+    return None, None, None
 
 
 def _extract_var_uncertainty(vv: ET.Element) -> Optional[float]:

@@ -1,17 +1,18 @@
 """FAIRFluids — a FAIR data model for thermophysical property data of fluids.
 
 The schema itself (:class:`~fairfluids.core.lib.FAIRFluidsDocument`) is generated
-from ``specifications/model3.2.md`` by md-models. Around it sit the ingest
+from ``specifications/model3.3.md`` by md-models. Around it sit the ingest
 adapters, the semantic validator, the tidy-table/plotting layer, and the
 analysis stack.
 
 Convenience imports for the most common entry points::
 
-    from fairfluids import FAIRFluidsDocument, validate, to_dataframe
+    from fairfluids import FAIRFluidsDocument, validate, to_dataframe, DocumentStore
 
     doc = fairfluids.ingest.thermoml.from_thermoml("paper.xml")
     report = validate(doc)
     df = to_dataframe(doc)
+    store = DocumentStore.from_folder("examples")
 
 Subpackages with optional dependencies (``analysis``, ``semantics``) are
 imported lazily, so ``import fairfluids`` never pulls in SciPy or rdflib.
@@ -23,21 +24,33 @@ import importlib
 from typing import TYPE_CHECKING, Any
 
 from .core.lib import FAIRFluidsDocument
+from .store import DocumentStore
 from .validation import Config, Issue, Report, Severity, validate
 from .viz import summary, to_dataframe
 
-__version__ = "3.2.1"
+__version__ = "3.3.0"
 
 #: Subpackages resolved on first attribute access (see :pep:`562`).
-_LAZY = ("analysis", "core", "enrichment", "export", "ingest", "semantics", "validation", "viz")
+_LAZY = (
+    "analysis",
+    "core",
+    "enrichment",
+    "export",
+    "ingest",
+    "semantics",
+    "store",
+    "validation",
+    "viz",
+)
 
 if TYPE_CHECKING:  # pragma: no cover - import-time typing only
-    from . import analysis, core, enrichment, export, ingest, semantics, validation, viz
+    from . import analysis, core, enrichment, export, ingest, semantics, store, validation, viz
 
 __all__ = [
     "FAIRFluidsDocument",
     "validate",
     "to_dataframe",
+    "DocumentStore",
     "summary",
     "Report",
     "Issue",

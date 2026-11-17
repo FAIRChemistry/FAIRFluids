@@ -43,6 +43,9 @@ from .fragments import Fragment
 ENV_ROOT = "FAIRFLUIDS_MCP_WORKSPACE"
 DEFAULT_ROOT = Path("~/.fairfluids/workspaces").expanduser()
 
+#: Directories `find_pdf` searches, ``os.pathsep``-separated.
+ENV_PDF_ROOTS = "FAIRFLUIDS_PDF_ROOTS"
+
 #: The source id given to the first file registered in a workspace.
 PRIMARY_SOURCE = "paper"
 

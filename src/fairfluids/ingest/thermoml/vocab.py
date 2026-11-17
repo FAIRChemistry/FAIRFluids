@@ -30,6 +30,14 @@ logger = logging.getLogger(__name__)
 
 # Keyed by the ThermoML base name (text before the first comma), lower-cased.
 _QUANTITY_MAP: dict[str, QuantityKind] = {
+    # Measurement parameters: they parametrize the observation, not the
+    # thermodynamic state (v3.3 D6). ThermoML carries them as <eMiscellaneous>
+    # constraints ("Wavelength, nm" for refractive index, "Frequency, MHz" for
+    # NMR self-diffusion / speed of sound); before v3.3 they had no
+    # QuantityKind and were dropped with a warning, losing the axis.
+    "wavelength": QuantityKind.WAVELENGTH,
+    "frequency": QuantityKind.FREQUENCY,
+    "shear rate": QuantityKind.SHEAR_RATE,
     # State variables
     "temperature": QuantityKind.TEMPERATURE,
     "pressure": QuantityKind.PRESSURE,
@@ -285,6 +293,8 @@ _UNIT_MAP: dict[str, tuple[str, str]] = {
     "1/kPa": ("/kPa", "inverse kilopascal"),
     "1/K": ("/K", "inverse kelvin"),
     "nm": ("nm", "nanometre"),
+    "1/s": ("/s", "reciprocal second"),
+    "s-1": ("/s", "reciprocal second"),
     "MHz": ("MHz", "megahertz"),
     "mol": ("mol", "mole"),
     "kg": ("kg", "kilogram"),

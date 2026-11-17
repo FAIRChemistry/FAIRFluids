@@ -1,7 +1,8 @@
 """L6 — provenance & analysis (PRV00x, FIT00x).
 
-Derived DataPoints must declare how they were derived (R7.1); embedded fits must
-carry a well-formed covariance (R7.4) and valid ``appliesTo`` conditions.
+Document-level Derivations must declare how the derived data were obtained
+(R7.1); embedded fits must carry a well-formed covariance (R7.4) and valid
+``appliesTo`` conditions.
 """
 
 from __future__ import annotations
@@ -12,13 +13,18 @@ from fairfluids.validation.index import Indexes
 from fairfluids.validation.model import Config, Issue, Severity, json_pointer
 from fairfluids.validation.registry import rule
 
-_DERIV_SOURCES = ("sourceDatapoint", "sourceSeries", "sourceFittedModel", "externalSource")
+_DERIV_SOURCES = (
+    "sourceDatapoint",
+    "sourceSeries",
+    "sourceFittedModel",
+    "sourceDimension",
+    "externalSource",
+)
 
 
 @rule("PRV001", level=6, severity=Severity.ERROR)
 def prv001_derivation_wellformed(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
-    """A DataPoint's ``derivation`` (marking a non-primary point) names at least
-    one source (R7.1).
+    """A document-level ``Derivation`` names at least one source (R7.1).
 
     ``operationType`` is a required field of ``Derivation``, so its presence is
     STR001's job; this rule owns the cross-field part STR001 cannot express —
@@ -26,21 +32,16 @@ def prv001_derivation_wellformed(doc: dict, idx: Indexes, cfg: Config) -> list[I
     """
     sev = cfg.severity_for("PRV001", Severity.ERROR)
     issues: list[Issue] = []
-    for di, ds in enumerate(doc.get("dataset", []) or []):
-        for si, series in enumerate(ds.get("series", []) or []):
-            for pi, dp in enumerate(series.get("datapoint", []) or []):
-                deriv = dp.get("derivation")
-                if not isinstance(deriv, dict):
-                    continue
-                base = json_pointer(
-                    "dataset", di, "series", si, "datapoint", pi, "derivation"
-                )
-                if not any(deriv.get(s) is not None for s in _DERIV_SOURCES):
-                    issues.append(
-                        Issue("PRV001", sev, base,
-                              "derivation must name at least one source "
-                              "(sourceDatapoint/Series/FittedModel/externalSource)", {})
-                    )
+    for di, deriv in enumerate(doc.get("derivation", []) or []):
+        if not isinstance(deriv, dict):
+            continue
+        base = json_pointer("derivation", di)
+        if not any(deriv.get(s) is not None for s in _DERIV_SOURCES):
+            issues.append(
+                Issue("PRV001", sev, base,
+                      "derivation must name at least one source (sourceDatapoint/"
+                      "Series/FittedModel/Dimension/externalSource)", {})
+            )
     return issues
 
 
@@ -108,4 +109,54 @@ def fit002_applies_to_valid(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]
                             entry.get("compoundID"),
                             base + json_pointer("composition", "entry", ei, "compoundID"),
                         )
+    return issues
+
+
+@rule("MTH001", level=6, severity=Severity.WARNING)
+def mth001_method_parameter_collision(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A ``Method.parameter`` key MUST NOT duplicate a quantity that a dataset
+    using this method declares as a dimension (v3.3, D6): a scanned setting is
+    an axis, a fixed setting a method parameter — never both encodings."""
+    sev = cfg.severity_for("MTH001", Severity.WARNING)
+    issues: list[Issue] = []
+
+    def norm(name) -> str:
+        return str(name or "").strip().lower().replace(" ", "_").replace("-", "_")
+
+    # method position for pointing at the offending parameter.
+    method_pos = {
+        m.get("methodID"): mi for mi, m in enumerate(doc.get("method", []) or [])
+    }
+
+    for ds in doc.get("dataset", []) or []:
+        ssid = ds.get("stateSpaceID")
+        dims = idx.dimensions.get(ssid, {})
+        declared = {norm(dim.get("quantity")) for dim in dims.values()}
+        declared.discard("")
+
+        effective: set = set()
+        if ds.get("methodID") is not None:
+            effective.add(ds.get("methodID"))
+        for dim in dims.values():
+            if dim.get("methodID") is not None:
+                effective.add(dim.get("methodID"))
+
+        for mid in sorted(effective, key=str):
+            method = idx.method(mid)
+            if method is None:
+                continue  # REF002's finding
+            for ki, kv in enumerate(method.get("parameter", []) or []):
+                key = norm(kv.get("name"))
+                if key and key in declared:
+                    mi = method_pos.get(mid, 0)
+                    issues.append(
+                        Issue("MTH001", sev,
+                              json_pointer("method", mi, "parameter", ki),
+                              f"Method {mid!r} parameter {kv.get('name')!r} duplicates "
+                              f"quantity {key!r}, which dataset "
+                              f"{ds.get('datasetID')!r} declares as a dimension — "
+                              f"one encoding only",
+                              {"methodID": mid, "name": kv.get("name"),
+                               "datasetID": ds.get("datasetID")})
+                    )
     return issues

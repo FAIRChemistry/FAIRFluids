@@ -488,7 +488,8 @@ def test_the_server_exposes_every_pipeline_step():
 
     names = {t.name for t in asyncio.run(mcp.list_tools())}
     assert {
-        "ingest_pdf", "register_parsed", "list_sources", "drop_source",
+        "ingest_pdf", "find_pdf", "ingest_doi", "ingest_table_file", "register_parsed",
+        "list_sources", "drop_source",
         "mark_source_no_data", "drop_workspace",
         "list_tables", "describe_table", "read_source", "find_in_source",
         "map_table", "list_mappings", "clear_mapping", "copy_mapping",
@@ -937,3 +938,98 @@ def test_a_doi_crossref_does_not_know_points_back_at_the_page(crossref_says):
 
     assert result["found"] is False
     assert "Document metadata" in result["hint"]
+
+
+# ---------------------------------------------------------------------------
+# Getting the file onto this machine
+# ---------------------------------------------------------------------------
+
+
+def test_a_pdf_is_found_by_filename_fragment(tmp_path, monkeypatch):
+    downloads = tmp_path / "Downloads"
+    downloads.mkdir()
+    (downloads / "Sharma_JMolLiq_2022_120278.pdf").write_bytes(b"%PDF-1.4")
+    (downloads / "unrelated.pdf").write_bytes(b"%PDF-1.4")
+    monkeypatch.setenv("FAIRFLUIDS_PDF_ROOTS", str(downloads))
+
+    result = p.find_pdf("sharma 2022")
+
+    assert result["n_hits"] == 1
+    assert result["hits"][0]["name"] == "Sharma_JMolLiq_2022_120278.pdf"
+    assert result["looked_on_host"]
+
+
+def test_a_closed_article_is_not_fetched_from_the_publisher(crossref_says, monkeypatch):
+    """ingest_doi must not scrape a paywall. Unpaywall saying no is the answer."""
+    from fairfluids.enrichment import unpaywall
+
+    monkeypatch.setattr(unpaywall, "pdf_url", lambda doi: (None, None))
+    result = p.ingest_doi("10.1002/cctc.202500986")
+
+    assert result["found"] is False
+    assert result["oa_pdf"] is False
+    assert result["payload"]["pubName"] == "ChemCatChem"
+    assert "ingest_pdf" in result["hint"]
+
+
+def test_an_open_pdf_is_ingested_from_its_doi(crossref_says, monkeypatch, tmp_path):
+    from fairfluids.enrichment import unpaywall
+
+    monkeypatch.setattr(
+        unpaywall, "pdf_url",
+        lambda doi: ("https://example.org/open.pdf", "publisher"),
+    )
+    monkeypatch.setattr(
+        unpaywall, "download_pdf",
+        lambda url, dest, **kw: dest.parent.mkdir(parents=True, exist_ok=True)
+        or dest.write_bytes(b"%PDF-1.4") or dest,
+    )
+    monkeypatch.setattr(
+        p, "ingest_pdf",
+        lambda path, **kw: {"workspace": kw.get("name"), "path": path, "n_tables": 3},
+    )
+
+    result = p.ingest_doi(
+        "10.1002/cctc.202500986", name="zhang2025", root=tmp_path / "ws"
+    )
+
+    assert result["fetched_from"] == "publisher"
+    assert result["citation"]["doi"] == "10.1002/cctc.202500986"
+    assert result["n_tables"] == 3
+
+
+def test_bytes_that_are_not_a_pdf_are_refused(tmp_path):
+    import base64
+
+    result = p.ingest_pdf(
+        pdf_base64=base64.b64encode(b"not a pdf").decode(),
+        name="upload",
+        root=tmp_path / "ws",
+    )
+    assert "not a PDF" in result["error"]
+    assert "ingest_table_file" in result["hint"]
+
+
+def test_a_spreadsheet_supplement_does_not_go_through_mineru(tmp_path):
+    csv = tmp_path / "si_table.csv"
+    csv.write_text("T / K,rho\n293.15,1.1902\n303.15,1.1841\n", encoding="utf-8")
+
+    result = p.ingest_table_file(
+        str(csv), name="sheet_si", source=None, root=tmp_path / "ws"
+    )
+
+    assert result["n_tables"] == 1
+    assert result["source"] == "paper"
+    mapped = p.map_table(
+        "sheet_si", "paper_t1",
+        {
+            "compounds": {"gly": {}},
+            "composition": {"entry": {"gly": 1.0}},
+            "columns": {
+                "T / K": {"role": "input", "quantity": "temperature", "unit": "K"},
+                "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+            },
+        },
+        root=tmp_path / "ws",
+    )
+    assert mapped["n_datapoints"] == 2

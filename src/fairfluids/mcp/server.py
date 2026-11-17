@@ -17,6 +17,7 @@ Run with ``python -m fairfluids.mcp`` (stdio transport).
 
 from __future__ import annotations
 
+import inspect
 from typing import Optional
 
 from . import pipeline
@@ -35,16 +36,31 @@ except ImportError:  # pragma: no cover - depends on the install
             "pip install 'fairfluids[mcp]'"
         ) from exc
 
-mcp = _Server("fairfluids-pdf")
+
+def _version() -> str:
+    import fairfluids
+
+    return fairfluids.__version__
+
+
+# The version reaches `serverInfo`, so a client can tell which build answered.
+# It is an mcp >= 2 argument; FastMCP 1.x derives its own and swallows unknown
+# keywords as settings, so pass it only where the constructor names it.
+_settings = {}
+if "version" in inspect.signature(_Server).parameters:
+    _settings["version"] = _version()
+
+mcp = _Server("fairfluids-pdf", **_settings)
 
 
 @mcp.tool()
 def ingest_pdf(
-    pdf_path: str,
+    pdf_path: Optional[str] = None,
     name: Optional[str] = None,
     source: Optional[str] = None,
     label: Optional[str] = None,
     replace: bool = False,
+    pdf_base64: Optional[str] = None,
 ) -> dict:
     """Parse a PDF into a workspace with MinerU. Start here.
 
@@ -63,8 +79,12 @@ def ingest_pdf(
     Table ids are prefixed with their source (``si_t1``), so the two files
     cannot collide.
 
+    If the file is not on this machine, pass ``pdf_base64`` instead of a path —
+    the server writes it here and parses that. Or call ``find_pdf`` /
+    ``ingest_doi``.
+
     Args:
-        pdf_path: Path to the PDF.
+        pdf_path: Path to the PDF on the machine running the server.
         name: Workspace name; defaults to the file stem. Use the *same* name for
             an article and its supporting information.
         source: Slot for this file. Defaults to ``paper`` for the first file in
@@ -72,9 +92,81 @@ def ingest_pdf(
         label: Human description, e.g. "supporting information".
         replace: Re-parse an already-registered source. Its mappings are dropped,
             since a re-parse may move the columns they name.
+        pdf_base64: The PDF's bytes, when the agent cannot see the server's disk.
     """
     return pipeline.ingest_pdf(
-        pdf_path, name=name, source=source, label=label, replace=replace
+        pdf_path, name=name, source=source, label=label, replace=replace,
+        pdf_base64=pdf_base64,
+    )
+
+
+@mcp.tool()
+def find_pdf(query: str, max_results: int = 20) -> dict:
+    """Search this machine for a PDF by filename fragment, title word or year.
+
+    The server and the agent do not share a filesystem. A path the agent types
+    is a path on the *server*, and a missing-file error cannot tell the two
+    apart. This looks in ``FAIRFLUIDS_PDF_ROOTS`` (cwd, ~/Downloads,
+    ~/Zotero/storage, ./papers by default) and returns paths as this host sees
+    them.
+
+    Args:
+        query: e.g. ``"sharma 2022"`` or a DOI suffix.
+        max_results: Cap on hits returned.
+    """
+    return pipeline.find_pdf(query, max_results=max_results)
+
+
+@mcp.tool()
+def ingest_doi(
+    doi: str,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+) -> dict:
+    """Fetch an open-access paper by DOI and ingest it. Needs the network.
+
+    Asks Crossref for the citation and Unpaywall for a free PDF. Publisher
+    pages are never scraped: a closed article has to be brought in as a local
+    file. This is the one ingest path that leaves the machine — ``ingest_pdf``
+    still promises that nothing does.
+
+    Args:
+        doi: e.g. ``10.1016/j.molliq.2022.120278``.
+        name: Workspace name; defaults to the paper's title.
+        source: Slot for this file; same semantics as ``ingest_pdf``.
+        label: Human description.
+        replace: Re-parse an already-registered source.
+    """
+    return pipeline.ingest_doi(
+        doi, name=name, source=source, label=label, replace=replace
+    )
+
+
+@mcp.tool()
+def ingest_table_file(
+    path: str,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+) -> dict:
+    """Register a CSV or Excel file as tables, without MinerU.
+
+    Supporting information arrives as ``.xlsx`` more and more. Each sheet
+    becomes one table; ``map_table`` then describes it the same way it
+    describes a parsed PDF table.
+
+    Args:
+        path: Path to a ``.csv``, ``.tsv`` or ``.xlsx`` on this machine.
+        name: Workspace name; defaults to the file stem.
+        source: Slot for this file; use ``si`` for a spreadsheet supplement.
+        label: Human description.
+        replace: Re-read an already-registered source.
+    """
+    return pipeline.ingest_table_file(
+        path, name=name, source=source, label=label, replace=replace
     )
 
 

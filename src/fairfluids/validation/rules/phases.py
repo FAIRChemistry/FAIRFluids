@@ -3,6 +3,9 @@
 Coexisting phases of one equilibrium (VLE/LLE/SLE) are coupled by
 ``DataPoint.phaseGroup``: the points of a group share one state and differ only
 in phase (R4.3). Phase-of references are conditional on the phase itself (R4.4).
+v3.3 (D3): the single-DataPoint encoding (phase-differentiated dimensions) is
+preferred, and the two encodings MUST NOT mix — a phaseGroup member carries the
+values of exactly one phase (PHS003).
 """
 
 from __future__ import annotations
@@ -94,6 +97,43 @@ def phs002_phase_of_requires_phase(doc: dict, idx: Indexes, cfg: Config) -> list
                             ),
                             "DataPoint.observedPhaseOf set without observedPhase",
                             {"observedPhaseOf": dp.get("observedPhaseOf")},
+                        )
+                    )
+    return issues
+
+
+@rule("PHS003", level=5, severity=Severity.ERROR)
+def phs003_no_mixed_encoding(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A phaseGroup member MUST NOT itself carry values on dimensions of more
+    than one phase (v3.3, D3): coexistence is encoded EITHER as one DataPoint
+    with phase-differentiated dimensions OR as a phaseGroup of single-phase
+    points, never both at once.
+    """
+    sev = cfg.severity_for("PHS003", Severity.ERROR)
+    issues: list[Issue] = []
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        ssid = ds.get("stateSpaceID")
+        dims = idx.dimensions.get(ssid, {})
+        for si, series in enumerate(ds.get("series", []) or []):
+            for pi, dp in enumerate(series.get("datapoint", []) or []):
+                if dp.get("phaseGroup") is None:
+                    continue
+                phases = {
+                    dims[dv.get("dimensionID")].get("phase")
+                    for role in ("inputValue", "outputValue")
+                    for dv in (dp.get(role, []) or [])
+                    if dv.get("dimensionID") in dims
+                    and dims[dv.get("dimensionID")].get("phase") is not None
+                }
+                if len(phases) > 1:
+                    issues.append(
+                        Issue(
+                            "PHS003",
+                            sev,
+                            json_pointer("dataset", di, "series", si, "datapoint", pi),
+                            f"phaseGroup member carries values of several phases "
+                            f"({sorted(phases)}) — mixed coexistence encoding",
+                            {"phaseGroup": dp.get("phaseGroup"), "phases": sorted(phases)},
                         )
                     )
     return issues

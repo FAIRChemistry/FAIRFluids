@@ -116,7 +116,7 @@ class FAIRFluidsDocument(BaseModel):
     version: Optional[str] = Field(
         default=None,
         description="""Schema version this document conforms to, as a
-        semantic version string (e.g. '3.2').""",
+        semantic version string (e.g. '3.3').""",
     )
     citation: Optional[Citation] = Field(
         default=None,
@@ -163,6 +163,15 @@ class FAIRFluidsDocument(BaseModel):
         pattern of compounds, systems, and state
         spaces.""",
     )
+    derivation: list[Derivation] = Field(
+        default_factory=list,
+        description="""Every derivation referenced in the document,
+        defined once and referenced by
+        derivationID from dimensions, data points,
+        or single values. A derivation shared by a
+        whole derived column is thus written once,
+        not per row.""",
+    )
     dataset: list[DataSet] = Field(
         default_factory=list,
         description="""The measured data, grouped into datasets.""",
@@ -188,11 +197,11 @@ class FAIRFluidsDocument(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "documentID": {
                 "@type": "@id",
             },
@@ -246,6 +255,18 @@ class FAIRFluidsDocument(BaseModel):
         """
 
         return FilterWrapper[Method](self.method, **kwargs).filter()
+
+    def filter_derivation(self, **kwargs) -> list[Derivation]:
+        """Filters the derivation attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Derivation]: The filtered list of Derivation objects
+        """
+
+        return FilterWrapper[Derivation](self.derivation, **kwargs).filter()
 
     def filter_dataset(self, **kwargs) -> list[DataSet]:
         """Filters the dataset attribute based on the given kwargs
@@ -439,6 +460,7 @@ class FAIRFluidsDocument(BaseModel):
         name: Optional[str]= None,
         description: Optional[str]= None,
         software: Optional[str]= None,
+        parameter: list[KeyValue]= [],
         **kwargs,
     ):
         params = {
@@ -446,7 +468,8 @@ class FAIRFluidsDocument(BaseModel):
             "type": type,
             "name": name,
             "description": description,
-            "software": software
+            "software": software,
+            "parameter": parameter
         }
 
         if "id" in kwargs:
@@ -457,6 +480,49 @@ class FAIRFluidsDocument(BaseModel):
         )
 
         return self.method[-1]
+
+
+    def add_to_derivation(
+        self,
+        derivationID: str,
+        operationType: OperationType,
+        operationName: Optional[str]= None,
+        sourceDatapoint: list[str]= [],
+        sourceSeries: list[str]= [],
+        sourceFittedModel: list[str]= [],
+        sourceDimension: list[str]= [],
+        externalSource: list[ExternalReference]= [],
+        parameter: list[KeyValue]= [],
+        qualityMetric: list[KeyValue]= [],
+        software: Optional[str]= None,
+        softwareVersion: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "derivationID": derivationID,
+            "operationType": operationType,
+            "operationName": operationName,
+            "sourceDatapoint": sourceDatapoint,
+            "sourceSeries": sourceSeries,
+            "sourceFittedModel": sourceFittedModel,
+            "sourceDimension": sourceDimension,
+            "externalSource": externalSource,
+            "parameter": parameter,
+            "qualityMetric": qualityMetric,
+            "software": software,
+            "softwareVersion": softwareVersion,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.derivation.append(
+            Derivation(**params)
+        )
+
+        return self.derivation[-1]
 
 
     def add_to_dataset(
@@ -590,11 +656,11 @@ class Citation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "doi": "schema:identifier",
             "title": "schema:name",
         }
@@ -786,11 +852,11 @@ class Author(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "givenName": "schema:givenName",
             "familyName": "schema:familyName",
             "orcid": "schema:identifier",
@@ -956,11 +1022,11 @@ class Compound(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1080,11 +1146,11 @@ class System(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "systemID": {
                 "@type": "@id",
             },
@@ -1233,11 +1299,11 @@ class Component(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1360,11 +1426,11 @@ class StateSpace(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "stateSpaceID": {
                 "@type": "@id",
             },
@@ -1475,6 +1541,9 @@ class StateSpace(BaseModel):
         referenceState: Optional[ReferenceState]= None,
         domain: Optional[Domain]= None,
         methodID: Optional[str]= None,
+        molarBasis: Optional[MolarBasis]= None,
+        uncertaintyComponent: list[UncertaintyComponent]= [],
+        derivationID: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -1487,7 +1556,10 @@ class StateSpace(BaseModel):
             "phaseOf": phaseOf,
             "referenceState": referenceState,
             "domain": domain,
-            "methodID": methodID
+            "methodID": methodID,
+            "molarBasis": molarBasis,
+            "uncertaintyComponent": uncertaintyComponent,
+            "derivationID": derivationID
         }
 
         if "id" in kwargs:
@@ -1512,6 +1584,9 @@ class StateSpace(BaseModel):
         referenceState: Optional[ReferenceState]= None,
         domain: Optional[Domain]= None,
         methodID: Optional[str]= None,
+        molarBasis: Optional[MolarBasis]= None,
+        uncertaintyComponent: list[UncertaintyComponent]= [],
+        derivationID: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -1524,7 +1599,10 @@ class StateSpace(BaseModel):
             "phaseOf": phaseOf,
             "referenceState": referenceState,
             "domain": domain,
-            "methodID": methodID
+            "methodID": methodID,
+            "molarBasis": molarBasis,
+            "uncertaintyComponent": uncertaintyComponent,
+            "derivationID": derivationID
         }
 
         if "id" in kwargs:
@@ -1571,9 +1649,11 @@ class Dimension(BaseModel):
         default=None,
         description="""For component-specific quantities (mole fraction,
         mass fraction, partial pressure,
-        …), references the Compound the axis
-        describes. REQUIRED for such quantities;
-        forbidden otherwise.""",
+        activity coefficient, …), references the
+        Compound the axis describes. REQUIRED
+        for such quantities — on input AND output
+        dimensions alike — and forbidden otherwise
+        (see the QuantityKind section).""",
     )
     phase: Optional[Phase] = Field(
         default=None,
@@ -1621,6 +1701,40 @@ class Dimension(BaseModel):
         genuinely different instrument is modelled
         as its own DataSet.""",
     )
+    molarBasis: Optional[MolarBasis] = Field(
+        default=None,
+        description="""Optional. For molar and excess quantities whose
+        mole refers to a formula unit other than
+        the true compounds (pseudo-binary DES
+        work: ChCl + 2 glycerol counted as one
+        mole of DES). Absent means per mole of
+        true compounds. For excess quantities the
+        ideal reference combines this basis with .""",
+    )
+    uncertaintyComponent: list[UncertaintyComponent] = Field(
+        default_factory=list,
+        description="""Optional uncertainty budget of this axis:
+        systematic and random components with an
+        explicit correlation scope, declared once
+        per axis instead of per value. Per-value
+        remains the combined marginal. Components
+        with the same (name, correlationScope)
+        on different dimensions of one dataset
+        describe the SAME error source and are
+        fully correlated across those axes.""",
+    )
+    derivationID: Optional[str] = Field(
+        default=None,
+        description="""Optional. References a document-level
+        Derivation when every value along this
+        axis is derived rather than measured
+        (e.g. an excess volume computed row-
+        wise from the measured density — see
+        Derivation.sourceDimension). Per-point
+        and per-value overrides exist on DataPoint
+        and DimensionValue; the most specific
+        reference wins.""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -1637,11 +1751,11 @@ class Dimension(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -1655,8 +1769,23 @@ class Dimension(BaseModel):
             "methodID": {
                 "@type": "@id",
             },
+            "derivationID": {
+                "@type": "@id",
+            },
         }
     )
+
+    def filter_uncertaintyComponent(self, **kwargs) -> list[UncertaintyComponent]:
+        """Filters the uncertaintyComponent attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[UncertaintyComponent]: The filtered list of UncertaintyComponent objects
+        """
+
+        return FilterWrapper[UncertaintyComponent](self.uncertaintyComponent, **kwargs).filter()
 
 
     def set_attr_term(
@@ -1726,6 +1855,37 @@ class Dimension(BaseModel):
         self.ld_type.append(term)
 
 
+    def add_to_uncertaintyComponent(
+        self,
+        name: str,
+        correlationScope: CorrelationScope,
+        description: Optional[str]= None,
+        value: Optional[float]= None,
+        relativeValue: Optional[float]= None,
+        type: Optional[UncertaintyType]= None,
+        evaluationType: Optional[EvaluationType]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "correlationScope": correlationScope,
+            "description": description,
+            "value": value,
+            "relativeValue": relativeValue,
+            "type": type,
+            "evaluationType": evaluationType
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.uncertaintyComponent.append(
+            UncertaintyComponent(**params)
+        )
+
+        return self.uncertaintyComponent[-1]
+
+
 class Domain(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
@@ -1762,11 +1922,11 @@ class Domain(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -1881,11 +2041,262 @@ class ReferenceState(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class MolarBasis(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    description: Optional[str] = Field(
+        default=None,
+        description="""Human-readable statement of the basis (e.g. 'one
+        mole of DES = 1 ChCl + 2 glycerol').""",
+    )
+    constituent: list[MolarBasisConstituent] = Field(
+        default_factory=list,
+        description="""The formula unit counted as one mole: each
+        true compound with its stoichiometric
+        coefficient.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:MolarBasis/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:MolarBasis",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "unit": "http://qudt.org/vocab/unit/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        }
+    )
+
+    def filter_constituent(self, **kwargs) -> list[MolarBasisConstituent]:
+        """Filters the constituent attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[MolarBasisConstituent]: The filtered list of MolarBasisConstituent objects
+        """
+
+        return FilterWrapper[MolarBasisConstituent](self.constituent, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_constituent(
+        self,
+        compoundID: str,
+        stoichiometricCoefficient: float,
+        **kwargs,
+    ):
+        params = {
+            "compoundID": compoundID,
+            "stoichiometricCoefficient": stoichiometricCoefficient
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.constituent.append(
+            MolarBasisConstituent(**params)
+        )
+
+        return self.constituent[-1]
+
+class MolarBasisConstituent(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    compoundID: str = Field(
+        default=...,
+        description="""References a Compound. MUST resolve.""",
+    )
+    stoichiometricCoefficient: float = Field(
+        default=...,
+        description="""Moles of this compound per mole of the formula
+        unit. MUST be > 0.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:MolarBasisConstituent/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:MolarBasisConstituent",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "unit": "http://qudt.org/vocab/unit/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "compoundID": {
+                "@type": "@id",
+            },
         }
     )
 
@@ -2043,11 +2454,11 @@ class DataSet(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "datasetID": {
                 "@type": "@id",
             },
@@ -2208,6 +2619,7 @@ class DataSet(BaseModel):
         name: Optional[str]= None,
         modelEquation: Optional[str]= None,
         fittedQuantity: Optional[QuantityKind]= None,
+        variable: list[ModelVariable]= [],
         operationType: Optional[OperationType]= None,
         parameter: list[FittedParameter]= [],
         covariance: list[float]= [],
@@ -2221,6 +2633,7 @@ class DataSet(BaseModel):
         software: Optional[str]= None,
         softwareVersion: Optional[str]= None,
         description: Optional[str]= None,
+        externalReference: list[ExternalReference]= [],
         **kwargs,
     ):
         params = {
@@ -2228,6 +2641,7 @@ class DataSet(BaseModel):
             "name": name,
             "modelEquation": modelEquation,
             "fittedQuantity": fittedQuantity,
+            "variable": variable,
             "operationType": operationType,
             "parameter": parameter,
             "covariance": covariance,
@@ -2240,7 +2654,8 @@ class DataSet(BaseModel):
             "nPoints": nPoints,
             "software": software,
             "softwareVersion": softwareVersion,
-            "description": description
+            "description": description,
+            "externalReference": externalReference
         }
 
         if "id" in kwargs:
@@ -2295,12 +2710,15 @@ class Series(BaseModel):
         default_factory=list,
         description="""The quantities held fixed across every DataPoint
         in this series — always including the
-        sample's composition, and any state
-        variable not varied within the series
-        (e.g. pressure for an isobaric T-scan). A
-        quantity that appears here MUST NOT also
-        appear as an input dimension used with
-        varying values in this series' DataPoints.""",
+        sample's composition (its entries bound
+        to the declared composition axes via
+        CompositionEntry.dimensionID), and any
+        state variable not varied within the
+        series (e.g. pressure for an isobaric T-
+        scan). A quantity that appears here MUST
+        NOT also appear as an input dimension
+        used with varying values in this series'
+        DataPoints.""",
     )
     replicateGroup: Optional[str] = Field(
         default=None,
@@ -2359,11 +2777,11 @@ class Series(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "seriesID": {
                 "@type": "@id",
             },
@@ -2483,6 +2901,8 @@ class Series(BaseModel):
         unit: Optional[UnitDefinition]= None,
         uncertainty: Optional[Uncertainty]= None,
         appliesTo: Optional[str]= None,
+        phase: Optional[Phase]= None,
+        constraint: Optional[StateConstraint]= None,
         composition: Optional[Composition]= None,
         **kwargs,
     ):
@@ -2494,6 +2914,8 @@ class Series(BaseModel):
             "unit": unit,
             "uncertainty": uncertainty,
             "appliesTo": appliesTo,
+            "phase": phase,
+            "constraint": constraint,
             "composition": composition
         }
 
@@ -2540,7 +2962,7 @@ class Series(BaseModel):
         phaseGroup: Optional[str]= None,
         observedPhase: Optional[Phase]= None,
         observedPhaseOf: Optional[str]= None,
-        derivation: Optional[Derivation]= None,
+        derivationID: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -2550,7 +2972,7 @@ class Series(BaseModel):
             "phaseGroup": phaseGroup,
             "observedPhase": observedPhase,
             "observedPhaseOf": observedPhaseOf,
-            "derivation": derivation
+            "derivationID": derivationID
         }
 
         if "id" in kwargs:
@@ -2574,16 +2996,19 @@ class Condition(BaseModel):
     )
     dimensionID: Optional[str] = Field(
         default=None,
-        description="""If the fixed quantity corresponds to a declared
-        input dimension of the dataset's
-        StateSpace, this reference is REQUIRED
-        and names it. Consumers assemble the full
-        input vector by joining condition values
-        and DataPoint input values on dimensionID
-        — no quantity-matching heuristics. Omitted
-        only for fixed quantities that are not
-        part of the state-space signature (pure
-        metadata conditions).""",
+        description="""Scalar form: if the fixed quantity corresponds
+        to a declared input dimension of the
+        dataset's StateSpace, this reference
+        is REQUIRED and names it. Consumers
+        assemble the full input vector by joining
+        condition values, composition entries
+        (CompositionEntry.dimensionID), and
+        DataPoint input values on dimensionID —
+        no quantity-matching heuristics. Omitted
+        for fixed quantities that are not part of
+        the state-space signature (pure metadata
+        conditions) and for the composition form,
+        whose binding is per entry.""",
     )
     quantity: Optional[QuantityKind] = Field(
         default=None,
@@ -2610,6 +3035,24 @@ class Condition(BaseModel):
         component-specific: the Compound it refers
         to.""",
     )
+    phase: Optional[Phase] = Field(
+        default=None,
+        description="""Optional, scalar form only: the phase the fixed
+        quantity refers to, for phase-resolved
+        conditions. Forbidden when is set — the
+        referenced Dimension already carries the
+        phase.""",
+    )
+    constraint: Optional[StateConstraint] = Field(
+        default=None,
+        description="""For the constraint form: the physical constraint
+        that fixes the quantity named by , in
+        place of a numeric value (e.g. quantity
+        PRESSURE with constraint SATURATION — the
+        pressure is the mixture's saturation vapor
+        pressure at each point's temperature).
+        Mutually exclusive with / and .""",
+    )
     composition: Optional[Composition] = Field(
         default=None,
         description="""For the composition form: the full multi-component
@@ -2632,11 +3075,11 @@ class Condition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "conditionID": {
                 "@type": "@id",
             },
@@ -2748,6 +3191,29 @@ class Composition(BaseModel):
         which the entries sum to less than one and
         this MUST NOT be reported as an error.""",
     )
+    waterBasis: Optional[WaterBasis] = Field(
+        default=None,
+        description="""Whether residual water is accounted for. NOMINAL
+        (or absent): fractions as weighed;
+        residual water is not an entry and lives
+        in the Preparation / SampleStorage /
+        ComponentPurity water measurements.
+        WATER_INCLUDED: analytically determined
+        water (e.g. Karl Fischer) is an explicit
+        water entry and the other fractions
+        are renormalized. A weighed hydrate is
+        expanded to anhydrous compound + water
+        entries with the hydrate basis recorded
+        via / ; a hydrate persisting as such in
+        the fluid is its own Compound.""",
+    )
+    phase: Optional[Phase] = Field(
+        default=None,
+        description="""Optional. The phase this composition describes,
+        for phase-resolved fixed compositions.
+        Absent means the overall (feed / whole-
+        sample) composition.""",
+    )
     entry: list[CompositionEntry] = Field(
         default_factory=list,
         description="""One entry per compound present with non-zero
@@ -2771,11 +3237,11 @@ class Composition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "compositionID": {
                 "@type": "@id",
             },
@@ -2866,6 +3332,7 @@ class Composition(BaseModel):
         self,
         compoundID: str,
         value: float,
+        dimensionID: Optional[str]= None,
         uncertainty: Optional[Uncertainty]= None,
         sourceBasis: Optional[str]= None,
         sourceValue: Optional[float]= None,
@@ -2875,6 +3342,7 @@ class Composition(BaseModel):
         params = {
             "compoundID": compoundID,
             "value": value,
+            "dimensionID": dimensionID,
             "uncertainty": uncertainty,
             "sourceBasis": sourceBasis,
             "sourceValue": sourceValue,
@@ -2906,6 +3374,20 @@ class CompositionEntry(BaseModel):
         default=...,
         description="""The fraction, in the units given by
         Composition.type. MUST be > 0.""",
+    )
+    dimensionID: Optional[str] = Field(
+        default=None,
+        description="""References the input Dimension that declares this
+        coordinate in the dataset's StateSpace
+        (quantity = the composition's type,
+        appliesTo = this entry's compound).
+        REQUIRED when the dataset declares that
+        axis — which the v3.3 signature rule
+        mandates for all composition coordinates
+        of the state — so that input-vector
+        assembly is a pure ID join, exactly as
+        for scalar conditions. Omitted only in
+        contexts where no state space is in scope.""",
     )
     uncertainty: Optional[Uncertainty] = Field(
         default=None,
@@ -2952,12 +3434,15 @@ class CompositionEntry(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "compoundID": {
+                "@type": "@id",
+            },
+            "dimensionID": {
                 "@type": "@id",
             },
         }
@@ -3039,7 +3524,10 @@ class DataPoint(BaseModel):
 
     datapointID: str = Field(
         default=...,
-        description="""Identifier unique within its Series.""",
+        description="""Document-unique identifier. Referenced document-
+        wide (Derivation.sourceDatapoint,
+        FittedModel.sourceDatapoint), so series-
+        local uniqueness is not enough.""",
     )
     inputValue: list[DimensionValue] = Field(
         default_factory=list,
@@ -3072,7 +3560,15 @@ class DataPoint(BaseModel):
         condition coordinates. Scope: within
         one Series — coexisting phases of one
         equilibrium state always belong to the
-        same physical sample.""",
+        same physical sample. The preferred
+        encoding for coexisting phases is a
+        SINGLE DataPoint with phase-differentiated
+        dimensions; when phaseGroup is used
+        instead, each member point carries the
+        values of exactly one phase — a phaseGroup
+        member MUST NOT itself hold values on
+        dimensions of more than one phase (no
+        mixed encodings).""",
     )
     observedPhase: Optional[Phase] = Field(
         default=None,
@@ -3089,12 +3585,16 @@ class DataPoint(BaseModel):
         phase (e.g. which component crystallized).
         Only valid together with .""",
     )
-    derivation: Optional[Derivation] = Field(
+    derivationID: Optional[str] = Field(
         default=None,
-        description="""Optional. Present only for non-primary points
-        (values obtained by fitting, inference,
+        description="""Optional. References a document-level Derivation
+        when the whole point is non-primary
+        (obtained by fitting, inference,
         prediction, or aggregation rather than
-        direct measurement).""",
+        direct measurement). For a whole derived
+        column use Dimension.derivationID; for a
+        single value, DimensionValue.derivationID.
+        The most specific reference wins.""",
     )
 
     # JSON-LD fields
@@ -3112,15 +3612,18 @@ class DataPoint(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "datapointID": {
                 "@type": "@id",
             },
             "observedPhaseOf": {
+                "@type": "@id",
+            },
+            "derivationID": {
                 "@type": "@id",
             },
         }
@@ -3225,6 +3728,7 @@ class DataPoint(BaseModel):
         limitType: Optional[LimitType]= None,
         reportedDigits: Optional[int]= None,
         uncertainty: Optional[Uncertainty]= None,
+        derivationID: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -3232,7 +3736,8 @@ class DataPoint(BaseModel):
             "value": value,
             "limitType": limitType,
             "reportedDigits": reportedDigits,
-            "uncertainty": uncertainty
+            "uncertainty": uncertainty,
+            "derivationID": derivationID
         }
 
         if "id" in kwargs:
@@ -3252,6 +3757,7 @@ class DataPoint(BaseModel):
         limitType: Optional[LimitType]= None,
         reportedDigits: Optional[int]= None,
         uncertainty: Optional[Uncertainty]= None,
+        derivationID: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -3259,7 +3765,8 @@ class DataPoint(BaseModel):
             "value": value,
             "limitType": limitType,
             "reportedDigits": reportedDigits,
-            "uncertainty": uncertainty
+            "uncertainty": uncertainty,
+            "derivationID": derivationID
         }
 
         if "id" in kwargs:
@@ -3306,6 +3813,15 @@ class DimensionValue(BaseModel):
         default=None,
         description="""Optional GUM-aligned uncertainty.""",
     )
+    derivationID: Optional[str] = Field(
+        default=None,
+        description="""Optional. References a document-level Derivation
+        for THIS value alone, overriding any
+        Dimension- or DataPoint-level reference
+        (most specific wins). Use for single
+        non-primary values inside an otherwise
+        measured point.""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -3322,12 +3838,15 @@ class DimensionValue(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "dimensionID": {
+                "@type": "@id",
+            },
+            "derivationID": {
                 "@type": "@id",
             },
         }
@@ -3432,6 +3951,21 @@ class Method(BaseModel):
         description="""Software name and version, for computational
         methods.""",
     )
+    parameter: list[KeyValue] = Field(
+        default_factory=list,
+        description="""Fixed instrument or protocol settings that qualify
+        the measured values (wavelength of a
+        refractometer, shear rate of a rheometer,
+        DSC heating rate, calibration fluid).
+        Use KeyValue.unit and numericValue for
+        dimensional settings. A setting that is
+        genuinely scanned is an input dimension
+        of the state space instead (WAVELENGTH,
+        FREQUENCY, SHEAR_RATE), and a key here
+        MUST NOT duplicate a quantity declared
+        as a dimension of a dataset using this
+        method.""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -3448,16 +3982,28 @@ class Method(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "methodID": {
                 "@type": "@id",
             },
         }
     )
+
+    def filter_parameter(self, **kwargs) -> list[KeyValue]:
+        """Filters the parameter attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[KeyValue]: The filtered list of KeyValue objects
+        """
+
+        return FilterWrapper[KeyValue](self.parameter, **kwargs).filter()
 
 
     def set_attr_term(
@@ -3527,6 +4073,30 @@ class Method(BaseModel):
         self.ld_type.append(term)
 
 
+    def add_to_parameter(
+        self,
+        name: Optional[str]= None,
+        value: Optional[str]= None,
+        numericValue: Optional[float]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "name": name,
+            "value": value,
+            "numericValue": numericValue,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.parameter.append(
+            KeyValue(**params)
+        )
+
+        return self.parameter[-1]
+
 class Derivation(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
@@ -3562,6 +4132,15 @@ class Derivation(BaseModel):
         was produced from (e.g. a smoothed or
         interpolated value evaluated from a fitted
         correlation). MUST resolve.""",
+    )
+    sourceDimension: list[str] = Field(
+        default_factory=list,
+        description="""dimensionIDs of axes whose values of the SAME
+        DataPoint were consumed, for row-wise
+        derivations (e.g. V^E computed from the
+        measured ρ of the same row). Resolved
+        against the state space of each dataset
+        the derivation is referenced from.""",
     )
     externalSource: list[ExternalReference] = Field(
         default_factory=list,
@@ -3607,11 +4186,11 @@ class Derivation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "derivationID": {
                 "@type": "@id",
             },
@@ -3622,6 +4201,9 @@ class Derivation(BaseModel):
                 "@type": "@id",
             },
             "sourceFittedModel": {
+                "@type": "@id",
+            },
+            "sourceDimension": {
                 "@type": "@id",
             },
         }
@@ -3849,11 +4431,11 @@ class KeyValue(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -3963,11 +4545,11 @@ class ExternalReference(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "referenceID": {
                 "@type": "@id",
             },
@@ -4116,11 +4698,11 @@ class Preparation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -4331,11 +4913,11 @@ class ComponentPurity(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -4477,11 +5059,11 @@ class SampleStorage(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -4591,11 +5173,11 @@ class UnitDefinition(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "ucumCode": "qudt:ucumCode",
         }
     )
@@ -4743,11 +5325,11 @@ class BaseUnit(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -4827,10 +5409,20 @@ class Uncertainty(BaseModel):
 
     value: Optional[float] = Field(
         default=None,
-        description="""The uncertainty magnitude, in the same unit as the
-        quantity it qualifies. MUST be ≥ 0. For
-        asymmetric uncertainties, use lowerValue/
-        upperValue instead.""",
+        description="""The uncertainty magnitude, in the same unit as
+        the quantity it qualifies. MUST be ≥ 0.
+        Exactly one of , , or the lowerValue/
+        upperValue pair is given.""",
+    )
+    relativeValue: Optional[float] = Field(
+        default=None,
+        description="""The uncertainty as a dimensionless fraction of
+        the qualified value (e.g. 0.02 for u_r
+        = 2 %), preserving relatively reported
+        figures in their original form. MUST be ≥
+        0. Consumers obtain the absolute magnitude
+        as |value of the qualified quantity| ×
+        relativeValue.""",
     )
     lowerValue: Optional[float] = Field(
         default=None,
@@ -4890,11 +5482,155 @@ class Uncertainty(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+class UncertaintyComponent(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    name: str = Field(
+        default=...,
+        description="""Short key naming the error source ('calibration',
+        'composition', 'purity', 'repeatability').
+        The pair (name, correlationScope) is the
+        correlation key: components sharing it
+        on different dimensions of one dataset
+        are the SAME source and fully correlated
+        across those axes.""",
+    )
+    correlationScope: CorrelationScope = Field(
+        default=...,
+        description="""Across which values this component is fully
+        correlated: POINT (independent per
+        DataPoint — the noise floor), SERIES
+        (shared within a series, independent
+        between series), DATASET (shared by all
+        series of the dataset, e.g. instrument
+        calibration).""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text provenance (certificate, statement in
+        the source paper).""",
+    )
+    value: Optional[float] = Field(
+        default=None,
+        description="""Component magnitude as a standard uncertainty in
+        the Dimension's unit. Exactly one of or is
+        given. MUST be ≥ 0.""",
+    )
+    relativeValue: Optional[float] = Field(
+        default=None,
+        description="""Component magnitude as a dimensionless fraction of
+        the measured value. MUST be ≥ 0.""",
+    )
+    type: Optional[UncertaintyType] = Field(
+        default=None,
+        description="""Optional; defaults to STANDARD_UNCERTAINTY.""",
+    )
+    evaluationType: Optional[EvaluationType] = Field(
+        default=None,
+        description="""GUM Type A / Type B provenance of this component
+        (typically TYPE_B for calibration, TYPE_A
+        for repeatability).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:UncertaintyComponent/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:UncertaintyComponent",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "unit": "http://qudt.org/vocab/unit/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -4994,6 +5730,15 @@ class FittedModel(BaseModel):
         linking the fit to the standard quantity
         vocabulary.""",
     )
+    variable: list[ModelVariable] = Field(
+        default_factory=list,
+        description="""Binds each non-parameter symbol of to a state-
+        space axis (dimensionID) or to a quantity
+        + unit, so the equation is evaluable from
+        the document alone — no external name
+        registry is needed to know what 'T' or
+        'eta' means, or in which unit.""",
+    )
     operationType: Optional[OperationType] = Field(
         default=None,
         description="""How the parameters were obtained
@@ -5082,6 +5827,15 @@ class FittedModel(BaseModel):
         default=None,
         description="""Free-text context.""",
     )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Links to artifacts of this fit that are not
+        expressible as parameters + covariance —
+        above all full posterior draws (ArviZ /
+        netCDF, type POSTERIOR_SAMPLES) for non-
+        Gaussian posteriors such as the VFT B–T0
+        correlation.""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -5098,11 +5852,11 @@ class FittedModel(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "modelID": {
                 "@type": "@id",
             },
@@ -5115,6 +5869,18 @@ class FittedModel(BaseModel):
             },
         }
     )
+
+    def filter_variable(self, **kwargs) -> list[ModelVariable]:
+        """Filters the variable attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ModelVariable]: The filtered list of ModelVariable objects
+        """
+
+        return FilterWrapper[ModelVariable](self.variable, **kwargs).filter()
 
     def filter_parameter(self, **kwargs) -> list[FittedParameter]:
         """Filters the parameter attribute based on the given kwargs
@@ -5163,6 +5929,18 @@ class FittedModel(BaseModel):
         """
 
         return FilterWrapper[KeyValue](self.qualityMetric, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
 
 
     def set_attr_term(
@@ -5232,6 +6010,33 @@ class FittedModel(BaseModel):
         self.ld_type.append(term)
 
 
+    def add_to_variable(
+        self,
+        symbol: str,
+        role: Optional[VariableRole]= None,
+        dimensionID: Optional[str]= None,
+        quantity: Optional[QuantityKind]= None,
+        unit: Optional[UnitDefinition]= None,
+        **kwargs,
+    ):
+        params = {
+            "symbol": symbol,
+            "role": role,
+            "dimensionID": dimensionID,
+            "quantity": quantity,
+            "unit": unit
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.variable.append(
+            ModelVariable(**params)
+        )
+
+        return self.variable[-1]
+
+
     def add_to_parameter(
         self,
         name: str,
@@ -5240,6 +6045,7 @@ class FittedModel(BaseModel):
         quantity: Optional[QuantityKind]= None,
         uncertainty: Optional[Uncertainty]= None,
         distribution: Optional[str]= None,
+        appliesToSeries: Optional[str]= None,
         **kwargs,
     ):
         params = {
@@ -5248,7 +6054,8 @@ class FittedModel(BaseModel):
             "unit": unit,
             "quantity": quantity,
             "uncertainty": uncertainty,
-            "distribution": distribution
+            "distribution": distribution,
+            "appliesToSeries": appliesToSeries
         }
 
         if "id" in kwargs:
@@ -5270,6 +6077,8 @@ class FittedModel(BaseModel):
         unit: Optional[UnitDefinition]= None,
         uncertainty: Optional[Uncertainty]= None,
         appliesTo: Optional[str]= None,
+        phase: Optional[Phase]= None,
+        constraint: Optional[StateConstraint]= None,
         composition: Optional[Composition]= None,
         **kwargs,
     ):
@@ -5281,6 +6090,8 @@ class FittedModel(BaseModel):
             "unit": unit,
             "uncertainty": uncertainty,
             "appliesTo": appliesTo,
+            "phase": phase,
+            "constraint": constraint,
             "composition": composition
         }
 
@@ -5344,6 +6155,159 @@ class FittedModel(BaseModel):
         return self.qualityMetric[-1]
 
 
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+class ModelVariable(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    symbol: str = Field(
+        default=...,
+        description="""The symbol as it appears in (e.g. 'T', 'eta').""",
+    )
+    role: Optional[VariableRole] = Field(
+        default=None,
+        description="""Whether the symbol is an input (state variable /
+        measurement parameter) or the model's
+        output (the fitted property).""",
+    )
+    dimensionID: Optional[str] = Field(
+        default=None,
+        description="""Optional. Binds the symbol to an axis of the
+        dataset's StateSpace — the strongest
+        binding; unit and quantity follow from
+        the Dimension.""",
+    )
+    quantity: Optional[QuantityKind] = Field(
+        default=None,
+        description="""Optional. Quantity binding when no axis applies.""",
+    )
+    unit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Optional. Unit the symbol is expressed in;
+        REQUIRED when is not set and the symbol is
+        dimensional.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:ModelVariable/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:ModelVariable",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "unit": "http://qudt.org/vocab/unit/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "dimensionID": {
+                "@type": "@id",
+            },
+            "quantity": "qudt:hasQuantityKind",
+        }
+    )
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
 class FittedParameter(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
@@ -5388,6 +6352,15 @@ class FittedParameter(BaseModel):
         'lognormal', 'empirical_posterior'),
         giving meaning to an asymmetric interval.""",
     )
+    appliesToSeries: Optional[str] = Field(
+        default=None,
+        description="""Optional. For hierarchical / partial-pooling fits:
+        the Series this parameter instance belongs
+        to (e.g. a per-series offset or a group-
+        level deviation). MUST resolve when set.
+        Replaces naming conventions for indexed
+        parameters.""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -5404,12 +6377,15 @@ class FittedParameter(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "quantity": "qudt:hasQuantityKind",
+            "appliesToSeries": {
+                "@type": "@id",
+            },
         }
     )
 
@@ -5553,11 +6529,11 @@ class Curation(BaseModel):
         serialization_alias="@context",
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "schema": "https://schema.org/",
+            "qudt": "http://qudt.org/schema/qudt/",
             "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
         }
     )
 
@@ -5676,6 +6652,13 @@ class CompositionClosure(Enum):
     NEEDS_DENSITY = "needs_density"
     UNDER_DETERMINED = "under_determined"
 
+class WaterBasis(Enum):
+    NOMINAL = "nominal"
+    WATER_INCLUDED = "water_included"
+
+class StateConstraint(Enum):
+    SATURATION = "saturation"
+
 class MethodType(Enum):
     CORRELATION = "correlation"
     EXPERIMENTAL = "experimental"
@@ -5703,6 +6686,7 @@ class ReferenceType(Enum):
     MODEL_REPOSITORY = "model_repository"
     OTHER = "other"
     PHASE_EQUILIBRIUM = "phase_equilibrium"
+    POSTERIOR_SAMPLES = "posterior_samples"
     PUBCHEM = "pubchem"
     RHEA = "rhea"
     SPECTRAL = "spectral"
@@ -5724,6 +6708,15 @@ class EvaluationType(Enum):
     NOT_SPECIFIED = "not_specified"
     TYPE_A = "type_a"
     TYPE_B = "type_b"
+
+class CorrelationScope(Enum):
+    DATASET = "dataset"
+    POINT = "point"
+    SERIES = "series"
+
+class VariableRole(Enum):
+    INPUT = "input"
+    OUTPUT = "output"
 
 class LimitType(Enum):
     EXACT = "exact"
@@ -5753,6 +6746,7 @@ class QuantityKind(Enum):
     EUTECTIC_TEMPERATURE = "eutectic_temperature"
     EXCESS_MOLAR_ENTHALPY = "excess_molar_enthalpy"
     EXCESS_MOLAR_VOLUME = "excess_molar_volume"
+    FREQUENCY = "frequency"
     GLASS_TRANSITION_TEMPERATURE = "glass_transition_temperature"
     INTERFACIAL_TENSION = "interfacial_tension"
     ISOBARIC_EXPANSION_COEFFICIENT = "isobaric_expansion_coefficient"
@@ -5780,6 +6774,7 @@ class QuantityKind(Enum):
     REFRACTIVE_INDEX = "refractive_index"
     RELATIVE_PERMITTIVITY = "relative_permittivity"
     SELF_DIFFUSION_COEFFICIENT = "self_diffusion_coefficient"
+    SHEAR_RATE = "shear_rate"
     SPECIFIC_HEAT_CAPACITY = "specific_heat_capacity"
     SPECIFIC_VOLUME = "specific_volume"
     SPEED_OF_SOUND = "speed_of_sound"
@@ -5792,3 +6787,4 @@ class QuantityKind(Enum):
     WATER_ACTIVITY = "water_activity"
     WATER_CONTENT_MASS = "water_content_mass"
     WATER_CONTENT_MOLE = "water_content_mole"
+    WAVELENGTH = "wavelength"

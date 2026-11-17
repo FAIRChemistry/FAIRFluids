@@ -81,6 +81,10 @@ jobs:
       # that md-models emits in non-deterministic order.
       - name: Schema must match the spec
         run: python scripts/check_schema_sync.py
+      # The class diagram is generated from the same spec; hand-maintained it
+      # drifted (that is how v3.2 lost `closure` and the source* fields).
+      - name: Mermaid diagram must match the spec
+        run: python scripts/gen_mermaid.py --check
 
   lint:
     name: ruff

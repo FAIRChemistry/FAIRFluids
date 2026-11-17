@@ -105,8 +105,9 @@ def ref003_dimension_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
 
 @rule("REF004", level=1, severity=Severity.ERROR)
 def ref004_compound_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
-    """``appliesTo``, ``CompositionEntry.compoundID`` and ``Component.compoundID``
-    resolve to a document-global Compound (R1.2, R2.5)."""
+    """``appliesTo``, ``CompositionEntry.compoundID``, ``Component.compoundID``
+    and ``MolarBasisConstituent.compoundID`` resolve to a document-global
+    Compound (R1.2, R2.5)."""
     sev = cfg.severity_for("REF004", Severity.ERROR)
     issues: list[Issue] = []
 
@@ -138,6 +139,17 @@ def ref004_compound_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
                     json_pointer("stateSpace", ssi, key, dmi, "appliesTo"),
                     "Dimension.appliesTo",
                 )
+                mb = dim.get("molarBasis")
+                if isinstance(mb, dict):
+                    for ki, con in enumerate(mb.get("constituent", []) or []):
+                        check(
+                            con.get("compoundID"),
+                            json_pointer(
+                                "stateSpace", ssi, key, dmi,
+                                "molarBasis", "constituent", ki, "compoundID",
+                            ),
+                            "MolarBasisConstituent.compoundID",
+                        )
 
     for di, ds in enumerate(doc.get("dataset", []) or []):
         for si, series in enumerate(ds.get("series", []) or []):
@@ -190,13 +202,82 @@ def ref005_provenance_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     for di, ds in enumerate(doc.get("dataset", []) or []):
         for mi, fm in enumerate(ds.get("fittedModel", []) or []):
             check_sources(fm, json_pointer("dataset", di, "fittedModel", mi), "FittedModel")
+    for di, deriv in enumerate(doc.get("derivation", []) or []):
+        if isinstance(deriv, dict):
+            check_sources(deriv, json_pointer("derivation", di), "Derivation")
+    return issues
+
+
+@rule("REF006", level=1, severity=Severity.ERROR)
+def ref006_derivation_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Every ``derivationID`` reference — on a Dimension, a DataPoint, or a
+    DimensionValue — resolves to a document-level Derivation, and a referenced
+    derivation's ``sourceDimension`` axes exist in the state space of every
+    dataset it is referenced from (v3.3, D8).
+    """
+    sev = cfg.severity_for("REF006", Severity.ERROR)
+    issues: list[Issue] = []
+    # derivationID -> set of stateSpaceIDs of referencing datasets.
+    referenced_from: dict[str, set] = {}
+
+    def check(ref, path: str, what: str, ssid) -> None:
+        if ref is None:
+            return
+        if idx.derivation(ref) is None:
+            issues.append(
+                Issue("REF006", sev, path,
+                      f"{what} {ref!r} does not resolve to a document-level Derivation",
+                      {"value": ref, "field": what})
+            )
+        else:
+            referenced_from.setdefault(ref, set()).add(ssid)
+
+    # Dimension level: a dimension belongs to a state space that several
+    # datasets may share, so collect the state space's own id.
+    for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
+        for key in ("inputDimension", "outputDimension"):
+            for dmi, dim in enumerate(ss.get(key, []) or []):
+                check(
+                    dim.get("derivationID"),
+                    json_pointer("stateSpace", ssi, key, dmi, "derivationID"),
+                    "Dimension.derivationID",
+                    ss.get("stateSpaceID"),
+                )
+
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        ssid = ds.get("stateSpaceID")
         for si, series in enumerate(ds.get("series", []) or []):
             for pi, dp in enumerate(series.get("datapoint", []) or []):
-                deriv = dp.get("derivation")
-                if isinstance(deriv, dict):
-                    check_sources(
-                        deriv,
-                        json_pointer("dataset", di, "series", si, "datapoint", pi, "derivation"),
-                        "Derivation",
+                pb = json_pointer("dataset", di, "series", si, "datapoint", pi)
+                check(dp.get("derivationID"), pb + json_pointer("derivationID"),
+                      "DataPoint.derivationID", ssid)
+                for role in ("inputValue", "outputValue"):
+                    for vi, dv in enumerate(dp.get(role, []) or []):
+                        check(
+                            dv.get("derivationID"),
+                            pb + json_pointer(role, vi, "derivationID"),
+                            "DimensionValue.derivationID",
+                            ssid,
+                        )
+
+    # sourceDimension axes must exist wherever the derivation is used.
+    for di, deriv in enumerate(doc.get("derivation", []) or []):
+        did = deriv.get("derivationID")
+        src = deriv.get("sourceDimension")
+        if not src or did not in referenced_from:
+            continue
+        if not isinstance(src, list):
+            src = [src]
+        for ssid in sorted(referenced_from[did], key=str):
+            dims = idx.dimensions.get(ssid, {})
+            for ri, ref in enumerate(src):
+                if ref not in dims:
+                    issues.append(
+                        Issue("REF006", sev,
+                              json_pointer("derivation", di, "sourceDimension", ri),
+                              f"sourceDimension {ref!r} is not a dimension of "
+                              f"StateSpace {ssid!r}, from which derivation {did!r} "
+                              f"is referenced",
+                              {"value": ref, "stateSpaceID": ssid, "derivationID": did})
                     )
     return issues

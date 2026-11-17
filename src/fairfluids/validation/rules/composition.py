@@ -241,10 +241,19 @@ def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[
     but *how the samples' memberships relate*. Leaving a component out of some
     samples is fine — absence encodes zero, and a ternary study whose samples
     are sometimes binary has memberships that nest: {water, glycerol} ⊂
-    {water, glycerol, chcl}. Two memberships that are **incomparable** — neither
-    contained in the other — are not one mixture measured at different amounts.
-    They are different mixtures, and the schema has a place for that: a System
-    each, referenced by ``DataSet.systemID``.
+    {water, glycerol, chcl}.
+
+    The test is whether some **measured** mixture contains all the others. A
+    ternary study that also measures its binary edges — {LiCl, water},
+    {ZnCl2, water} and {LiCl, ZnCl2, water} — has pairwise *incomparable*
+    memberships, yet the ternary contains them all: the binaries are its edges,
+    one mixture sampled across its composition simplex. The three eutectic
+    solvents have no such maximum, because the mixture over all four compounds
+    was never prepared — the union is an artefact of filing them together.
+
+    (Pairwise comparability was the earlier, stricter test. A sweep over 6305
+    ThermoML files showed it warning on 245 legitimate edge studies for every
+    2 genuine defects, which is how a rule teaches people to ignore it.)
 
     A warning rather than an error: it is a modelling judgement, and a document
     that never recorded composition has nothing to judge.
@@ -264,30 +273,158 @@ def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[
     for si, system in enumerate(doc.get("system", []) or []):
         sysid = system.get("systemID")
         distinct = memberships.get(sysid, [])
-        incomparable = [
-            (a, b)
-            for i, a in enumerate(distinct)
-            for b in distinct[i + 1 :]
-            if not (a <= b or b <= a)
-        ]
-        if not incomparable:
+        if len(distinct) < 2:
             continue
-        a, b = incomparable[0]
+        # One measured mixture containing all the others means the rest are its
+        # edges or dilutions — one mixture across its simplex, not several.
+        if any(all(b <= a for b in distinct) for a in distinct):
+            continue
+        a, b = max(
+            ((x, y) for i, x in enumerate(distinct) for y in distinct[i + 1 :]),
+            key=lambda pair: len(pair[0] ^ pair[1]),
+        )
         issues.append(
             Issue(
                 "CMP005",
                 sev,
                 json_pointer("system", si),
                 f"system {sysid!r} is measured on mixtures of different composition "
-                f"({sorted(a)} and {sorted(b)}, neither contained in the other), so it "
-                f"describes {len(distinct)} mixtures rather than one. Give each its own "
-                "System and point the DataSets at them.",
+                f"({sorted(a)} and {sorted(b)}) and no measured mixture contains all "
+                f"the others, so it describes {len(distinct)} mixtures rather than one. "
+                "Give each its own System and point the DataSets at them.",
                 {
                     "systemID": sysid,
                     "memberships": [sorted(m) for m in distinct],
                 },
             )
         )
+    return issues
+
+
+@rule("CMP006", level=3, severity=Severity.ERROR)
+def cmp006_entry_binding_resolves(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A ``CompositionEntry.dimensionID`` binds the entry to its axis (v3.3, D1):
+    it must name an INPUT dimension of the dataset's state space whose quantity
+    equals the composition's type and whose ``appliesTo`` is the entry's
+    compound. Anything else corrupts the ID join."""
+    sev = cfg.severity_for("CMP006", Severity.ERROR)
+    issues: list[Issue] = []
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        ssid = ds.get("stateSpaceID")
+        for si, series in enumerate(ds.get("series", []) or []):
+            for ci, cond in enumerate(series.get("condition", []) or []):
+                comp = cond.get("composition")
+                if not isinstance(comp, dict):
+                    continue
+                ctype = comp.get("type")
+                cbase = json_pointer(
+                    "dataset", di, "series", si, "condition", ci, "composition"
+                )
+                for ei, entry in enumerate(comp.get("entry", []) or []):
+                    ref = entry.get("dimensionID")
+                    if ref is None:
+                        continue
+                    path = cbase + json_pointer("entry", ei, "dimensionID")
+                    dim = idx.dimension(ssid, ref)
+                    if dim is None:
+                        issues.append(
+                            Issue("CMP006", sev, path,
+                                  f"entry dimensionID {ref!r} is not a dimension of "
+                                  f"StateSpace {ssid!r}",
+                                  {"dimensionID": ref, "stateSpaceID": ssid})
+                        )
+                        continue
+                    if idx.dimension_role.get((ssid, ref)) != "input":
+                        issues.append(
+                            Issue("CMP006", sev, path,
+                                  f"entry dimensionID {ref!r} names an output "
+                                  f"dimension; composition coordinates are inputs",
+                                  {"dimensionID": ref})
+                        )
+                    if dim.get("quantity") != ctype:
+                        issues.append(
+                            Issue("CMP006", sev, path,
+                                  f"entry bound to axis of quantity "
+                                  f"{dim.get('quantity')!r}, composition type is "
+                                  f"{ctype!r}",
+                                  {"dimensionID": ref, "quantity": dim.get("quantity"),
+                                   "type": ctype})
+                        )
+                    if dim.get("appliesTo") != entry.get("compoundID"):
+                        issues.append(
+                            Issue("CMP006", sev, path,
+                                  f"entry for compound {entry.get('compoundID')!r} "
+                                  f"bound to axis of {dim.get('appliesTo')!r}",
+                                  {"dimensionID": ref,
+                                   "compoundID": entry.get("compoundID"),
+                                   "appliesTo": dim.get("appliesTo")})
+                        )
+    return issues
+
+
+@rule("CMP007", level=3, severity=Severity.WARNING)
+def cmp007_signature_coverage(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Composition coordinates are part of the signature (v3.3, D1).
+
+    Two findings, aggregated per dataset to keep reports readable:
+
+    * an entry whose matching axis IS declared but not bound
+      (``dimensionID`` missing) — ERROR, the ID join silently drops it;
+    * entries with no matching axis declared at all — one WARNING naming the
+      missing axes. Pre-v3.3 documents produce exactly this warning; it is the
+      migration signal, and ``Config.severity_overrides`` can raise it to ERROR
+      once the corpus is re-ingested (Phase 5).
+    """
+    issues: list[Issue] = []
+    for di, ds in enumerate(doc.get("dataset", []) or []):
+        ssid = ds.get("stateSpaceID")
+        dims = idx.dimensions.get(ssid, {})
+        missing: dict[tuple, str] = {}  # (type, compound) -> first path
+        for si, series in enumerate(ds.get("series", []) or []):
+            for ci, cond in enumerate(series.get("condition", []) or []):
+                comp = cond.get("composition")
+                if not isinstance(comp, dict):
+                    continue
+                ctype = comp.get("type")
+                for ei, entry in enumerate(comp.get("entry", []) or []):
+                    if entry.get("dimensionID") is not None:
+                        continue
+                    cpid = entry.get("compoundID")
+                    declared = next(
+                        (
+                            dimid
+                            for dimid, dim in dims.items()
+                            if dim.get("quantity") == ctype
+                            and dim.get("appliesTo") == cpid
+                            and idx.dimension_role.get((ssid, dimid)) == "input"
+                        ),
+                        None,
+                    )
+                    path = json_pointer(
+                        "dataset", di, "series", si, "condition", ci,
+                        "composition", "entry", ei,
+                    )
+                    if declared is not None:
+                        issues.append(
+                            Issue("CMP007",
+                                  cfg.severity_for("CMP007", Severity.ERROR), path,
+                                  f"axis {declared!r} is declared for "
+                                  f"({ctype}, {cpid}) but the entry is not bound "
+                                  f"to it (dimensionID missing)",
+                                  {"dimensionID": declared, "compoundID": cpid})
+                        )
+                    else:
+                        missing.setdefault((ctype, cpid), path)
+        if missing:
+            keys = sorted(f"{t}:{c}" for t, c in missing)
+            issues.append(
+                Issue("CMP007", cfg.severity_for("CMP007", Severity.WARNING),
+                      json_pointer("dataset", di),
+                      f"composition coordinates not declared as input dimensions "
+                      f"({', '.join(keys)}) — the v3.3 signature rule expects one "
+                      f"axis per fixed composition coordinate",
+                      {"missing": keys, "stateSpaceID": ssid})
+            )
     return issues
 
 

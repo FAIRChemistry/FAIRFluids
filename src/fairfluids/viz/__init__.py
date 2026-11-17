@@ -10,7 +10,7 @@ awkward to eyeball, so this module reassembles it into a flat table you can plot
 Main entry points
 -----------------
 - :func:`to_dataframe`  – flatten a document into a tidy ``pandas.DataFrame``
-  (one row per DataPoint; one column per quantity).
+  (wide: one row per DataPoint; long: one row per observation).
 - :func:`plot_property` – quick property-vs-input scatter/line plot.
 - :func:`summary`       – counts of compounds / systems / datasets / points.
 - :func:`compact_jsonld`– hoist the repeated per-node ``@context`` to the root,
@@ -23,12 +23,18 @@ a JSON file — :func:`load` normalises all three.
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any, Optional
 
 import pandas as pd
 
 from . import units
+from .dataframe import (
+    CensoredValueError,
+    convert_units,
+    load,
+    match_column,
+    to_dataframe,
+)
 from .fitted import plot_fitted_models
 from .units import (  # re-export scalar conversion + canonicalisation
     CANONICAL_UNITS,
@@ -41,155 +47,7 @@ from .units import (  # re-export scalar conversion + canonicalisation
     set_canonical_units,
 )
 
-DocLike = Union["Any", dict, str, Path]
-
-
-# ---------------------------------------------------------------------------
-# Loading
-# ---------------------------------------------------------------------------
-
-
-def load(doc: DocLike) -> dict:
-    """Return a plain JSON-LD dict from a model, dict, or path."""
-    if hasattr(doc, "model_dump"):  # a pydantic FAIRFluidsDocument
-        return doc.model_dump(mode="json", by_alias=True, exclude_none=True)
-    if isinstance(doc, (str, Path)):
-        return json.loads(Path(doc).read_text(encoding="utf-8"))
-    if isinstance(doc, dict):
-        return doc
-    raise TypeError(f"Unsupported document type: {type(doc)!r}")
-
-
-# ---------------------------------------------------------------------------
-# Table reconstruction
-# ---------------------------------------------------------------------------
-
-
-def _unit_label(unit: Optional[dict]) -> str:
-    if not unit:
-        return ""
-    code = unit.get("ucumCode") or unit.get("name") or ""
-    return "" if code in ("", "1") else code
-
-
-def _col_name(dim: dict) -> str:
-    """Human-readable column label for a dimension, e.g. ``density [kg/m3]``."""
-    q = dim.get("quantity") or dim.get("dimensionID") or "value"
-    if dim.get("appliesTo"):
-        q = f"{q}({dim['appliesTo']})"
-    unit = _unit_label(dim.get("unit"))
-    return f"{q} [{unit}]" if unit else q
-
-
-def _dim_index(state_spaces: list[dict]) -> dict[str, dict[str, dict]]:
-    """Map ``stateSpaceID -> {dimensionID -> dimension}`` for both in/out dims."""
-    index: dict[str, dict[str, dict]] = {}
-    for ss in state_spaces:
-        dims: dict[str, dict] = {}
-        for d in ss.get("inputDimension", []) + ss.get("outputDimension", []):
-            if d.get("dimensionID"):
-                dims[d["dimensionID"]] = d
-        index[ss.get("stateSpaceID")] = dims
-    return index
-
-
-def to_dataframe(
-    doc: DocLike,
-    *,
-    include_uncertainty: bool = True,
-    units: Optional[dict[str, str]] = None,
-) -> pd.DataFrame:
-    """Flatten every DataPoint of *doc* into one tidy :class:`pandas.DataFrame`.
-
-    Each row is one measurement. Columns are the physical quantities (fixed
-    conditions and varying inputs/outputs alike), plus provenance columns
-    (``datasetID``, ``seriesID``, ``systemID``, ``method``, ``datapointID``).
-    When *include_uncertainty* is True, a ``<column> ±`` sibling column carries
-    the standard uncertainty where present.
-
-    Pass ``units`` to convert columns on the fly, keyed by quantity name or
-    source UCUM code, e.g. ``units={"temperature": "Cel", "viscosity": "mPa.s"}``.
-    """
-    d = load(doc)
-    dim_index = _dim_index(d.get("stateSpace", []))
-    method_name = {m.get("methodID"): (m.get("name") or m.get("type")) for m in d.get("method", [])}
-
-    rows: list[dict[str, Any]] = []
-    for ds in d.get("dataset", []):
-        dims = dim_index.get(ds.get("stateSpaceID"), {})
-        base_meta = {
-            "datasetID": ds.get("datasetID"),
-            "systemID": ds.get("systemID"),
-            "method": method_name.get(ds.get("methodID")),
-        }
-        for series in ds.get("series", []):
-            # Fixed conditions apply to every DataPoint in the series.
-            fixed: dict[str, Any] = {}
-            for cond in series.get("condition", []):
-                composition = cond.get("composition")
-                if composition:
-                    # A series' composition is a state coordinate, so it belongs
-                    # in the tidy view: property-vs-composition analysis should
-                    # not need a join back into the document.
-                    ctype = composition.get("type") or "mole_fraction"
-                    for entry in composition.get("entry", []) or []:
-                        cid = entry.get("compoundID")
-                        if cid is not None:
-                            fixed[f"{ctype}({cid})"] = entry.get("value")
-                    continue
-                dim = dims.get(cond.get("dimensionID"))
-                label = _col_name(dim) if dim else (cond.get("quantity") or "condition")
-                fixed[label] = cond.get("value")
-
-            for dp in series.get("datapoint", []):
-                row = dict(base_meta)
-                row["seriesID"] = series.get("seriesID")
-                row["datapointID"] = dp.get("datapointID")
-                row.update(fixed)
-                for slot in ("inputValue", "outputValue"):
-                    for dv in dp.get(slot, []):
-                        dim = dims.get(dv.get("dimensionID"))
-                        label = _col_name(dim) if dim else dv.get("dimensionID")
-                        row[label] = dv.get("value")
-                        unc = (dv.get("uncertainty") or {}).get("value")
-                        if include_uncertainty and unc is not None:
-                            row[f"{label} ±"] = unc
-                rows.append(row)
-
-    df = pd.DataFrame(rows)
-    if units:
-        df = convert_units(df, units)
-    return df
-
-
-def convert_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFrame:
-    """Return a copy of *df* with matching columns converted to target units.
-
-    *mapping* maps a quantity name (``"temperature"``) or a source UCUM code
-    (``"K"``) to a target unit (``"Cel"``). Columns are labelled
-    ``"<quantity> [<ucum>]"``; a matching, dimensionally-compatible column is
-    converted in place, relabelled to the target unit, and its ``± `` uncertainty
-    sibling is rescaled (offsets cancel for uncertainties). Non-matching or
-    incompatible columns are left untouched.
-    """
-    out = df.copy()
-    rename: dict[str, str] = {}
-    for col in list(out.columns):
-        if col.endswith("±") or " [" not in col or not col.endswith("]"):
-            continue
-        qname, ucum = col[:-1].split(" [", 1)
-        base = qname.split("(", 1)[0].strip()
-        target = mapping.get(qname) or mapping.get(base) or mapping.get(ucum)
-        if not target or not units.compatible(ucum, target):
-            continue
-        out[col] = units.convert(out[col], ucum, target)
-        new_col = f"{qname} [{target}]"
-        rename[col] = new_col
-        unc = f"{col} ±"
-        if unc in out.columns:
-            out[unc] = out[unc] * units.scale_factor(ucum, target)
-            rename[unc] = f"{new_col} ±"
-    return out.rename(columns=rename)
+DocLike = Any
 
 
 # ---------------------------------------------------------------------------
@@ -224,16 +82,7 @@ def summary(doc: DocLike) -> dict[str, Any]:
 
 def _match_col(df: pd.DataFrame, key: str) -> Optional[str]:
     """Find the first column whose label starts with / contains *key*."""
-    if key in df.columns:
-        return key
-    lowered = key.lower()
-    for c in df.columns:
-        if c.lower().startswith(lowered):
-            return c
-    for c in df.columns:
-        if lowered in c.lower() and not c.endswith("±"):
-            return c
-    return None
+    return match_column(df, key)
 
 
 def plot_property(
@@ -386,6 +235,8 @@ __all__ = [
     "set_canonical_units",
     "reset_canonical_units",
     "CANONICAL_UNITS",
+    "CensoredValueError",
+    "match_column",
     "units",
     "summary",
     "plot_property",

@@ -5,9 +5,10 @@ O(n·rules). It provides the ID-resolution and containment lookups the L1/L3
 rules need, and records duplicate IDs per their declared scope (R1.1):
 
 * document-wide: ``compoundID``, ``systemID``, ``stateSpaceID``, ``methodID``,
-  ``datasetID``;
+  ``datasetID``, ``derivationID``, ``datapointID`` (document-unique since
+  v3.3 — it is referenced document-wide);
 * per StateSpace: ``dimensionID``;
-* per Series: ``conditionID``, ``datapointID``;
+* per Series: ``conditionID``;
 * per Composition: ``CompositionEntry.compoundID``.
 
 The index follows :mod:`analysis.resolve` as a blueprint but is independent of
@@ -59,15 +60,14 @@ class Indexes:
     statespaces: dict[str, dict] = field(default_factory=dict)
     methods: dict[str, dict] = field(default_factory=dict)
     datasets: dict[str, dict] = field(default_factory=dict)
+    derivations: dict[str, dict] = field(default_factory=dict)
 
     # Derived containment.
     system_components: dict[str, set[str]] = field(default_factory=dict)
     dimensions: dict[str, dict[str, dict]] = field(default_factory=dict)  # ssID -> {dimID -> dim}
     dimension_role: dict[tuple[str, str], str] = field(default_factory=dict)  # (ssID,dimID) -> in/out
 
-    # Loose global id sets for provenance resolution (REF005). DataPoint ids are
-    # per-Series scoped, but a source reference resolves to *a* datapoint, so a
-    # document-wide membership set is the right check here.
+    # Loose global id sets for provenance resolution (REF005/REF006).
     series_ids: set[str] = field(default_factory=set)
     datapoint_ids: set[str] = field(default_factory=set)
     fitted_model_ids: set[str] = field(default_factory=set)
@@ -93,6 +93,9 @@ class Indexes:
 
     def dataset(self, dsid: Optional[str]) -> Optional[dict]:
         return self.datasets.get(dsid) if dsid is not None else None
+
+    def derivation(self, did: Optional[str]) -> Optional[dict]:
+        return self.derivations.get(did) if did is not None else None
 
     def dimension(self, ssid: Optional[str], dimid: Optional[str]) -> Optional[dict]:
         return self.dimensions.get(ssid, {}).get(dimid) if ssid and dimid else None
@@ -133,6 +136,7 @@ class Indexes:
             (self.statespaces, "stateSpace", "stateSpaceID"),
             (self.methods, "method", "methodID"),
             (self.datasets, "dataset", "datasetID"),
+            (self.derivations, "derivation", "derivationID"),
         ):
             seen: dict[str, list[str]] = {}
             for i, obj in enumerate(doc.get(key, []) or []):
@@ -165,7 +169,10 @@ class Indexes:
                 self.dimensions[ssid] = dims
             self._collect_dupes(f"stateSpace:{ssid}/dimension", seen_dims, self.duplicates)
 
-        # Per-Series (conditionID, datapointID) and per-Composition entry scopes.
+        # Per-Series conditionID and per-Composition entry scopes; datapointID
+        # is document-unique since v3.3 (referenced document-wide), so its
+        # duplicate scope is the whole document.
+        seen_dp: dict[str, list[str]] = {}
         for dsi, ds in enumerate(doc.get("dataset", []) or []):
             for fm in ds.get("fittedModel", []) or []:
                 mid = fm.get("modelID")
@@ -185,13 +192,12 @@ class Indexes:
                     self._index_composition_entries(cond, base, ci)
                 self._collect_dupes(f"series:{sid}/condition", seen_cond, self.duplicates)
 
-                seen_dp: dict[str, list[str]] = {}
                 for pi, dp in enumerate(series.get("datapoint", []) or []):
                     dpid = dp.get("datapointID")
                     if dpid is not None:
                         seen_dp.setdefault(dpid, []).append(base + json_pointer("datapoint", pi))
                         self.datapoint_ids.add(dpid)
-                self._collect_dupes(f"series:{sid}/datapoint", seen_dp, self.duplicates)
+        self._collect_dupes("datapoint", seen_dp, self.duplicates)
 
     def _index_composition_entries(self, cond: dict, series_base: str, ci: int) -> None:
         """Record per-Composition duplicate entry compoundIDs (R2.5)."""

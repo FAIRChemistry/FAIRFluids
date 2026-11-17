@@ -18,8 +18,8 @@ from .anchors import verify_across
 from .assemble import AssemblyError, assemble
 from .checks import run_all
 from .fragments import Anchor, Fragment, FragmentError, validate_payload
-from .parse import ParsedDocument, ParseError, parse_pdf, sha256_of
-from .workspace import PRIMARY_SOURCE, Source, Workspace, slugify
+from .parse import ParsedDocument, ParsedTable, ParseError, parse_pdf, sha256_of
+from .workspace import ENV_PDF_ROOTS, PRIMARY_SOURCE, Source, Workspace, slugify, workspace_root
 
 
 def _ws(name: str, *, root: Optional[Path] = None, create: bool = False) -> Workspace:
@@ -98,8 +98,49 @@ def _not_found(given: str, resolved: Path, what: str) -> dict:
     }
 
 
+def _materialize_pdf(
+    b64: str,
+    *,
+    name: Optional[str],
+    filename: Optional[str],
+    root: Optional[Path],
+) -> tuple[Optional[Path], Optional[dict]]:
+    """Decode uploaded bytes onto this machine so MinerU can read them."""
+    import base64
+    import binascii
+
+    try:
+        raw = base64.b64decode(b64, validate=False)
+    except (binascii.Error, ValueError) as exc:
+        return None, {
+            "error": f"pdf_base64 is not valid base64: {exc}",
+            "hint": "Pass the file's bytes encoded as standard base64, not a path.",
+        }
+    if len(raw) > _MAX_UPLOAD:
+        return None, {
+            "error": f"refusing an upload of {len(raw)} bytes (limit {_MAX_UPLOAD})",
+        }
+    if not raw.lstrip().startswith(b"%PDF"):
+        return None, {
+            "error": "the bytes are not a PDF",
+            "hint": "A PDF starts with '%PDF'. If this is a spreadsheet, call "
+                    "ingest_table_file instead.",
+        }
+    stem = slugify(name or Path(filename or "upload").stem)
+    dest_dir = (Path(root) if root is not None else workspace_root()) / ".uploads"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / f"{stem}.pdf"
+    dest.write_bytes(raw)
+    return dest, None
+
+
+#: Spreadsheet suffixes SI files actually arrive as — MinerU is the wrong tool.
+_TABLE_SUFFIXES = {".csv", ".tsv", ".tab", ".xlsx", ".xlsm", ".xls"}
+_MAX_UPLOAD = 100 * 1024 * 1024
+
+
 def ingest_pdf(
-    pdf_path: str,
+    pdf_path: Optional[str] = None,
     *,
     name: Optional[str] = None,
     source: Optional[str] = None,
@@ -109,6 +150,7 @@ def ingest_pdf(
     backend: str = "pipeline",
     device: str = "cpu",
     lang: str = "en",
+    pdf_base64: Optional[str] = None,
 ) -> dict:
     """Parse a PDF into a workspace. Deterministic; no model involved.
 
@@ -116,10 +158,28 @@ def ingest_pdf(
     information is a *second* source in the *same* workspace
     (``source="si"``), so it shares the citation, compounds and methods while
     keeping its own text, tables and content hash.
+
+    Give a path on this machine, or ``pdf_base64`` when the file is not here —
+    an agent in a sandbox cannot see the user's disk, and a path-only tool then
+    has no way to start.
     """
-    pdf = Path(pdf_path).expanduser().resolve()
-    if not pdf.exists():
-        return _not_found(pdf_path, pdf, "PDF")
+    if pdf_base64:
+        pdf, refusal = _materialize_pdf(
+            pdf_base64, name=name, filename=pdf_path, root=root
+        )
+        if refusal:
+            return refusal
+    elif pdf_path:
+        pdf = Path(pdf_path).expanduser().resolve()
+        if not pdf.exists():
+            return _not_found(pdf_path, pdf, "PDF")
+    else:
+        return {
+            "error": "give a path to a PDF, or pdf_base64 if the file is not on this machine",
+            "hint": "The server reads files on the host it runs on. Call find_pdf to "
+                    "search this machine, ingest_doi for an open-access paper, or pass "
+                    "the bytes.",
+        }
 
     workspace = _ws(name or pdf.stem, root=root, create=True)
     sid, refusal = _resolve_source(workspace, source, replace=replace)
@@ -229,6 +289,294 @@ def register_parsed(
         return refusal
     parsed = read_content_list(path, source_hash=sha256_of(path))
     return _store_parsed(workspace, parsed, None, source_id=sid, label=label)
+
+
+def find_pdf(
+    query: str,
+    *,
+    roots: Optional[list[str]] = None,
+    max_results: int = 20,
+) -> dict:
+    """Search this machine for a PDF by filename fragment, title word or year.
+
+    The server cannot see the agent's disk, and the agent cannot see the
+    server's. Asking the user to type a path is what A1 then fails on. This
+    looks in ``FAIRFLUIDS_PDF_ROOTS`` (or, if unset, cwd, ~/Downloads,
+    ~/Zotero/storage and ./papers) and returns paths as *this* host sees them.
+    """
+    import os
+    import socket
+
+    text = str(query or "").strip()
+    if not text:
+        return {
+            "error": "give a filename fragment, a title word or a year",
+            "hint": "e.g. find_pdf('sharma 2022') or find_pdf('120278').",
+        }
+    searched = _pdf_roots(roots)
+    if not searched:
+        return {
+            "error": "no directories to search",
+            "hint": f"Set {ENV_PDF_ROOTS} to a {os.pathsep}-separated list "
+                    "(~/Downloads, ~/Zotero/storage, …).",
+            "looked_on_host": socket.gethostname(),
+        }
+
+    needles = text.lower().split()
+    hits: list[dict] = []
+    scanned = 0
+    truncated = False
+    for root in searched:
+        for path in _iter_pdfs(root):
+            scanned += 1
+            if scanned > 8000:
+                truncated = True
+                break
+            score = _pdf_score(path, needles, text.lower())
+            if score:
+                hits.append({
+                    "path": str(path),
+                    "name": path.name,
+                    "score": score,
+                    "bytes": path.stat().st_size,
+                })
+        if truncated:
+            break
+    hits.sort(key=lambda h: (-h["score"], h["name"]))
+    return {
+        "query": text,
+        "n_hits": min(len(hits), max_results),
+        "hits": hits[:max_results],
+        "roots": [str(r) for r in searched],
+        "looked_on_host": socket.gethostname(),
+        "scanned": scanned,
+        "truncated": truncated,
+        "next": "Call ingest_pdf with the path of the right file — it is a path "
+                "on this host, not on yours.",
+    }
+
+
+def _pdf_roots(explicit: Optional[list[str]]) -> list[Path]:
+    import os
+
+    if explicit:
+        raw = explicit
+    else:
+        env = os.environ.get(ENV_PDF_ROOTS)
+        raw = (
+            env.split(os.pathsep)
+            if env
+            else [
+                os.getcwd(),
+                str(Path.home() / "Downloads"),
+                str(Path.home() / "Zotero" / "storage"),
+                str(Path.cwd() / "papers"),
+            ]
+        )
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for item in raw:
+        path = Path(item).expanduser()
+        if not path.is_dir():
+            continue
+        resolved = path.resolve()
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        out.append(resolved)
+    return out
+
+
+def _iter_pdfs(root: Path):
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        if any(part.startswith(".") for part in path.relative_to(root).parts[:-1]):
+            continue
+        if path.suffix.lower() == ".pdf":
+            yield path
+
+
+def _pdf_score(path: Path, words: list[str], query: str) -> int:
+    stem = path.stem.lower()
+    hay = str(path).lower()
+    if query == stem:
+        return 100
+    if query in stem:
+        return 80
+    if all(w in stem for w in words):
+        return 60
+    if all(w in hay for w in words):
+        return 30
+    return 0
+
+
+def ingest_table_file(
+    path: str,
+    *,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+    root: Optional[Path] = None,
+) -> dict:
+    """Register a CSV or Excel file as a source of tables, without MinerU.
+
+    Supporting information arrives as `.xlsx` more and more. Running it through
+    a PDF parser would throw away structure the file already has. Each sheet
+    becomes one table; `map_table` then describes it the same way it describes
+    a parsed PDF table.
+    """
+    file = Path(path).expanduser().resolve()
+    if not file.exists():
+        return _not_found(path, file, "table file")
+    if file.suffix.lower() not in _TABLE_SUFFIXES:
+        return {
+            "error": f"{file.name} is not a spreadsheet",
+            "hint": "ingest_table_file reads csv, tsv and xlsx. For a PDF call "
+                    "ingest_pdf; for a Word file, pandoc -t markdown first.",
+        }
+
+    workspace = _ws(name or file.stem, root=root, create=True)
+    sid, refusal = _resolve_source(workspace, source, replace=replace)
+    if refusal:
+        return refusal
+
+    try:
+        parsed = _parse_spreadsheet(file)
+    except Exception as exc:  # noqa: BLE001 — file boundary
+        return {
+            "error": f"could not read {file.name}: {exc}",
+            "hint": "An empty sheet, a password-protected workbook, or a file "
+                    "that is Excel in name only.",
+        }
+    if not parsed.tables:
+        return {
+            "error": f"{file.name} contains no tables",
+            "hint": "A sheet with only a header, or an Elsevier supplement that "
+                    "is figures saved as a workbook, has nothing to ingest.",
+        }
+    return _store_parsed(workspace, parsed, file, source_id=sid, label=label)
+
+
+def _parse_spreadsheet(path: Path) -> ParsedDocument:
+    """Turn a CSV or workbook into the same shape MinerU produces."""
+    import pandas as pd
+
+    suffix = path.suffix.lower()
+    if suffix in (".xlsx", ".xlsm", ".xls"):
+        book = pd.read_excel(path, sheet_name=None, dtype=str, keep_default_na=False)
+    else:
+        sep = "\t" if suffix in (".tsv", ".tab") else None
+        book = {
+            path.stem: pd.read_csv(
+                path, sep=sep, engine="python", dtype=str, keep_default_na=False
+            )
+        }
+
+    tables: list = []
+    lines = [f"# {path.name}", "Spreadsheets ingested as tables, not parsed as PDF."]
+    for i, (sheet, frame) in enumerate(book.items(), 1):
+        cells = _cells_from_frame(frame)
+        if len(cells) < 2:
+            continue
+        table = ParsedTable(
+            table_id=f"t{i}", caption=str(sheet), page=None, cells=cells
+        )
+        tables.append(table)
+        lines.append(f"[TABLE {table.table_id}] {sheet}")
+
+    return ParsedDocument(
+        markdown="\n\n".join(lines),
+        tables=tables,
+        backend="spreadsheet",
+        source_hash=sha256_of(path),
+        parser={"format": suffix.lstrip("."), "n_sheets": len(tables)},
+    )
+
+
+def _cells_from_frame(frame: Any) -> list[list[str]]:
+    header = [str(c) for c in frame.columns]
+    body = [
+        ["" if v is None else str(v) for v in row]
+        for row in frame.itertuples(index=False, name=None)
+    ]
+    # Drop trailing blank rows so a spreadsheet's unused range does not become
+    # empty series.
+    while body and all(not cell.strip() for cell in body[-1]):
+        body.pop()
+    if not body:
+        return []
+    return [header] + body
+
+
+def ingest_doi(
+    doi: str,
+    *,
+    name: Optional[str] = None,
+    source: Optional[str] = None,
+    label: Optional[str] = None,
+    replace: bool = False,
+    root: Optional[Path] = None,
+) -> dict:
+    """Fetch an open-access paper by DOI and ingest it. Needs the network.
+
+    Asks Crossref for the citation and Unpaywall for a free PDF. Publisher
+    pages are never scraped: a closed article has to be brought in as a local
+    file. This is the one ingest path that leaves the machine, so it is a
+    separate tool — `ingest_pdf` still promises that nothing does.
+    """
+    from fairfluids.enrichment import crossref, unpaywall
+
+    key = crossref.normalize_doi(doi)
+    if not key:
+        return {"error": "give a DOI", "hint": "e.g. 10.1016/j.molliq.2022.120278"}
+
+    citation = crossref.fetch_citation(key)
+    url, host = unpaywall.pdf_url(key)
+    if not url:
+        return {
+            "doi": key,
+            "found": False,
+            "oa_pdf": False,
+            "payload": citation or None,
+            "error": "no open-access PDF at Unpaywall",
+            "hint": "This tool only fetches papers Unpaywall lists as open. "
+                    "Download the PDF yourself and call ingest_pdf with its path, "
+                    "or find_pdf if it is already on this machine.",
+            "next": "If Crossref knew the work, register the citation from `payload` "
+                    "once the PDF is ingested, with a quote of the DOI.",
+        }
+
+    workspace_name = name or slugify((citation or {}).get("title") or key)
+    workspace = _ws(workspace_name, root=root, create=True)
+    dest = workspace.path / "incoming" / f"{workspace.name}.pdf"
+    try:
+        unpaywall.download_pdf(url, dest)
+    except Exception as exc:  # noqa: BLE001 — network boundary
+        return {
+            "doi": key,
+            "error": f"download failed: {exc}",
+            "oa_url": url,
+            "hint": "Unpaywall listed a PDF but fetching it failed. Call ingest_pdf "
+                    "with a local copy, or find_pdf.",
+            "payload": citation or None,
+        }
+
+    result = ingest_pdf(
+        str(dest), name=workspace.name, source=source, label=label,
+        replace=replace, root=root,
+    )
+    result["doi"] = key
+    result["fetched_from"] = host or "unpaywall"
+    result["oa_url"] = url
+    if citation:
+        result["citation"] = citation
+        result["next"] = (
+            "Register the citation with a quote of the DOI from the parsed text "
+            "(often under 'Document metadata'). The payload is in `citation`."
+        )
+    return result
 
 
 def list_sources(name: str, *, root: Optional[Path] = None) -> dict:

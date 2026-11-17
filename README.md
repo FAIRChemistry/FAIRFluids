@@ -7,7 +7,7 @@ tidy visualization, JSON-LD/QUDT semantics, and a frequentist + Bayesian analysi
 stack.
 
 The schema itself is generated from a single Markdown spec
-([`specifications/model3.2.md`](specifications/model3.2.md)) with
+([`specifications/model3.3.md`](specifications/model3.3.md)) with
 [md-models](https://fairchemistry.github.io/md-models/) into
 [`src/fairfluids/core/lib.py`](src/fairfluids/core/lib.py).
 

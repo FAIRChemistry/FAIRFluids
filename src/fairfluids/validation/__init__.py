@@ -1,10 +1,11 @@
-"""Semantic validator for FAIRFluids v3.2 documents.
+"""Semantic validator for FAIRFluids v3.3 documents.
 
 Pydantic enforces *structure* (types, enums, required fields — layer L0). This
 package adds the schema's semantic **MUST** invariants (reference integrity,
-composition sums, ``appliesTo`` rules, phaseGroup coherence, …) as a graded,
-diagnostic :class:`~validation.model.Report` over the *serialized dict*, so
-foreign documents are checkable too.
+composition sums and axis binding, ``appliesTo`` rules, condition forms,
+phase-encoding coherence, uncertainty budgets, …) as a graded, diagnostic
+:class:`~validation.model.Report` over the *serialized dict*, so foreign
+documents are checkable too.
 
 Usage::
 

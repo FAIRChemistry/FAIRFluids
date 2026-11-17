@@ -1,7 +1,7 @@
 """Mandatory fields: Pydantic (construction) and STR001 (dict) must agree.
 
 The schema marks a small set of structurally-required fields in
-``specifications/model3.2.md`` (md-models' ``__bold__`` syntax). Pydantic
+``specifications/model3.3.md`` (md-models' ``__bold__`` syntax). Pydantic
 enforces them for documents built through the model; STR001 enforces the same
 set for foreign JSON, reading it off the generated model so the two cannot
 drift apart.
@@ -26,8 +26,11 @@ from fairfluids.core.lib import (
     FittedModel,
     FittedParameter,
     Method,
+    ModelVariable,
+    MolarBasisConstituent,
     StateSpace,
     System,
+    UncertaintyComponent,
     UnitDefinition,
 )
 from fairfluids.validation import validate
@@ -52,6 +55,10 @@ EXPECTED = {
     "Derivation": {"derivationID", "operationType"},
     "FittedModel": {"modelID"},
     "FittedParameter": {"name", "value"},
+    # v3.3 additions
+    "ModelVariable": {"symbol"},
+    "MolarBasisConstituent": {"compoundID", "stoichiometricCoefficient"},
+    "UncertaintyComponent": {"name", "correlationScope"},
 }
 
 
@@ -62,7 +69,8 @@ def test_required_set_matches_the_intended_contract():
 @pytest.mark.parametrize("cls", [
     Compound, System, StateSpace, Dimension, DataSet, DataPoint,
     DimensionValue, Composition, CompositionEntry, Condition, Method,
-    Derivation, FittedModel, FittedParameter,
+    Derivation, FittedModel, FittedParameter, ModelVariable,
+    MolarBasisConstituent, UncertaintyComponent,
 ])
 def test_pydantic_rejects_incomplete_objects(cls):
     with pytest.raises(ValidationError):
@@ -100,11 +108,22 @@ def _skeleton() -> dict:
     return {
         "compound": [{}],
         "system": [{"component": [{}]}],
-        "stateSpace": [{"inputDimension": [{}], "outputDimension": [{}]}],
+        "stateSpace": [
+            {
+                "inputDimension": [{}],
+                "outputDimension": [
+                    {
+                        "molarBasis": {"constituent": [{}]},
+                        "uncertaintyComponent": [{}],
+                    }
+                ],
+            }
+        ],
         "method": [{}],
+        "derivation": [{}],
         "dataset": [
             {
-                "fittedModel": [{"parameter": [{}]}],
+                "fittedModel": [{"parameter": [{}], "variable": [{}]}],
                 "series": [
                     {
                         "condition": [{"composition": {"entry": [{}]}}],
@@ -112,7 +131,6 @@ def _skeleton() -> dict:
                             {
                                 "inputValue": [{}],
                                 "outputValue": [{}],
-                                "derivation": {},
                             }
                         ],
                     }

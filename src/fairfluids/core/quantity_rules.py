@@ -3,22 +3,26 @@
 ``Dimension.appliesTo`` / ``Condition.appliesTo`` names the compound a
 *component-specific* quantity refers to. Whether that reference is REQUIRED,
 OPTIONAL or FORBIDDEN is a fixed property of the ``QuantityKind`` — documented
-in ``specifications/model3.2.md`` (§ QuantityKind) but *not* machine-readable
+in ``specifications/model3.3.md`` (§ QuantityKind) but *not* machine-readable
 there, because md-models enum members carry no comments. It lives here so that
 both the ingest producer (:mod:`ingest.thermoml.vocab`) and the semantic
 validator (rule ``SS002``) read one table and cannot drift.
 
-Rules (model3.2.md § QuantityKind):
+Rules (model3.3.md § QuantityKind). The obligation keys on the quantity
+alone — since v3.3 explicitly independent of the input/output side (D4):
 
-* State/input quantities that name **one component** → REQUIRED:
+* Quantities that name **one component** → REQUIRED:
   mole/mass/volume fraction, molality, molarity, molar/mass concentration,
-  partial pressure.
-* State/input quantities that are **global** → FORBIDDEN:
-  temperature, pressure, water content (mass/mole), water activity.
-* Output/property quantities → FORBIDDEN, with three exceptions:
-  ``activity_coefficient`` and ``self_diffusion_coefficient`` name a component
-  (REQUIRED); ``diffusion_coefficient`` optionally names the diffusing species
-  (OPTIONAL).
+  partial pressure, ``activity_coefficient``, ``self_diffusion_coefficient``.
+* **Global** quantities → FORBIDDEN: temperature, pressure, water content
+  (mass/mole), water activity, the measurement parameters (wavelength,
+  frequency, shear rate), and every property not listed above.
+* ``diffusion_coefficient`` optionally names the diffusing species (OPTIONAL).
+
+v3.3 also centralises here: the advisory vocabulary groups
+(:func:`quantity_group` — state / property / measurement parameter, consumed
+by SS006/SS007) and the molar-basis allowlist (:func:`may_carry_molar_basis`,
+consumed by SS008).
 
 Everything not listed as REQUIRED or OPTIONAL is FORBIDDEN by default — an
 unrecognised quantity is treated as global, so a stray ``appliesTo`` is flagged
@@ -116,3 +120,96 @@ def forbids_applies_to(quantity: Union[QuantityKind, str, None]) -> bool:
 def requires_reference_state(quantity: Union[QuantityKind, str, None]) -> bool:
     """True iff *quantity* is undefined without a reference state (R3.6)."""
     return _coerce(quantity) in _REQUIRES_REFERENCE_STATE
+
+
+# ---------------------------------------------------------------------------
+# v3.3: quantity groups (advisory roles) and molar-basis eligibility
+# ---------------------------------------------------------------------------
+
+
+class QuantityGroup(Enum):
+    """The three vocabulary groups of model3.3.md § QuantityKind.
+
+    The grouping states the *typical* role of a quantity — what is independent
+    is decided by the experiment, so an atypical side is advisory (INFO), never
+    an error. Measurement parameters are the exception with teeth: they
+    parametrize the observation, not the state, so they are valid as input
+    dimensions (scanned) or dimension-bound conditions only.
+    """
+
+    STATE = "state"
+    PROPERTY = "property"
+    MEASUREMENT_PARAMETER = "measurement_parameter"
+
+
+_STATE: frozenset[QuantityKind] = frozenset(
+    {
+        QuantityKind.TEMPERATURE,
+        QuantityKind.PRESSURE,
+        QuantityKind.MOLE_FRACTION,
+        QuantityKind.MASS_FRACTION,
+        QuantityKind.VOLUME_FRACTION,
+        QuantityKind.MOLALITY,
+        QuantityKind.MOLARITY,
+        QuantityKind.MOLAR_CONCENTRATION,
+        QuantityKind.MASS_CONCENTRATION,
+        QuantityKind.WATER_CONTENT_MASS,
+        QuantityKind.WATER_CONTENT_MOLE,
+        QuantityKind.WATER_ACTIVITY,
+        QuantityKind.PARTIAL_PRESSURE,
+    }
+)
+
+_MEASUREMENT_PARAMETERS: frozenset[QuantityKind] = frozenset(
+    {
+        QuantityKind.WAVELENGTH,
+        QuantityKind.FREQUENCY,
+        QuantityKind.SHEAR_RATE,
+    }
+)
+
+# Quantities whose numeric value depends on what "one mole" means, and which
+# may therefore carry a ``Dimension.molarBasis`` (pseudo-component basis).
+_MOLAR_QUANTITIES: frozenset[QuantityKind] = frozenset(
+    {
+        QuantityKind.MOLE_FRACTION,
+        QuantityKind.MOLALITY,
+        QuantityKind.MOLARITY,
+        QuantityKind.MOLAR_CONCENTRATION,
+        QuantityKind.WATER_CONTENT_MOLE,
+        QuantityKind.MOLAR_VOLUME,
+        QuantityKind.MOLAR_HEAT_CAPACITY,
+        QuantityKind.MOLAR_ENTHALPY,
+        QuantityKind.MOLAR_ENTROPY,
+        QuantityKind.MOLAR_GIBBS_ENERGY,
+        QuantityKind.EXCESS_MOLAR_VOLUME,
+        QuantityKind.EXCESS_MOLAR_ENTHALPY,
+        QuantityKind.ACTIVITY_COEFFICIENT,
+        QuantityKind.OSMOTIC_COEFFICIENT,
+    }
+)
+
+
+def quantity_group(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityGroup]:
+    """Classify *quantity* into its model3.3.md vocabulary group.
+
+    Unknown or ``None`` inputs return ``None`` (no judgement possible).
+    """
+    q = _coerce(quantity)
+    if q is None:
+        return None
+    if q in _STATE:
+        return QuantityGroup.STATE
+    if q in _MEASUREMENT_PARAMETERS:
+        return QuantityGroup.MEASUREMENT_PARAMETER
+    return QuantityGroup.PROPERTY
+
+
+def is_measurement_parameter(quantity: Union[QuantityKind, str, None]) -> bool:
+    """True iff *quantity* is a measurement parameter (wavelength, …)."""
+    return _coerce(quantity) in _MEASUREMENT_PARAMETERS
+
+
+def may_carry_molar_basis(quantity: Union[QuantityKind, str, None]) -> bool:
+    """True iff a ``molarBasis`` declaration is meaningful on *quantity*."""
+    return _coerce(quantity) in _MOLAR_QUANTITIES

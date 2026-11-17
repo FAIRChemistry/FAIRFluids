@@ -1,4 +1,4 @@
-# FAIRFluids v3.2 — Validator-Architektur
+# FAIRFluids v3.3 — Validator-Architektur
 
 *Architektur der semantischen Validierungsschicht. Pydantic erzwingt die
 **Struktur** (L0: Typen, Enums, Pflichtfelder); das `validation/`-Paket erzwingt
@@ -6,9 +6,10 @@ darüber die „MUST"-Invarianten des Schemas (Referenz-Integrität,
 Kompositions-Summen, `appliesTo`-Regeln, condition-XOR-varying,
 `phaseGroup`-Kohärenz, GUM-Vollständigkeit).*
 
-> **Status:** implementiert. `validation/` deckt L1–L7 mit 27 Regeln ab
-> (`STR001`, `REF00x`, `SS00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`, `PRV/FIT00x`,
-> `EXT00x`), getestet in `tests/test_validation.py` und über das
+> **Status:** implementiert. `validation/` deckt L1–L7 mit 40 Regeln ab
+> (`STR001`, `REF00x`, `SS00x`, `CND00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`,
+> `PRV/FIT/MTH00x`, `EXT00x`), getestet in `tests/test_validation.py` plus dem
+> v3.3-Szenario-Gate (`tests/test_v33_scenarios.py`) und über das
 > NIST-ThermoML-Archiv (11.923 Dateien) validiert. Offen: das SHACL-Backend
 > (§6, Phase 4).
 
@@ -91,27 +92,48 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
 - `STR001` Jedes Objekt trägt die vom Schema geforderten Pflichtfelder
   (R1.1). Die Feldmenge wird aus dem generierten Modell gelesen, nicht hier
   wiederholt — siehe §0.
-- `REF001` Alle `*ID` eindeutig je Scope (R1.1).
+- `REF001` Alle `*ID` eindeutig je Scope (R1.1). Seit v3.3 ist `datapointID`
+  **dokumentweit** eindeutig (sie wird dokumentweit referenziert).
 - `REF002` `DataSet.systemID/stateSpaceID/methodID` lösen auf (R1.2).
 - `REF003` `Condition.dimensionID`, `DimensionValue.dimensionID` lösen auf eine
   Dimension der referenzierten StateSpace (R3.2).
-- `REF004` `appliesTo`, `CompositionEntry.compoundID`, `Component.compoundID`
-  lösen auf einen dokument-globalen Compound (R1.2, R2.5).
+- `REF004` `appliesTo`, `CompositionEntry.compoundID`, `Component.compoundID`,
+  `MolarBasisConstituent.compoundID` lösen auf einen dokument-globalen
+  Compound (R1.2, R2.5).
 - `REF005` `Derivation.source*` / `FittedModel.source*` lösen auf (R7.2).
-  Alle drei Felder sind `Identifier[]`; jeder Listeneintrag wird einzeln
+  Die Felder sind `Identifier[]`; jeder Listeneintrag wird einzeln
   geprüft und der JSON-Pointer zeigt auf den fehlerhaften Index.
+- `REF006` (v3.3) Jede `derivationID`-Referenz — Dimension (abgeleitete
+  Spalte), DataPoint, DimensionValue — löst auf eine Dokument-Derivation auf;
+  `Derivation.sourceDimension` existiert in der StateSpace jedes
+  referenzierenden Datasets (D8).
 
 **L2 — State-Space**
 - `SS001` Keine Größe zugleich fix (`condition`) und varying (`inputValue`) in
   einer Series (R3.1).
 - `SS002` `appliesTo` gesetzt gdw. Größe komponenten-spezifisch (R3.3) — die
-  dreiwertige Klassifikation (required/optional/forbidden, inkl. Output-Ausnahmen)
-  liegt als Single-Source-of-Truth in `core/quantity_rules.py` (`applies_to_rule`),
-  geteilt mit dem Ingest.
+  dreiwertige Klassifikation (required/optional/forbidden) liegt als
+  Single-Source-of-Truth in `core/quantity_rules.py` (`applies_to_rule`),
+  geteilt mit dem Ingest. Seit v3.3 **seitenunabhängig**: die Pflicht hängt an
+  der Größe, nicht an Input/Output (D4).
 - `SS003` `axisIndex` je Gruppe eindeutig & lückenlos (R3.4).
 - `SS004` `referenceState` vorhanden für Excess/Relativ/Apparent-Größen (R3.6).
 - `SS005` Jede `DimensionValue` referenziert eine Dimension der *richtigen* Rolle
   (Input vs. Output).
+- `SS006` (v3.3) Die QuantityKind-Gruppierung ist **advisory** (D4): Zustands-
+  größe als Output (Konoden-x/y, gemessene a_w) oder Property als Input → INFO,
+  nie ERROR. Messparameter als Output → WARNING (physikalisch sinnlos).
+- `SS007` (v3.3) Messparameter (wavelength/frequency/shear_rate) als Condition
+  nur **achsengebunden** (`dimensionID` gesetzt); freie Metadaten-Condition →
+  ERROR — fixe Geräteeinstellungen gehören in `Method.parameter` (D6).
+- `SS008` (v3.3) `molarBasis` nur auf mol-basierten Größen (WARNING, Allowlist
+  `may_carry_molar_basis`); Konstituenten-Koeffizienten > 0 (ERROR) (D9).
+- `CND001` (v3.3) Condition hat **genau eine** von drei Formen: Skalar
+  (`quantity`+`value`+`unit`), Composition, Constraint (`quantity`+
+  `constraint`, kein Zahlenwert — z.B. p = p_sat) (D11).
+- `CND002` (v3.3) `Condition.phase` verboten bei gesetzter `dimensionID` (die
+  Achse trägt die Phase) und auf der Composition-Form (`Composition.phase`
+  ist dort der Träger) (D11).
 
 **L3 — Komposition**
 - `CMP001` Σ Entries = 1 (R2.3), **closure-aware** und **präzisionsbewusst**:
@@ -130,28 +152,67 @@ Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
   System über alle vier Verbindungen behaupten im einzigen Feld, das sagt *was*
   gemessen wurde, eine quaternäre Mischung, die niemand angesetzt hat. Nicht
   geprüft wird „jede Komponente kommt vor" — bei drei DES kommt jede vor, nur
-  nie gemeinsam. Geschachtelte Mengen ({water,glycerol} ⊂ {water,glycerol,chcl})
-  sind legitim: Abwesenheit kodiert Null (Designprinzip 5). Abhilfe ist je ein
-  System, referenziert über `DataSet.systemID` — der Tabellen-Ingest tut das
-  automatisch und leitet die `systemID` aus der Zugehörigkeit ab.
+  nie gemeinsam. **Kriterium (verschärft 2026-11-17):** gewarnt wird nur, wenn
+  **keine gemessene** Mischung alle anderen enthält. Eine ternäre Studie samt
+  ihrer binären Ränder ({LiCl,water}, {ZnCl2,water}, {LiCl,ZnCl2,water}) hat
+  paarweise *unvergleichbare* Mengen, aber die Ternäre enthält beide Ränder —
+  eine Mischung über ihrem Simplex, legitim (Abwesenheit kodiert Null,
+  Designprinzip 5). Die drei DES haben kein solches Maximum, weil die Mischung
+  über alle vier Verbindungen nie angesetzt wurde. Das frühere Kriterium
+  (paarweise Vergleichbarkeit) warnte im Sweep über 6305 ThermoML-Dateien bei
+  245 legitimen Randstudien je 2 echten Defekten — so erzieht eine Regel ihre
+  Nutzer zum Wegklicken. Abhilfe ist je ein System, referenziert über
+  `DataSet.systemID` — der Tabellen-Ingest tut das automatisch und leitet die
+  `systemID` aus der Zugehörigkeit ab.
+- `CMP006` (v3.3) `CompositionEntry.dimensionID` löst auf eine **Input**-
+  Dimension der Dataset-StateSpace mit passender Quantity (= Composition-Typ)
+  und passendem `appliesTo` (= Entry-Compound) — sonst korrumpiert der
+  ID-Join (D1).
+- `CMP007` (v3.3) Signatur-Abdeckung (D1), aggregiert pro Dataset: Achse
+  deklariert, aber Entry ungebunden → ERROR (der Join verliert die Koordinate
+  still); gar keine Achse deklariert → **eine** WARNING pro Dataset mit den
+  fehlenden Achsen. Prä-v3.3-Dokumente erzeugen genau diese Warnung — das ist
+  das Migrationssignal; nach dem Korpus-Re-Ingest (Phase 5) per
+  `severity_overrides` auf ERROR hebbar.
 
 **L4 — Einheiten & Unsicherheit**
 - `UNI001` `ucumCode` UCUM-parsebar (keine Klammern) (R5.1).
 - `UNI002` Dimension der Einheit passt zur Größe (z.B. `temperature` ⇒
   Temperatur-Dimension) — via QUDT/Dimensionsvektor.
-- `UNC001` `coverageFactor` bei `EXPANDED_UNCERTAINTY`; `coverageProbability` bei
-  Intervallen (R6.2).
-- `UNC002` `value ≥ 0`; asymmetrisch ⇒ `lowerValue`+`upperValue` (R6.1, R6.3).
+- `UNC001` Überdeckung muss das Intervall festnageln (R6.2): bei
+  `EXPANDED_UNCERTAINTY` **entweder** `coverageFactor` **oder**
+  `coverageProbability` (beide Formen sind GUM-konforme Berichte); fehlt
+  *beides*, ist der Bericht unvollständig, nicht widersprüchlich → **WARNING**
+  (verschärft/entschärft 2026-11-17). Grund: ThermoML liefert in 405 von 1,3 M
+  Werten eine erweiterte Unsicherheit ohne jede Überdeckungsangabe, und jede
+  Alternative verliert mehr — als Standardunsicherheit umlabeln (um Faktor k
+  falsch), k = 2 erfinden, oder den Wert wegwerfen. Coverage-Intervalle ohne
+  `coverageProbability` bleiben ERROR.
+- `UNC002` Beträge ≥ 0; **genau eine** Betragsform je Uncertainty:
+  `value` XOR `relativeValue` XOR `lowerValue`+`upperValue` (R6.1, R6.3;
+  `relativeValue` seit v3.3, D7).
+- `UNC003` (v3.3) `UncertaintyComponent`: genau eine von `value` |
+  `relativeValue`, Betrag ≥ 0 (D7).
+- `UNC004` (v3.3, INFO) Budget-Konsistenz: kombinierte per-Wert-Unsicherheit ≥
+  Quadratursumme der deklarierten Achsen-Komponenten (10 % Varianz-Slack) (D7).
 
 **L5 — Phasen**
 - `PHS001` alle DataPoints eines `phaseGroup` mit identischen Input/Condition-
   Koordinaten (R4.3).
 - `PHS002` `phaseOf`/`observedPhaseOf` nur mit zugehörigem `phase`/`observedPhase`
   (R4.4).
+- `PHS003` (v3.3) Kein Kodierungs-Mix (D3): ein phaseGroup-Mitglied trägt Werte
+  **genau einer** Phase — Koexistenz entweder als EIN DataPoint mit
+  phasengetaggten Dimensionen (bevorzugt) oder als phaseGroup einphasiger
+  Punkte, nie beides zugleich.
 
 **L6 — Provenienz/Analyse**
-- `PRV001` `derivation` nennt mindestens eine Quelle (R7.1). Die Präsenz von
+- `PRV001` Jede Dokument-`Derivation` nennt mindestens eine Quelle (R7.1; seit
+  v3.3 auf Dokumentebene, inkl. `sourceDimension`). Die Präsenz von
   `operationType` gehört STR001 (Pflichtfeld), nicht dieser Regel.
+- `MTH001` (v3.3, WARNING) Kein `Method.parameter`-Key dupliziert eine Größe,
+  die ein das Method nutzendes Dataset als Dimension deklariert — eine
+  Kodierung pro Fakt (D6).
 - `FIT001` `covariance` ist **flach** row-major über die führenden k
   Parameter, also `len == k²` mit k ≤ n (R7.4). Flach, weil md-models
   `float[][]` still zu `float[]` reduziert — eine Matrix ist im Schema nicht
@@ -227,7 +288,7 @@ validate(document, *, level=None, config=None) -> Report   # validation/__init__
 
 ## 6. Zwei komplementäre Backends
 
-Das Schema wird aus `specifications/model3.2.md` generiert — md-models kann
+Das Schema wird aus `specifications/model3.3.md` generiert — md-models kann
 **mehrere** Validierungsformen erzeugen. Empfohlen ist ein **Zwei-Backend-Ansatz**:
 
 1. **Python-Rule-Engine (dieses Dokument).** Für imperative/semantische Regeln

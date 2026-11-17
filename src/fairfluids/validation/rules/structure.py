@@ -8,7 +8,7 @@ check the references that are actually present.
 
 This rule is the dict-level mirror of the Pydantic requirement. The required
 field set is **read off the generated model** rather than restated here, so it
-tracks ``specifications/model3.2.md`` automatically and cannot drift.
+tracks ``specifications/model3.3.md`` automatically and cannot drift.
 """
 
 from __future__ import annotations
@@ -58,9 +58,29 @@ def _nodes(doc: dict) -> Iterator[tuple[str, str, Any]]:
         yield "StateSpace", base, ss
         for slot in ("inputDimension", "outputDimension"):
             for j, d in enumerate(ss.get(slot, []) or []):
-                yield "Dimension", base + json_pointer(slot, j), d
+                db = base + json_pointer(slot, j)
+                yield "Dimension", db, d
+                if not isinstance(d, dict):
+                    continue
+                mb = d.get("molarBasis")
+                if isinstance(mb, dict):
+                    yield "MolarBasis", db + json_pointer("molarBasis"), mb
+                    for k, con in enumerate(mb.get("constituent", []) or []):
+                        yield (
+                            "MolarBasisConstituent",
+                            db + json_pointer("molarBasis", "constituent", k),
+                            con,
+                        )
+                for k, uc in enumerate(d.get("uncertaintyComponent", []) or []):
+                    yield (
+                        "UncertaintyComponent",
+                        db + json_pointer("uncertaintyComponent", k),
+                        uc,
+                    )
     for i, m in enumerate(doc.get("method", []) or []):
         yield "Method", json_pointer("method", i), m
+    for i, der in enumerate(doc.get("derivation", []) or []):
+        yield "Derivation", json_pointer("derivation", i), der
 
     for i, ds in enumerate(doc.get("dataset", []) or []):
         dsb = json_pointer("dataset", i)
@@ -70,6 +90,8 @@ def _nodes(doc: dict) -> Iterator[tuple[str, str, Any]]:
             yield "FittedModel", fmb, fm
             for k, p in enumerate(fm.get("parameter", []) or []):
                 yield "FittedParameter", fmb + json_pointer("parameter", k), p
+            for k, v in enumerate(fm.get("variable", []) or []):
+                yield "ModelVariable", fmb + json_pointer("variable", k), v
         for j, se in enumerate(ds.get("series", []) or []):
             seb = dsb + json_pointer("series", j)
             yield "Series", seb, se
@@ -90,9 +112,6 @@ def _nodes(doc: dict) -> Iterator[tuple[str, str, Any]]:
                 yield "DataPoint", pb, dp
                 yield from dv(dp.get("inputValue"), pb, "inputValue")
                 yield from dv(dp.get("outputValue"), pb, "outputValue")
-                deriv = dp.get("derivation")
-                if isinstance(deriv, dict):
-                    yield "Derivation", pb + json_pointer("derivation"), deriv
 
 
 @rule("STR001", level=1, severity=Severity.ERROR)

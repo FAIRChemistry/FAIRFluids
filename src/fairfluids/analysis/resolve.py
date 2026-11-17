@@ -17,7 +17,8 @@ carrying:
 
 The result (:class:`ResolvedDataset`) can be filtered with the selectors in
 :mod:`analysis.regime`, partitioned by regime, flattened to a tidy DataFrame, or
-emitted as ``(X, y)`` for ML.
+emitted as ``(X, y)`` for ML. Censored ``limitType`` values are omitted (they
+are not exact observations); each point carries ``phase`` and ``is_derived``.
 
 This is an *additive* layer: the flat :func:`analysis.extract_property_dataframe`
 and the fitting stack are untouched.
@@ -117,7 +118,7 @@ class SeriesView:
     fixed: dict[str, float]             # key -> value (held-fixed conditions)
     varying: frozenset[str]             # keys that vary across datapoints
     outputs: frozenset[str]             # output keys present
-    points: pd.DataFrame                # one row per DataPoint; columns = keys (+ "<key> ±")
+    points: pd.DataFrame                # one row per DataPoint; columns = keys (+ "<key> ±", phase, is_derived)
     derived: frozenset[str] = frozenset()  # keys added by normalisation (provenance-safe)
     composition_provenance: dict = field(default_factory=dict)  # key -> {basis, value}
 
@@ -445,13 +446,27 @@ def resolve(
 
                 rows: list[dict[str, Any]] = []
                 varying_keys: set[str] = set()
+                series_phase = series.get("phase")
+                if hasattr(series_phase, "value"):
+                    series_phase = series_phase.value
                 for dp in series.get("datapoint", []):
                     row: dict[str, Any] = dict(fixed)  # fixed conditions apply to every point
                     row["datapoint_id"] = dp.get("datapointID")
+                    observed = dp.get("observedPhase")
+                    if hasattr(observed, "value"):
+                        observed = observed.value
+                    row["phase"] = observed or series_phase
+                    row["is_derived"] = (dp.get("derivationID") or dp.get("derivation")) is not None
                     for slot in ("inputValue", "outputValue"):
                         for dv in dp.get(slot, []):
                             ax = axes_by_dim.get(dv.get("dimensionID"))
                             if ax is None or dv.get("value") is None:
+                                continue
+                            limit = dv.get("limitType")
+                            if hasattr(limit, "value"):
+                                limit = limit.value
+                            if limit in {"upper_bound", "lower_bound"}:
+                                # Spec: bounded values MUST NOT be consumed as exact.
                                 continue
                             row[ax.key] = float(dv["value"])
                             if slot == "inputValue":

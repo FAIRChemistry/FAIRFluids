@@ -153,7 +153,7 @@ REQUIRED, um korrelierte Parameter (z.B. VFT B–T0) korrekt zu propagieren.
 ## 8. Erweiterungs-Regeln (für Weiterentwickler)
 
 - **R8.1** `src/fairfluids/core/lib.py` ist **generiert** — niemals von Hand editieren. Änderungen
-gehen in `specifications/model3.2.md`, dann `md-models convert … -o src/fairfluids/core/lib.py`.
+gehen in `specifications/model3.3.md`, dann `md-models convert … -o src/fairfluids/core/lib.py`.
 - **R8.2** Neue `QuantityKind`/`MethodType`-Werte werden im Markdown-Enum ergänzt.
 Für component-spezifische Größen die `appliesTo`-Regel dokumentieren.
 - **R8.3** Ontologie-Terme werden als `Term:`-Annotationen im Markdown gebunden

@@ -19,7 +19,7 @@ from fairfluids.export.roundtrip import merge_documents, read_eln
 
 DOC = {
     "documentID": "10.1000/demo",
-    "version": "3.2",
+    "version": "3.3",
     "citation": {"doi": "10.1000/demo", "author": [{"givenName": "A", "familyName": "B"}]},
     "curation": {"date": "2026-07-24", "reviewStatus": "unreviewed"},
     "compound": [
