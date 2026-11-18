@@ -59,7 +59,11 @@ def _composition_conditions(group: Any) -> list[Any]:
         return []
 
     conditions: list[Any] = []
-    for compound, fraction in zip(compounds, fractions):
+    # strict=False: metadata is a free-form dict — in the from_documents path these
+    # two keys can come straight from user DataFrame columns, so their lengths are
+    # not guaranteed to agree. Pin what pairs up, skip the rest, like the float()
+    # guard below; a writeback helper should not abort a document over it.
+    for compound, fraction in zip(compounds, fractions, strict=False):
         try:
             value = float(fraction)
         except (TypeError, ValueError):
@@ -295,7 +299,7 @@ def fit_to_datasets(
     )
     pairs = [
         (model, (gfit.group.metadata or {}).get("source_doi"))
-        for gfit, model in zip(fit.fits.values(), models)
+        for gfit, model in zip(fit.fits.values(), models, strict=True)
     ]
     replace_names = {m.name for m in models} if replace else None
     report = distribute_fitted_models(pairs, documents, replace_names=replace_names)

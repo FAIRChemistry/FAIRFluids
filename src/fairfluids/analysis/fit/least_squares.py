@@ -170,7 +170,7 @@ def fit(
     pcov = np.asarray(pcov, dtype=float) if pcov is not None else None
     stds = np.sqrt(np.diag(pcov)) if pcov is not None else np.full(len(popt), np.nan)
     params: dict[str, tuple[float, Optional[float]]] = {}
-    for name, val, std in zip(pnames, popt, stds):
+    for name, val, std in zip(pnames, popt, stds, strict=True):
         s = float(std) if np.isfinite(std) else None
         params[name] = (float(val), s)
 

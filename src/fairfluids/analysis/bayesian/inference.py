@@ -145,7 +145,9 @@ class BayesianFit:
                 "n_points": fit.group.n_points,
                 "num_divergences": fit.num_divergences,
             }
-            for col, val in zip(("group_by_" + str(i) for i in range(len(group_id))), group_id):
+            for col, val in zip(
+                ("group_by_" + str(i) for i in range(len(group_id))), group_id, strict=True
+            ):
                 base[col] = val
             for param, value in fit.rhat.items():
                 row = dict(base)
