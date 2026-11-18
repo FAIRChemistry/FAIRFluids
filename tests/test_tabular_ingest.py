@@ -509,7 +509,9 @@ def _nary_frame(compounds: list[str], mixtures: list[list[float]]) -> pd.DataFra
     for fractions in mixtures:
         for t, rho in ((293.15, 1190.0), (303.15, 1184.0)):
             row = {"T [K]": t, "density [kg/m3]": rho}
-            row.update({f"mole_fraction({c})": f for c, f in zip(compounds, fractions)})
+            row.update(
+                {f"mole_fraction({c})": f for c, f in zip(compounds, fractions, strict=True)}
+            )
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -531,10 +533,10 @@ def test_mixtures_of_any_order_ingest(compounds, mixtures):
     series = doc.dataset[0].series
     assert len(series) == len(mixtures)
 
-    for s, expected in zip(series, mixtures):
+    for s, expected in zip(series, mixtures, strict=True):
         cond = next(c for c in s.condition if c.composition)
         assert {e.compoundID: e.value for e in cond.composition.entry} == {
-            cid: f for cid, f in zip(compounds, expected)
+            cid: f for cid, f in zip(compounds, expected, strict=True)
         }
     assert validate(as_dict(doc)).ok()
 

@@ -224,7 +224,7 @@ def _store_parsed(
     )
 
     tables = workspace.tables(source_id)
-    for table, parsed_table in zip(tables, parsed.tables):
+    for table, parsed_table in zip(tables, parsed.tables, strict=True):
         _write_table_csv(workspace, table["table_id"], parsed_table.cells)
 
     result = {

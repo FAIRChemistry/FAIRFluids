@@ -911,7 +911,7 @@ def _series_label(group_cols: list[str], key: Any) -> Optional[str]:
     if not group_cols:
         return None
     values = key if isinstance(key, tuple) else (key,)
-    return ", ".join(f"{c}={v}" for c, v in zip(group_cols, values))
+    return ", ".join(f"{c}={v}" for c, v in zip(group_cols, values, strict=True))
 
 
 def _curation(source_path: Optional[Path]) -> Curation:

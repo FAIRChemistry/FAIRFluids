@@ -56,7 +56,10 @@ class GroupKey:
     def mole_fraction(self, *name_substrings: str) -> Optional[float]:
         """Mole fraction of the first compound whose normalised name contains all
         ``name_substrings`` (case-insensitive, whitespace-insensitive)."""
-        for comp, x in zip(self.fluid_compounds, self.mole_fractions):
+        # strict=False: __post_init__ only enforces equal length when *both* are
+        # populated, so "compounds known, fractions unknown" (and vice versa) is a
+        # legal GroupKey that must answer None rather than raise.
+        for comp, x in zip(self.fluid_compounds, self.mole_fractions, strict=False):
             cn = str(comp).strip().lower().replace(" ", "")
             if all(sub.lower().replace(" ", "") in cn for sub in name_substrings):
                 return float(x)
@@ -227,7 +230,7 @@ class ParameterStack:
             unrouted results.
         """
         models = self.to_fitted_models(coverage_probability=coverage_probability)
-        pairs = [(m, r.group_key.source_doi) for r, m in zip(self.results, models)]
+        pairs = [(m, r.group_key.source_doi) for r, m in zip(self.results, models, strict=True)]
         replace_names = {r.model_name for r in self.results} if replace else None
         report = distribute_fitted_models(pairs, documents, replace_names=replace_names)
         if strict and report.unrouted:
@@ -515,8 +518,10 @@ def _result_to_fitted_model(
             value=float(fraction),
             unit=UnitDefinition(ucumCode="1", name="dimensionless"),
         )
+        # strict=False for the same reason as GroupKey.mole_fraction: one side may
+        # legally be empty, which then pins no composition at all.
         for compound, fraction in zip(
-            result.group_key.fluid_compounds, result.group_key.mole_fractions
+            result.group_key.fluid_compounds, result.group_key.mole_fractions, strict=False
         )
         if fraction is not None
     ]

@@ -198,7 +198,9 @@ def posterior_summary(fit: BayesianFit) -> pd.DataFrame:
                 "n_points": gfit.group.n_points,
                 **stats,
             }
-            for col, val in zip(("group_by_" + str(i) for i in range(len(group_id))), group_id):
+            for col, val in zip(
+                ("group_by_" + str(i) for i in range(len(group_id))), group_id, strict=True
+            ):
                 row[col] = val
             for col, val in gfit.group.metadata.get("group_by", {}).items():
                 row[col] = val

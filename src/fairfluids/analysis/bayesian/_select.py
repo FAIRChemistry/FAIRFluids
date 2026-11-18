@@ -66,10 +66,10 @@ def _resolve_group_id(
 
     if isinstance(selector, str):
         labels = [fit.get(model_name, gid).group.group_label for gid in available]
-        exact = [gid for gid, lbl in zip(available, labels) if lbl == selector]
+        exact = [gid for gid, lbl in zip(available, labels, strict=True) if lbl == selector]
         if exact:
             return exact[0]
-        partial = [gid for gid, lbl in zip(available, labels) if selector in lbl]
+        partial = [gid for gid, lbl in zip(available, labels, strict=True) if selector in lbl]
         if len(partial) == 1:
             return partial[0]
         if len(partial) > 1:

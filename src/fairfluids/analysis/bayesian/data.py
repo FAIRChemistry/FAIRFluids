@@ -295,7 +295,7 @@ class BayesianDataset(BaseModel):
                         obs_unc = raw_unc_arr
 
             metadata = {col: sub[col].iloc[0] for col in sub.columns if col not in feature_names}
-            metadata["group_by"] = dict(zip(group_by_cols, key))
+            metadata["group_by"] = dict(zip(group_by_cols, key, strict=True))
 
             groups.append(
                 BayesianGroup(
@@ -507,7 +507,7 @@ class BayesianDataset(BaseModel):
                 "n_points": grp.n_points,
                 "has_uncertainty": grp.observation_uncertainty is not None,
             }
-            for col, val in zip(self.group_by, grp.group_id):
+            for col, val in zip(self.group_by, grp.group_id, strict=True):
                 row[col] = val
             for feat in self.feature_names:
                 values = grp.features[feat]

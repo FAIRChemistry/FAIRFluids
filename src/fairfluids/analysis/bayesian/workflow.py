@@ -334,7 +334,7 @@ class BayesianWorkflow:
         if weights is None and self.comparison_result is not None:
             df = self.comparison_result.global_ranking
             if "weight" in df.columns and df["weight"].notna().any():
-                weights = dict(zip(df["model"], df["weight"].astype(float)))
+                weights = dict(zip(df["model"], df["weight"].astype(float), strict=True))
         return predict_averaged(
             fit,
             features=features,
