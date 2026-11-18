@@ -301,6 +301,17 @@ def build_document(
     spec = load_spec(spec)
     df = read_table(table)
 
+    if spec.row_band is not None:
+        # A band label is a fact about the table's *layout*, so it is resolved
+        # before anything reads a row: from here on every row states its own
+        # coordinates, and the lookup and the melt need know nothing about bands.
+        from .band import apply_row_bands
+
+        try:
+            df = apply_row_bands(df, spec.row_band)
+        except ValueError as exc:
+            raise TabularIngestError(str(exc)) from exc
+
     if spec.lookup is not None:
         # The formulation is joined on before anything else, so `columns` and
         # `reshape` describe one table regardless of which file each part

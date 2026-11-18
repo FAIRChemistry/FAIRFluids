@@ -33,6 +33,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .band import RowBandSpec
 from .lookup import LookupSpec
 from .reshape import ReshapeSpec
 
@@ -238,6 +239,14 @@ class TableSpec(BaseModel):
     columns: dict[str, ColumnSpec] = Field(default_factory=dict)
     constants: list[ConstantSpec] = Field(default_factory=list)
     composition: Optional[CompositionSpec] = None
+    row_band: Optional["RowBandSpec"] = Field(
+        default=None,
+        description="For a table that writes a coordinate as a band label on its own "
+        "row ('T = 293.15 K') instead of in a column: read it into a new column, "
+        "carried down to the rows the band heads. `columns:` then describes that "
+        "column. Applied first, so the lookup and the melt see one row per "
+        "measurement.",
+    )
     reshape: Optional["ReshapeSpec"] = Field(
         default=None,
         description="For a table whose header encodes a coordinate (one column per "
@@ -319,7 +328,36 @@ class TableSpec(BaseModel):
         for key in self.series.key:
             if key not in known:
                 raise ValueError(f"series.key names unknown column {key!r}")
+        if self.row_band is not None:
+            self._check_row_band(known)
         return self
+
+    def _check_row_band(self, known: set[str]) -> None:
+        """The band column must be mapped, and say the same thing twice or once.
+
+        A band read into a column nothing describes is the quiet failure this
+        block exists to prevent: the coordinate would be lifted off every row and
+        then dropped on the floor. `row_band.quantity`/`unit` are optional and
+        only for the reader — where they overlap with `columns`, they must agree.
+        """
+        band = self.row_band
+        assert band is not None
+        if band.into not in known:
+            raise ValueError(
+                f"`row_band` reads the band label into column {band.into!r}, which "
+                "`columns` does not describe, so the coordinate would be read off "
+                f"every row and then dropped. Add {band.into!r} to `columns`."
+            )
+        declared = self.columns[band.into]
+        for field, mine, theirs in (
+            ("quantity", band.quantity, declared.quantity),
+            ("unit", band.unit, declared.unit),
+        ):
+            if mine and theirs and mine != theirs:
+                raise ValueError(
+                    f"`row_band` calls the band {field} {mine!r} but `columns` "
+                    f"[{band.into!r}] says {theirs!r} — they describe one column"
+                )
 
 
 def load_spec(source: Any) -> TableSpec:

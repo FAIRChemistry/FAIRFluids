@@ -152,6 +152,106 @@ A name with no `compound_names` entry is an error listing it — deciding that
 "Glycolic acid (hydroxyacetic acid)" is the `ga` of the mapping is a judgement,
 and it stays with the person making it.
 
+### A coordinate written outside the columns
+
+Published tables often state a coordinate once, for a whole block of numbers,
+instead of repeating it in a column. It happens in two places, and each has its
+own declaration. Both are applied *before* `columns:` is read, so `columns:`
+always describes one row per measurement.
+
+**In the header** — one column per composition or per pressure:
+
+```
+T / K     x1 = 0.25   x1 = 0.20
+293.15    1.1902      1.1703
+```
+
+```yaml
+reshape:
+  id_columns: ["T / K"]
+  value_column: density
+  columns:
+    "x1 = 0.25": {"mole_fraction(chcl)": 0.25, "mole_fraction(glycerol)": 0.75}
+    "x1 = 0.20": {"mole_fraction(chcl)": 0.20, "mole_fraction(glycerol)": 0.80}
+```
+
+**On a row of its own** — a band label heading the rows it applies to:
+
+```
+x_1        d         u
+T = 293.15 K
+0.00000    0.998203  1482.66
+0.00091    0.999079  1484.11
+T = 298.15 K
+0.00000    0.997043  1496.96
+```
+
+The temperature of row four is stated two rows above it and nowhere else. Say
+where the label sits and how it is written; the machine carries the value down:
+
+```yaml
+row_band:
+  column: "x _ 1"           # the column the label sits in
+  pattern: "T = {value} K"  # or a regex with one capture group
+  quantity: temperature     # optional, for the reader
+  unit: K
+  into: T_K                 # a new column
+columns:
+  T_K:     {role: input,  quantity: temperature, unit: K}
+  "x _ 1": {role: composition, quantity: mole_fraction, compound: peg}
+  d:       {role: output, quantity: density, unit: g/cm3}
+```
+
+Rows matching the pattern set the band and are dropped; the rows below carry the
+value in `into`, which `columns:` then describes like any other column. `{value}`
+marks the one place the coordinate is written, and the surrounding text is
+matched literally except for whitespace — a parser that emits `T=293.15K` on one
+page and `T = 293.15 K` on the next reads the same either way. A pattern with no
+`{value}` is taken as a regular expression with exactly one capture group.
+
+`quantity` and `unit` are optional and say nothing the engine needs; `columns:`
+is what it maps. Where the two overlap they must agree, and disagreeing is an
+error — one column is not described twice.
+
+This is the one reshape that restates **nothing**: `reshape` has to declare what
+each header means, and its numbers are checked back against the header text by
+the pipeline's `declared_values` check. A row band declares only a *shape*. Every
+value, coordinates included, still comes out of a cell.
+
+Row numbers are not renumbered when the band rows come out, so a later complaint
+about row 6 means line 6 of the file.
+
+#### What is refused, and why
+
+Each of these is a way the table could be read wrongly without anyone noticing,
+so each stops the ingest and names the row:
+
+| the table does this | what you get |
+|---|---|
+| a data row before any band label | an error naming the row and its contents — usually the table was split across a page break and the label is on the page before |
+| a band row that also carries values in other columns | an error listing those values |
+| a row holding text alone in the band column that the pattern does not match | an error quoting the text and the pattern |
+
+The middle one is worth stating plainly, because it is not hypothetical. Running
+this against the table that motivated it — `s10973-019-08730-7`, Table 3 — the
+parser had merged the `T = 313.15 K` label into the first data row of its block
+*and* shifted that row's columns:
+
+```
+T = 313.15 K,,1529.08,431.05,,0.000,1.3287,3.69,0.662,,
+```
+
+Dropping the row silently would drop a measurement; keeping it would store
+shifted numbers under the wrong properties. So the row is reported with its
+contents listed, and it gets split by hand in the parsed table before the ingest
+runs again. Silently discarding data is the failure mode this codebase exists to
+prevent, and a merged band row is that failure mode wearing a hat.
+
+The unmatched-label check closes the quieter version of the same hole: a label
+the pattern misses is not a data row, it is a *band* row, and left as data it
+would inherit the temperature of the block above it — a wrong number, stored
+with no sign that anything went wrong.
+
 ### Joining the formulation table
 
 The measurements and the formulation are usually in *different* tables: one says

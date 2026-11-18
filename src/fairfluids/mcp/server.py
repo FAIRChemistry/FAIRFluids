@@ -193,6 +193,21 @@ def map_table(name: str, table_id: str, spec: dict, preview: int = 3) -> dict:
                                     "quantity": "mole_fraction", "compound": "chcl"}
           }
         }
+
+    When the coordinate instead heads a block of rows as a label on its own row
+    ("T = 293.15 K"), declare a ``row_band``; the value is carried down to the
+    rows below it and the label rows are dropped::
+
+        {
+          "row_band": {"column": "x _ 1", "pattern": "T = {value} K",
+                       "into": "T_K"},
+          "columns": {"T_K": {"role": "input", "quantity": "temperature",
+                              "unit": "K"}}
+        }
+
+    A band row that also carries values in other columns is refused with those
+    values listed — the parser merged two rows at a page break, and both the
+    label and the measurements have to be kept.
     """
     return pipeline.map_table(name, table_id, spec, preview=preview)
 
