@@ -217,11 +217,13 @@ def _group_fit_to_fitted_model(
         if arr.size == 0:
             continue
         value = float(np.median(arr) if point_estimate == "median" else np.mean(arr))
-        std = float(np.std(arr, ddof=1)) if arr.size > 1 else None
         low = float(np.quantile(arr, lower_q))
         high = float(np.quantile(arr, upper_q))
+        # UNC002: an Uncertainty carries exactly one magnitude form. For a
+        # credible interval the asymmetric bounds are the informative form, so
+        # they are written and `value` stays unset; the posterior spread remains
+        # available through `posterior_summary()` and the netCDF draws.
         uncertainty = Uncertainty(
-            value=std,
             lowerValue=max(0.0, value - low),
             upperValue=max(0.0, high - value),
             type=UncertaintyType.CREDIBLE_INTERVAL,

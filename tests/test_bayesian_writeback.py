@@ -214,3 +214,26 @@ def test_a_fit_without_saved_draws_claims_no_reference(tmp_path):
     dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
     model = fit_to_fitted_models(_FakeFit([_fake_gfit(dps, doc.citation.doi)]))[0]
     assert model.externalReference == []
+
+
+def test_the_credible_interval_is_written_as_one_magnitude_form(tmp_path):
+    """UNC002 allows exactly one magnitude form per Uncertainty.
+
+    A credible interval is reported as its bounds; adding the posterior standard
+    deviation alongside them would make the written document invalid, and the
+    spread is not lost anyway (`posterior_summary()`, and the netCDF draws).
+    """
+    from fairfluids import validate
+
+    doc = _viscosity_doc(tmp_path)
+    dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
+    fit_to_datasets(_FakeFit([_fake_gfit(dps, doc.citation.doi)]), doc, replace=True)
+
+    for parameter in doc.dataset[0].fittedModel[0].parameter:
+        unc = parameter.uncertainty
+        assert unc.value is None
+        assert unc.lowerValue is not None and unc.upperValue is not None
+        assert unc.coverageProbability is not None
+
+    offenders = [i for i in validate(doc).errors() if i.code == "UNC002"]
+    assert not offenders, offenders
