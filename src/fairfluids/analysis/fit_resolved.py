@@ -33,12 +33,12 @@ from typing import Any, Mapping, Optional, Union
 
 import pandas as pd
 
+from .bindings import bindings_for
 from .fit.least_squares import fit as _ls_fit
 from .models.model import SymbolicModel
 from .models.registry import get_model as _get_symbolic_model
 from .regression.bridge import build_spec
 from .regression.result import FitResult, FittedParameter, GroupKey, ParameterStack
-from .bindings import bindings_for
 from .resolve import Axis, ResolvedDataset
 
 ModelLike = Union[str, SymbolicModel]

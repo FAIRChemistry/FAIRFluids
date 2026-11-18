@@ -37,7 +37,17 @@ PointEstimate = Literal["mean", "median"]
 
 
 def _model_equation(model: Any) -> Optional[str]:
-    """First non-empty line of the model class docstring, used as ``modelEquation``."""
+    """The equation itself, written so it parses (D12).
+
+    The bridge carries the ``SymbolicModel``, whose ``expr`` *is* the property:
+    writing it as ``<observation> = <expr>`` gives a reader with variable[] and
+    parameter[] everything needed to evaluate the fit from the document. The
+    class docstring's first line is the fallback for a hand-written model that
+    has no symbolic form.
+    """
+    symbolic = getattr(type(model), "symbolic_model", None)
+    if symbolic is not None:
+        return f"{symbolic.observation_symbol} = {symbolic.expr}"
     doc = type(model).__doc__
     if not doc:
         return None
@@ -329,9 +339,11 @@ def save_posterior_samples(
     locations: dict[tuple[str, tuple[Any, ...]], str] = {}
     for key, gfit in fit.fits.items():
         model_name, group_id = key
+        # ``group_id`` is a tuple for a real fit; accept a bare key too rather
+        # than making the file name depend on the caller's shape.
+        parts = group_id if isinstance(group_id, tuple) else (group_id,)
         stem = "__".join(
-            [_slug_for_file(model_name)]
-            + [_slug_for_file(str(part)) for part in group_id]
+            [_slug_for_file(model_name)] + [_slug_for_file(str(p)) for p in parts]
         )
         path = out / f"{stem}.nc"
         if path.exists() and not overwrite:
@@ -384,9 +396,11 @@ def fit_to_document(
     coverage_probability: float = 0.95,
     point_estimate: PointEstimate = "median",
     include_model_sigma: bool = True,
+    posterior_samples: Optional[Mapping[tuple[str, tuple[Any, ...]], str]] = None,
 ) -> Any:
     """Append the posterior summaries to ``document.dataset[dataset_index].fittedModel``.
 
+    ``posterior_samples`` is passed through to :func:`fit_to_fitted_models`.
     Returns the (mutated) ``document`` for chaining.
     """
     if not document.dataset:
@@ -401,6 +415,7 @@ def fit_to_document(
         coverage_probability=coverage_probability,
         point_estimate=point_estimate,
         include_model_sigma=include_model_sigma,
+        posterior_samples=posterior_samples,
     )
     document.dataset[dataset_index].fittedModel.extend(models)
     return document
@@ -415,6 +430,7 @@ def fit_to_datasets(
     include_model_sigma: bool = True,
     strict: bool = False,
     replace: bool = False,
+    posterior_samples: Optional[Mapping[tuple[str, tuple[Any, ...]], str]] = None,
 ):
     """Route each posterior fit into its **respective** dataset across documents.
 
@@ -431,6 +447,7 @@ def fit_to_datasets(
         coverage_probability=coverage_probability,
         point_estimate=point_estimate,
         include_model_sigma=include_model_sigma,
+        posterior_samples=posterior_samples,
     )
     pairs = [
         (model, (gfit.group.metadata or {}).get("source_doi"))
@@ -446,4 +463,9 @@ def fit_to_datasets(
     return report
 
 
-__all__ = ["fit_to_fitted_models", "fit_to_document", "fit_to_datasets"]
+__all__ = [
+    "fit_to_fitted_models",
+    "fit_to_document",
+    "fit_to_datasets",
+    "save_posterior_samples",
+]

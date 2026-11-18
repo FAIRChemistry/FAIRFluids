@@ -446,8 +446,13 @@ def _result_to_fitted_model(
 
     kind = spec.kind if spec is not None else None
     n_fitted = spec.n_fitted if spec is not None else 0
-    equation = (spec.description or None) if spec is not None else None
     observation = spec.observation if spec is not None else None
+
+    # ``modelEquation`` is the equation, not prose about it: with variable[]
+    # binding its symbols and parameter[] holding their values, a reader
+    # evaluates the fit from the document alone (D12). The spec's prose moves
+    # to ``description``, where it was always meant to sit.
+    equation, equation_prose = _model_equation(result.model_name, spec)
 
     operation_type = (
         OperationType.NONLINEAR_REGRESSION
@@ -529,6 +534,8 @@ def _result_to_fitted_model(
     description = f"fairfluids.analysis.regression; {kind or 'unknown'} fit"
     if result.group_key.source_doi:
         description += f"; source_doi={result.group_key.source_doi}"
+    if equation_prose:
+        description += f"; {equation_prose}"
 
     # Flatten the covariance (row-major) over ``cov_names`` — the leading k
     # entries of ``parameter`` — so a reader can rebuild the k×k matrix.
@@ -567,6 +574,25 @@ def _result_to_fitted_model(
         software="fairfluids.analysis",
         description=description,
     )
+
+
+def _model_equation(model_name: str, spec: Any) -> tuple[Optional[str], Optional[str]]:
+    """``(equation, prose)`` for a fitted model.
+
+    The equation is the symbolic model's own expression, written as
+    ``<observation> = <expr>`` so it parses; the prose is the spec's
+    description, which explains what the parameters mean. When no symbolic
+    model is registered the prose has to serve as the equation, which is what
+    every fit written before v3.3 did.
+    """
+    prose = (spec.description or None) if spec is not None else None
+    try:
+        from ..models.registry import get_model
+
+        model = get_model(model_name)
+    except Exception:
+        return prose, None
+    return f"{model.observation_symbol} = {model.expr}", prose
 
 
 def _bindings_from_spec(result: "FitResult", spec: Any) -> tuple[VariableBinding, ...]:

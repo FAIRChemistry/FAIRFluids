@@ -23,12 +23,18 @@ semantics = ["rdflib>=7.0"]
 # Frequentist analysis: symbolic models + least-squares fits.
 analysis = ["scipy>=1.10", "sympy>=1.12"]
 # Bayesian analysis: NumPyro/NUTS + ArviZ diagnostics + plots.
+# h5netcdf + h5py are the backend xarray needs to actually write a netCDF
+# file; without them arviz can hold an InferenceData but not persist it, and
+# writeback.save_posterior_samples is what a document's POSTERIOR_SAMPLES
+# reference points at.
 bayesian = [
     "fairfluids[analysis,viz]",
     "jax>=0.4",
     "numpyro>=0.13",
     "arviz>=1.0",
     "arviz-plots>=1.0",
+    "h5netcdf>=1.3",
+    "h5py>=3.10",
 ]
 # Declarative CSV/Excel ingest + fillable templates.
 tabular = ["openpyxl>=3.1", "pyyaml>=6.0"]

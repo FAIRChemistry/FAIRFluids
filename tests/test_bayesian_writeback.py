@@ -126,3 +126,91 @@ def test_viz_plots_bayesian_fitted_model(tmp_path):
 
     assert len(ax.lines) == 1  # posterior-median curve
     assert any(isinstance(c, PolyCollection) for c in ax.collections)  # covariance band
+
+
+# --- v3.3 D12: symbols, series and the draws behind the summary -------------
+
+
+def _resolved_gfit(doc, datapoint_ids, source_doi):
+    """A fake GroupFit that carries what a real one does since v3.3: the model's
+    symbolic form and the resolved axes of its group."""
+    from fairfluids.analysis import resolve
+    from fairfluids.analysis.models.registry import get_model
+
+    rd = resolve(doc, normalize_composition=True)
+    axes = {k: ax for s in rd.series for k, ax in s.axes.items()}
+    series_id = rd.series[0].series_id
+
+    gfit = _fake_gfit(datapoint_ids, source_doi)
+    gfit.group.metadata["group_by"] = {"series": series_id}
+    gfit.group.axes = axes
+    type(gfit.model).symbolic_model = get_model("vft")
+    return gfit, series_id
+
+
+def test_bayesian_fit_binds_its_symbols_and_names_its_series(tmp_path):
+    pytest.importorskip("sympy")
+    doc = _viscosity_doc(tmp_path)
+    dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
+    gfit, series_id = _resolved_gfit(doc, dps, doc.citation.doi)
+    try:
+        models = fit_to_fitted_models(_FakeFit([gfit]))
+    finally:
+        del type(gfit.model).symbolic_model
+
+    model = models[0]
+    assert {v.symbol for v in model.variable} == {"T", "eta"}
+    bound = {v.symbol: (v.dimensionID, v.quantity.value) for v in model.variable}
+    assert bound["T"][1] == "temperature" and bound["T"][0]
+    assert bound["eta"][1] == "viscosity" and bound["eta"][0]
+    # The equation is the equation, not the docstring's prose.
+    assert model.modelEquation.startswith("eta =")
+
+    # Every parameter of a per-series fit belongs to that series, stated rather
+    # than encoded in a group label.
+    assert {p.appliesToSeries for p in model.parameter} == {series_id}
+    assert model.sourceSeries == [series_id]
+
+
+def test_a_pooled_fit_claims_no_single_series(tmp_path):
+    doc = _viscosity_doc(tmp_path)
+    dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
+    gfit = _fake_gfit(dps, doc.citation.doi)
+    gfit.group.metadata["group_by"] = {"series": "pooled"}
+    model = fit_to_fitted_models(_FakeFit([gfit]))[0]
+    assert all(p.appliesToSeries is None for p in model.parameter)
+
+
+def test_the_posterior_draws_are_referenced_not_just_summarised(tmp_path):
+    """A credible interval is a Gaussian summary of a posterior; only the draws
+    reproduce it, so the fit points at them."""
+    az = pytest.importorskip("arviz")
+    from fairfluids.analysis.bayesian.writeback import save_posterior_samples
+
+    doc = _viscosity_doc(tmp_path)
+    dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
+    gfit = _fake_gfit(dps, doc.citation.doi)
+    samples = gfit.samples()
+    gfit.inference_data = az.from_dict(
+        {"posterior": {k: v.reshape(1, -1) for k, v in samples.items()}}
+    )
+
+    fit = _FakeFit([gfit])
+    locations = save_posterior_samples(fit, tmp_path / "draws")
+    assert len(locations) == 1
+    path = next(iter(locations.values()))
+    assert path.endswith(".nc")
+
+    model = fit_to_fitted_models(fit, posterior_samples=locations)[0]
+    (reference,) = model.externalReference
+    assert reference.type.value == "posterior_samples"
+    assert reference.identifier == path
+    # and the file really holds the draws
+    assert az.from_netcdf(path).posterior["B"].size == samples["B"].size
+
+
+def test_a_fit_without_saved_draws_claims_no_reference(tmp_path):
+    doc = _viscosity_doc(tmp_path)
+    dps = [dp.datapointID for s in doc.dataset[0].series for dp in s.datapoint]
+    model = fit_to_fitted_models(_FakeFit([_fake_gfit(dps, doc.citation.doi)]))[0]
+    assert model.externalReference == []

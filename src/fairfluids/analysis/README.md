@@ -46,6 +46,18 @@ Only two files touch `core.lib`:
   `FittedModel` (frequentist: expanded Student-t `Uncertainty`; Bayesian:
   `credible_interval` `Uncertainty` from posterior quantiles), appended to
   `DataSet.fittedModel`.
+- **`bindings.py`** (v3.3, D12) states what a written fit's symbols mean, so a
+  reader does not need the registry that produced it. `modelEquation` holds the
+  equation itself (`eta = exp(ln_eta0 + B/(T - T0))`) with the prose in
+  `description`; `variable[]` binds each symbol to the dataset's own axis by
+  `dimensionID`, or to a quantity and unit where no axis applies.
+  `FittedParameter.appliesToSeries` names the series a per-series fit belongs
+  to, and `sourceSeries` lists every series a pooled one consumed.
+  `bayesian.writeback.save_posterior_samples` writes the draws to netCDF and
+  returns the mapping `fit_to_fitted_models(..., posterior_samples=...)` turns
+  into a `POSTERIOR_SAMPLES` `externalReference` — a credible interval is a
+  summary, and only the draws reproduce it. `tests/test_fitted_model_bindings.py`
+  evaluates a VFT fit from a document with nothing else loaded.
 
 ## Usage
 
@@ -96,6 +108,13 @@ fit   = fit_groups(ds, [model], num_warmup=1000, num_samples=1000, num_chains=4)
 fit.diagnostics()                          # R-hat / ESS / divergences per parameter
 plots.plot_posterior_predictive(fit, model, group_id=0)
 fit.to_document(doc, coverage_probability=0.9)   # posterior -> FittedModel
+
+# Keep the draws the credible intervals summarise, and point the document at them.
+from fairfluids.analysis.bayesian.writeback import (
+    fit_to_datasets, save_posterior_samples,
+)
+locations = save_posterior_samples(fit, "posterior/")
+fit_to_datasets(doc, fit, posterior_samples=locations)
 ```
 
 The base `from fairfluids import analysis` never pulls in NumPyro; the Bayesian stack loads only
