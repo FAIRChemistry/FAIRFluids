@@ -1729,7 +1729,17 @@ WATER_CONTENT_MASS = water_content_mass
 WATER_CONTENT_MOLE = water_content_mole
 WATER_ACTIVITY = water_activity
 PARTIAL_PRESSURE = partial_pressure
+AMOUNT_RATIO_SOLUTE_SOLVENT = amount_ratio_solute_solvent
+MASS_RATIO_SOLUTE_SOLVENT = mass_ratio_solute_solvent
+SOLUTE_AMOUNT_PER_SOLUTION_MASS = solute_amount_per_solution_mass
 ```
+
+The last three name one component (`appliesTo` REQUIRED) but are not
+simplex fractions and are *not* convertible to a mole fraction by the
+composition resolver, so they stay scalar conditions or declared axes
+and never enter a `Composition`. `SOLUTE_AMOUNT_PER_SOLUTION_MASS` is
+not `MOLALITY`: the denominator is the mass of the solution, not of the
+solvent.
 
 Thermophysical properties — typically output dimensions.
 Component-specific among them (appliesTo REQUIRED):
@@ -1773,7 +1783,44 @@ ET30 = et30
 KAMLET_TAFT_ALPHA = kamlet_taft_alpha
 KAMLET_TAFT_BETA = kamlet_taft_beta
 KAMLET_TAFT_PI_STAR = kamlet_taft_pi_star
+AMOUNT_DENSITY = amount_density
+VOLUMETRIC_HEAT_CAPACITY = volumetric_heat_capacity
+MOLAR_CONDUCTIVITY = molar_conductivity
+THERMAL_DIFFUSIVITY = thermal_diffusivity
+THERMAL_PRESSURE_COEFFICIENT = thermal_pressure_coefficient
+JOULE_THOMSON_COEFFICIENT = joule_thomson_coefficient
+COMPRESSIBILITY_FACTOR = compressibility_factor
+SECOND_VIRIAL_COEFFICIENT = second_virial_coefficient
+THIRD_VIRIAL_COEFFICIENT = third_virial_coefficient
+MOLAR_ENTHALPY_FUNCTION = molar_enthalpy_function
+ACTIVITY = activity
+FUGACITY_COEFFICIENT = fugacity_coefficient
+OSTWALD_COEFFICIENT = ostwald_coefficient
+HENRY_CONSTANT_MOLE_FRACTION = henry_constant_mole_fraction
+HENRY_CONSTANT_MOLALITY = henry_constant_molality
+HENRY_CONSTANT_CONCENTRATION = henry_constant_concentration
+EQUILIBRIUM_CONSTANT_MOLE_FRACTION = equilibrium_constant_mole_fraction
+EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE = equilibrium_constant_partial_pressure
+THERMODYNAMIC_EQUILIBRIUM_CONSTANT = thermodynamic_equilibrium_constant
 ```
+
+`AMOUNT_DENSITY` shares its dimension with `MOLAR_CONCENTRATION` and is
+a different quantity: the amount of substance per volume of the fluid
+as a whole, not of one component, so it takes no `appliesTo`.
+`MOLAR_ENTHALPY_FUNCTION` is ThermoML's
+`{Hm(T)-Hm(0)}/T` — an entropy by dimension, which is why it cannot be
+a molar enthalpy. `ACTIVITY`, `FUGACITY_COEFFICIENT`,
+`OSTWALD_COEFFICIENT` and the three Henry constants name one component
+(`appliesTo` REQUIRED for the first two, OPTIONAL for the rest, which
+sources often report without naming the solute).
+
+The three Henry constants and the two equilibrium constants are one
+quantity per *scale*, because the scale decides the dimension and no
+conversion between them exists without the solvent's molar mass and
+density. `EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE` has the dimension
+kPa^Δν, which the source states as the literal unit string `kPa^n`:
+only Δν = 1 has a UCUM code, so any other reaction keeps the raw label
+and is stored without a canonical value.
 
 Process and excess quantities — the change of a molar quantity across a
 process, and the departure of a mixture from its reference. They are not
@@ -1811,8 +1858,31 @@ MOLAR_ENTHALPY_OF_MIXING = molar_enthalpy_of_mixing
 MOLAR_ENTHALPY_OF_REACTION = molar_enthalpy_of_reaction
 MOLAR_ENTROPY_OF_REACTION = molar_entropy_of_reaction
 MOLAR_GIBBS_ENERGY_OF_REACTION = molar_gibbs_energy_of_reaction
+MOLAR_INTERNAL_ENERGY_OF_REACTION = molar_internal_energy_of_reaction
+SPECIFIC_INTERNAL_ENERGY_OF_REACTION = specific_internal_energy_of_reaction
 EXCESS_MOLAR_GIBBS_ENERGY = excess_molar_gibbs_energy
 EXCESS_MOLAR_HEAT_CAPACITY = excess_molar_heat_capacity
+```
+
+Relative molar quantities — one component's contribution to a mixture
+property. An apparent molar quantity is the whole mixture's departure
+from the pure solvent assigned to the solute, so it is undefined
+without a `referenceState` (R3.6) and takes `standardState =
+"pure solvent"`; a partial molar quantity is a derivative at
+composition and needs none. A partial molar quantity names its
+component (`appliesTo` REQUIRED, which sources state); an apparent
+molar one is the solute's, and that is what sources leave implied —
+ThermoML names the *solvent* on the property instead — so there it is
+OPTIONAL. Before v3.3.2 the ingest refused these names outright,
+because the substring fallback would have read them as the bare molar
+quantity.
+
+```python
+APPARENT_MOLAR_VOLUME = apparent_molar_volume
+APPARENT_MOLAR_ENTHALPY = apparent_molar_enthalpy
+APPARENT_MOLAR_HEAT_CAPACITY = apparent_molar_heat_capacity
+PARTIAL_MOLAR_VOLUME = partial_molar_volume
+PARTIAL_MOLAR_ENTHALPY = partial_molar_enthalpy
 ```
 
 Measurement parameters — parametrize the observation, not the
@@ -1829,6 +1899,47 @@ SHEAR_RATE = shear_rate
 ```
 
 # 10. Changelog
+
+## v3.3.1 → v3.3.2
+
+Additive: 29 more `QuantityKind` members, and with them every property
+name in the 11923-file ThermoML reference corpus now resolves — 105 of
+105, where before 29 of them were dropped with a warning.
+
+**What the fallback guard made visible.** v3.3.1 stopped the ingest
+reading a name as the quantity it merely contains. That turned silent
+mislabelling into a measurable gap, and this closes it: the bulk
+properties (`AMOUNT_DENSITY`, `VOLUMETRIC_HEAT_CAPACITY`,
+`MOLAR_CONDUCTIVITY`, `THERMAL_DIFFUSIVITY`,
+`THERMAL_PRESSURE_COEFFICIENT`, `JOULE_THOMSON_COEFFICIENT`,
+`COMPRESSIBILITY_FACTOR`, the two virial coefficients,
+`MOLAR_ENTHALPY_FUNCTION`), the component-specific ones (`ACTIVITY`,
+`FUGACITY_COEFFICIENT`, `OSTWALD_COEFFICIENT`, the five relative molar
+quantities), the constants (three Henry scales, two equilibrium
+constants, the thermodynamic one), the three composition measures that
+are not simplex fractions, and two reaction internal energies.
+
+**One kind per scale.** A Henry constant on the mole-fraction, molality
+and concentration scale are three quantities, not one in three units:
+the scale sets the dimension and converting between them needs the
+solvent's molar mass and density. The same holds for the equilibrium
+constants.
+
+**`appliesTo` follows what sources state, not what is ideal.** Every
+obligation here was set against the corpus rather than from first
+principles, because an obligation a source cannot meet makes honest
+documents invalid. Partial molar quantities name their component and
+are REQUIRED; apparent molar ones are the solute's, but ThermoML names
+the *solvent* on the property, so they are OPTIONAL — as are the Henry
+constants, the Ostwald coefficient and molar conductivity, which 302 of
+310 declarations report with a solvent and no solute.
+
+**`referenceState` now depends on the quantity.** R3.6 says a relative
+quantity is undefined without one; it does not say which. The excess
+quantities are referenced to the ideal mixture, the apparent molar ones
+to the pure solvent, and a process quantity to its process — which the
+model cannot state, so it requires none rather than being given a wrong
+one. `quantity_rules.default_reference_state` is the single table.
 
 ## v3.3 → v3.3.1
 

@@ -119,16 +119,17 @@ das Modell klein und komponierbar.
 
 Ehrlich, damit die Weiterentwicklung weiß, wo sie ansetzen muss:
 
-1. **`QuantityKind` ist ein geschlossenes Enum** (61 Größen, v3.3.1). Neue
+1. **`QuantityKind` ist ein geschlossenes Enum** (90 Größen, v3.3.2). Neue
    Größen erfordern eine Spec-Änderung + md-models-Regenerierung. ThermoML hat
-   hunderte `ePropName`. → Erweiterungsstrategie nötig (siehe §6).
-   Der Substring-Fallback in `vocab.quantity_for` *darf* diese Lücke nicht
+   hunderte `ePropName` — vom 11923-Dateien-Referenzkorpus deckt v3.3.2
+   allerdings **alle 105 vorkommenden Namen** ab (v3.3: 76).
+   Der Substring-Fallback in `vocab.quantity_for` *darf* die Lücke nicht
    füllen: er verwirft Wörter, und wenn diese Wörter die Größe ändern, ist das
    Label falsch statt fehlend („Molar conductivity" ≠ Leitfähigkeit). Seit
-   v3.3.1 blockt er genau solche Namen; eine fehlende Größe kostet damit die
-   Spalte. Gemessen am 11923-Dateien-Korpus sind das u. a. `(Relative)
-   activity` 130, `Molar conductivity` 310, Henry-Konstanten 699,
-   `Heat capacity … per volume` 71, `Amount density` 62 Deklarationen.
+   v3.3.1 blockt er genau solche Namen, womit eine fehlende Größe die Spalte
+   kostet — und genau das machte die Lücke messbar, die v3.3.2 geschlossen hat.
+   Für neue Quellen bleibt der Mechanismus der gleiche: ein unbekannter Name
+   wird verworfen, nie eingemeindet.
 2. **`MethodType` ist grob** (5 Werte) + Freitext-`name`. Kein kontrolliertes
    Methoden-Vokabular wie ThermoMLs `eMethodName`.
 3. **Kompositions-Auflösung** (verbessert): mole_fraction ist kanonisch, mit
@@ -169,7 +170,7 @@ bewusst schlanker. Konkret hinkt es hier:
 
 | Dimension | ThermoML | FAIRFluids v3.2 |
 |---|---|---|
-| **Property-Vokabular** | hunderte standardisierte `ePropName` | 61 `QuantityKind` (v3.3.1) |
+| **Property-Vokabular** | hunderte standardisierte `ePropName` | 90 `QuantityKind` (v3.3.2; deckt das Referenzkorpus vollständig) |
 | **Methoden-Vokabular** | umfangreiche `eMethodName`/`ePredictionType` | 5 `MethodType` + Freitext |
 | **Unsicherheits-Typisierung** | pro Wert: combined/expanded/std, Konfidenz | GUM-`Uncertainty` (gut), aber Ingest füllt nur Standard/Expanded |
 | **Gleichungs-/Korrelations-Bibliothek** | `sEqName` + benannte Parameter-Sets | eigenes `FittedModel` (nur *eigene* Fits, keine Standard-Gleichungs-IDs) |

@@ -57,9 +57,23 @@ _REQUIRED: frozenset[QuantityKind] = frozenset(
         QuantityKind.MOLAR_CONCENTRATION,
         QuantityKind.MASS_CONCENTRATION,
         QuantityKind.PARTIAL_PRESSURE,
+        # Component-specific composition measures that are not simplex
+        # fractions (v3.3.2): the denominator is the solvent or the solution.
+        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
+        QuantityKind.MASS_RATIO_SOLUTE_SOLVENT,
+        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
         # Output properties that name one component.
         QuantityKind.ACTIVITY_COEFFICIENT,
         QuantityKind.SELF_DIFFUSION_COEFFICIENT,
+        QuantityKind.ACTIVITY,
+        QuantityKind.FUGACITY_COEFFICIENT,
+        # One component's contribution to a mixture property (v3.3.2).
+        # Partial molar quantities only: in the reference corpus ThermoML names
+        # their component on the property itself, while for the apparent molar
+        # quantities it names the *solvent* instead (`Property/Solvent/RegNum`)
+        # and leaves the solute implied — see _OPTIONAL.
+        QuantityKind.PARTIAL_MOLAR_VOLUME,
+        QuantityKind.PARTIAL_MOLAR_ENTHALPY,
     }
 )
 
@@ -72,6 +86,22 @@ _OPTIONAL: frozenset[QuantityKind] = frozenset(
         QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
         QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
         QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
+        # The solute whose solubility or conductivity was measured. Sources
+        # report these without naming it often enough that REQUIRED would
+        # make honest documents invalid.
+        QuantityKind.HENRY_CONSTANT_MOLE_FRACTION,
+        QuantityKind.HENRY_CONSTANT_MOLALITY,
+        QuantityKind.HENRY_CONSTANT_CONCENTRATION,
+        QuantityKind.OSTWALD_COEFFICIENT,
+        QuantityKind.MOLAR_CONDUCTIVITY,
+        # An apparent molar quantity is the solute's, and the solute is what
+        # the source leaves implied: of the 836 corpus files carrying these
+        # quantities, one names only the solvent, and REQUIRED would make the
+        # ingest emit 22 invalid dimensions for it. The composition axes still
+        # name the solute, so the information is in the document either way.
+        QuantityKind.APPARENT_MOLAR_VOLUME,
+        QuantityKind.APPARENT_MOLAR_ENTHALPY,
+        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
     }
 )
 
@@ -84,8 +114,29 @@ _REQUIRES_REFERENCE_STATE: frozenset[QuantityKind] = frozenset(
         QuantityKind.EXCESS_MOLAR_ENTHALPY,
         QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
         QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
+        # An apparent molar quantity assigns the mixture's whole departure
+        # from the pure solvent to the solute; without that solvent stated,
+        # the number means nothing. A *partial* molar quantity is a
+        # derivative at composition and needs no reference.
+        QuantityKind.APPARENT_MOLAR_VOLUME,
+        QuantityKind.APPARENT_MOLAR_ENTHALPY,
+        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
     }
 )
+
+# The reference each of them is stated against. Two conventions share one
+# rule, so the writer cannot pick the wrong one: the excess quantities are
+# referenced to the ideal mixture, the apparent molar quantities to the pure
+# solvent. A writer with better knowledge may of course state its own.
+_DEFAULT_REFERENCE_STATE: dict[QuantityKind, str] = {
+    QuantityKind.EXCESS_MOLAR_VOLUME: "ideal mixture",
+    QuantityKind.EXCESS_MOLAR_ENTHALPY: "ideal mixture",
+    QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY: "ideal mixture",
+    QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY: "ideal mixture",
+    QuantityKind.APPARENT_MOLAR_VOLUME: "pure solvent",
+    QuantityKind.APPARENT_MOLAR_ENTHALPY: "pure solvent",
+    QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY: "pure solvent",
+}
 # Not the process quantities: a transition, reaction or dissolution enthalpy
 # is referenced to the process, not to the ideal mixture, and v3.3.1 cannot
 # state which process it was (model3.3.md § QuantityKind). Stamping them with
@@ -168,6 +219,9 @@ _STATE: frozenset[QuantityKind] = frozenset(
         QuantityKind.WATER_CONTENT_MOLE,
         QuantityKind.WATER_ACTIVITY,
         QuantityKind.PARTIAL_PRESSURE,
+        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
+        QuantityKind.MASS_RATIO_SOLUTE_SOLVENT,
+        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
     }
 )
 
@@ -209,6 +263,22 @@ _MOLAR_QUANTITIES: frozenset[QuantityKind] = frozenset(
         QuantityKind.MOLAR_GIBBS_ENERGY_OF_REACTION,
         QuantityKind.ACTIVITY_COEFFICIENT,
         QuantityKind.OSMOTIC_COEFFICIENT,
+        # v3.3.2: everything else whose value is per mole.
+        QuantityKind.MOLAR_INTERNAL_ENERGY_OF_REACTION,
+        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
+        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
+        QuantityKind.AMOUNT_DENSITY,
+        QuantityKind.MOLAR_CONDUCTIVITY,
+        QuantityKind.MOLAR_ENTHALPY_FUNCTION,
+        QuantityKind.SECOND_VIRIAL_COEFFICIENT,
+        QuantityKind.THIRD_VIRIAL_COEFFICIENT,
+        QuantityKind.HENRY_CONSTANT_MOLALITY,
+        QuantityKind.HENRY_CONSTANT_CONCENTRATION,
+        QuantityKind.APPARENT_MOLAR_VOLUME,
+        QuantityKind.APPARENT_MOLAR_ENTHALPY,
+        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
+        QuantityKind.PARTIAL_MOLAR_VOLUME,
+        QuantityKind.PARTIAL_MOLAR_ENTHALPY,
     }
 )
 
@@ -236,3 +306,14 @@ def is_measurement_parameter(quantity: Union[QuantityKind, str, None]) -> bool:
 def may_carry_molar_basis(quantity: Union[QuantityKind, str, None]) -> bool:
     """True iff a ``molarBasis`` declaration is meaningful on *quantity*."""
     return _coerce(quantity) in _MOLAR_QUANTITIES
+
+
+def default_reference_state(quantity: Union[QuantityKind, str, None]) -> Optional[str]:
+    """The ``standardState`` a writer may assume for *quantity*, or ``None``.
+
+    Only defined for quantities in :func:`requires_reference_state`, and not
+    for all of them: a process quantity (the enthalpy of a transition, a
+    reaction) is referenced to the process, which v3.3.2 cannot state, so it
+    requires no reference rather than being given a wrong one.
+    """
+    return _DEFAULT_REFERENCE_STATE.get(_coerce(quantity))

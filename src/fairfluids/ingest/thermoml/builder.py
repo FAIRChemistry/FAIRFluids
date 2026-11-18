@@ -62,7 +62,10 @@ from fairfluids.core.lib import (
     UncertaintyType,
 )
 from fairfluids.core.precision import rounding_budget
-from fairfluids.core.quantity_rules import requires_reference_state
+from fairfluids.core.quantity_rules import (
+    default_reference_state,
+    requires_reference_state,
+)
 from fairfluids.enrichment.formula import molar_mass_from_formula
 
 from . import vocab
@@ -396,11 +399,15 @@ class _Builder:
             applies_to = self._compound_ref(reg_num) or default_compound
 
         # Excess/relative quantities are undefined without a reference state
-        # (R3.6). ThermoML rarely carries one; the ideal mixture at the same
-        # (T, P, x) is the canonical reference for excess properties.
+        # (R3.6) and ThermoML rarely carries one. The convention differs by
+        # quantity — the ideal mixture for an excess property, the pure solvent
+        # for an apparent molar one — so the default comes from the one table
+        # that knows (quantity_rules), not from this call site.
         reference_state = None
         if requires_reference_state(quantity):
-            reference_state = ReferenceState(standardState="ideal mixture")
+            standard_state = default_reference_state(quantity)
+            if standard_state is not None:
+                reference_state = ReferenceState(standardState=standard_state)
 
         # Fractions and other pure numbers are dimensionless; everything else
         # takes its unit from the ThermoML "Quantity, unit" string.

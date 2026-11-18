@@ -101,6 +101,64 @@ _QUANTITY_MAP: dict[str, QuantityKind] = {
     "molar enthalpy of reaction": QuantityKind.MOLAR_ENTHALPY_OF_REACTION,
     "molar entropy of reaction": QuantityKind.MOLAR_ENTROPY_OF_REACTION,
     "molar gibbs energy of reaction": QuantityKind.MOLAR_GIBBS_ENERGY_OF_REACTION,
+    "molar internal energy of reaction at constant volume": (
+        QuantityKind.MOLAR_INTERNAL_ENERGY_OF_REACTION
+    ),
+    "specific internal energy of reaction at constant volume": (
+        QuantityKind.SPECIFIC_INTERNAL_ENERGY_OF_REACTION
+    ),
+    # Relative molar quantities (v3.3.2). Until these kinds existed the
+    # fallback guard refused the names outright — "Apparent molar volume" is
+    # not a molar volume, and saying so was all the vocabulary could do.
+    "apparent molar volume": QuantityKind.APPARENT_MOLAR_VOLUME,
+    "apparent molar enthalpy": QuantityKind.APPARENT_MOLAR_ENTHALPY,
+    "apparent molar heat capacity": QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
+    "partial molar volume": QuantityKind.PARTIAL_MOLAR_VOLUME,
+    "partial molar enthalpy": QuantityKind.PARTIAL_MOLAR_ENTHALPY,
+    # Bulk properties that share a name stem with another quantity, and so
+    # could only ever have arrived here as an exact entry (v3.3.2).
+    "amount density": QuantityKind.AMOUNT_DENSITY,
+    "heat capacity at constant pressure per volume": (
+        QuantityKind.VOLUMETRIC_HEAT_CAPACITY
+    ),
+    "molar conductivity": QuantityKind.MOLAR_CONDUCTIVITY,
+    "thermal diffusivity": QuantityKind.THERMAL_DIFFUSIVITY,
+    "thermal pressure coefficient": QuantityKind.THERMAL_PRESSURE_COEFFICIENT,
+    "joule-thomson coefficient": QuantityKind.JOULE_THOMSON_COEFFICIENT,
+    "compressibility factor": QuantityKind.COMPRESSIBILITY_FACTOR,
+    "2nd virial coefficient": QuantityKind.SECOND_VIRIAL_COEFFICIENT,
+    "3rd virial coefficient": QuantityKind.THIRD_VIRIAL_COEFFICIENT,
+    "molar enthalpy function {hm(t)-hm(0)}/t": QuantityKind.MOLAR_ENTHALPY_FUNCTION,
+    "(relative) activity": QuantityKind.ACTIVITY,
+    "relative activity": QuantityKind.ACTIVITY,
+    "activity": QuantityKind.ACTIVITY,
+    "fugacity coefficient": QuantityKind.FUGACITY_COEFFICIENT,
+    "ostwald coefficient": QuantityKind.OSTWALD_COEFFICIENT,
+    # One quantity per scale: the scale decides the dimension, and no
+    # conversion between them exists without the solvent's molar mass and
+    # density.
+    "henry's law constant (mole fraction scale)": (
+        QuantityKind.HENRY_CONSTANT_MOLE_FRACTION
+    ),
+    "henry's law constant (molality scale)": QuantityKind.HENRY_CONSTANT_MOLALITY,
+    "henry's law constant (amount concentration scale)": (
+        QuantityKind.HENRY_CONSTANT_CONCENTRATION
+    ),
+    "equilibrium constant in terms of mole fraction": (
+        QuantityKind.EQUILIBRIUM_CONSTANT_MOLE_FRACTION
+    ),
+    "equilibrium constant in terms of partial pressure": (
+        QuantityKind.EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE
+    ),
+    "thermodynamic equilibrium constant": (
+        QuantityKind.THERMODYNAMIC_EQUILIBRIUM_CONSTANT
+    ),
+    # Component-specific composition measures that are not simplex fractions.
+    "amount ratio of solute to solvent": QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
+    "mass ratio of solute to solvent": QuantityKind.MASS_RATIO_SOLUTE_SOLVENT,
+    "ratio of amount of solute to mass of solution": (
+        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS
+    ),
     "molar entropy": QuantityKind.MOLAR_ENTROPY,
     "molar heat capacity": QuantityKind.MOLAR_HEAT_CAPACITY,
     "molar heat capacity at constant pressure": QuantityKind.MOLAR_HEAT_CAPACITY,
@@ -359,6 +417,11 @@ _UNIT_MAP: dict[str, tuple[str, str]] = {
     "S*m2/mol": ("S.m2.mol-1", "siemens square metre per mole"),
     "J/K/m3": ("J.K-1.m-3", "joule per kelvin per cubic metre"),
     "kPa/K": ("kPa/K", "kilopascal per kelvin"),
+    "m6/mol2": ("m6.mol-2", "sixth power metre per square mole"),
+    "kPa*dm3/mol": ("kPa.dm3/mol", "kilopascal cubic decimetre per mole"),
+    "kPa*kg/mol": ("kPa.kg/mol", "kilopascal kilogram per mole"),
+    "K/kPa": ("K/kPa", "kelvin per kilopascal"),
+    "J/g": ("J/g", "joule per gram"),
     "N/m": ("N/m", "newton per metre"),
     "mN/m": ("mN/m", "millinewton per metre"),
     "m/s": ("m/s", "metre per second"),

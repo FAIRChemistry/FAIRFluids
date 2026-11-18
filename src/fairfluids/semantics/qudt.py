@@ -103,6 +103,15 @@ APPROXIMATE: frozenset[str] = frozenset(
 # ---------------------------------------------------------------------------
 
 _UNIT_LOCAL: dict[str, str] = {
+    # Units the ThermoML corpus needs that this hand list lacked. Each
+    # local name is read off the generated semantics/qudt_units.json, which
+    # verify_qudt checks against the QUDT vocabulary itself -- never
+    # guessed. QUDT spells two of them with negative exponents; both
+    # spellings are the same UCUM unit, and this table is keyed by the
+    # spelling the ingest emits.
+    "S.m2.mol-1": "S-M2-PER-MOL",
+    "kPa/K": "KiloPA-PER-K",
+    "J/g": "J-PER-GM",
     "K": "K",
     "Pa": "PA",
     "kPa": "KiloPA",

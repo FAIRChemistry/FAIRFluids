@@ -14,9 +14,17 @@ from fairfluids.ingest.thermoml import vocab
 
 
 def test_apparent_and_partial_molar_volume_not_mislabelled():
-    # "…molar volume" is a substring of these, but they are distinct quantities.
-    assert vocab.quantity_for("Apparent molar volume, m3/mol") is None
-    assert vocab.quantity_for("Partial molar volume, m3/mol") is None
+    # "…molar volume" is a substring of these, but they are distinct
+    # quantities. Since v3.3.2 they are distinct *kinds* too, so the guard's
+    # job here is no longer to drop them but to keep them off MOLAR_VOLUME.
+    assert (
+        vocab.quantity_for("Apparent molar volume, m3/mol")
+        is QuantityKind.APPARENT_MOLAR_VOLUME
+    )
+    assert (
+        vocab.quantity_for("Partial molar volume, m3/mol")
+        is QuantityKind.PARTIAL_MOLAR_VOLUME
+    )
 
 
 def test_partial_pressure_still_resolves_exactly():
@@ -42,18 +50,42 @@ def test_initial_final_solute_fractions_not_read_as_plain_fractions():
 # dimensionless, so it reached the graph as a composition coordinate.
 
 
-@pytest.mark.parametrize("name", [
-    "Molar conductivity, S*m2/mol",
-    "Amount density, mol/m3",
-    "Heat capacity at constant pressure per volume, J/K/m3",
-    "Thermal pressure coefficient, kPa/K",
-    "Equilibrium constant in terms of mole fraction",
-    "Equilibrium constant in terms of partial pressure, kPa^n",
-    "Henry's Law constant (molality scale), kPa*kg/mol",
-    "Henry's Law constant (mole fraction scale), kPa",
-    "Molar enthalpy function {Hm(T)-Hm(0)}/T, J/K/mol",
+@pytest.mark.parametrize("name,wrong", [
+    ("Molar conductivity, S*m2/mol", QuantityKind.ELECTRICAL_CONDUCTIVITY),
+    ("Amount density, mol/m3", QuantityKind.DENSITY),
+    ("Heat capacity at constant pressure per volume, J/K/m3",
+     QuantityKind.MOLAR_HEAT_CAPACITY),
+    ("Thermal pressure coefficient, kPa/K", QuantityKind.PRESSURE),
+    ("Equilibrium constant in terms of mole fraction", QuantityKind.MOLE_FRACTION),
+    ("Equilibrium constant in terms of partial pressure, kPa^n",
+     QuantityKind.PARTIAL_PRESSURE),
+    ("Henry's Law constant (molality scale), kPa*kg/mol", QuantityKind.MOLALITY),
+    ("Henry's Law constant (mole fraction scale), kPa", QuantityKind.MOLE_FRACTION),
+    ("Molar enthalpy function {Hm(T)-Hm(0)}/T, J/K/mol", QuantityKind.MOLAR_ENTHALPY),
+    ("Apparent molar heat capacity, J/K/mol", QuantityKind.MOLAR_HEAT_CAPACITY),
+    ("(Relative) activity", QuantityKind.WATER_ACTIVITY),
 ])
-def test_a_different_quantity_is_left_unmapped(name):
+def test_a_name_never_resolves_to_the_quantity_it_merely_contains(name, wrong):
+    """``wrong`` is what the substring fallback produced before the guard. The
+    two that are dimensionless -- an equilibrium constant and a Henry constant
+    on the mole-fraction scale -- would have entered the graph as composition
+    coordinates, since nothing downstream can tell a mole fraction from
+    another pure number."""
+    resolved = vocab.quantity_for(name)
+    assert resolved is not wrong, name
+    assert resolved is not None, name
+
+
+@pytest.mark.parametrize("name", [
+    "Molar enthalpy of combustion, kJ/mol",
+    "Apparent molar conductivity, S*m2/mol",
+    "Excess molar speed of sound, m/s",
+    "Equilibrium constant in terms of molality",
+])
+def test_a_name_with_no_kind_of_its_own_is_left_unmapped(name):
+    """None of these is in the reference corpus, which v3.3.2 maps completely;
+    they are the shape of the next gap. A quantity we cannot name is dropped
+    with a warning, never folded into the one whose name it contains."""
     assert vocab.quantity_for(name) is None, name
 
 
@@ -166,3 +198,40 @@ def test_chained_thermoml_units_map_to_ucum():
         unit = vocab.unit_for(thermoml_name)
         assert unit.ucumCode == ucum, thermoml_name
         assert unit.name
+
+
+# --- v3.3.2: one kind per scale, and the right reference state ---------------
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("Henry's Law constant (mole fraction scale), kPa",
+     QuantityKind.HENRY_CONSTANT_MOLE_FRACTION),
+    ("Henry's Law constant (molality scale), kPa*kg/mol",
+     QuantityKind.HENRY_CONSTANT_MOLALITY),
+    ("Henry's Law constant (amount concentration scale), kPa*dm3/mol",
+     QuantityKind.HENRY_CONSTANT_CONCENTRATION),
+])
+def test_each_henry_scale_is_its_own_quantity(name, expected):
+    """The scale decides the dimension, and converting between them needs the
+    solvent's molar mass and density — which the property itself does not
+    carry."""
+    assert vocab.quantity_for(name) is expected
+
+
+def test_the_units_of_the_new_quantities_have_ucum_codes():
+    for name, ucum in [
+        ("X, m6/mol2", "m6.mol-2"),
+        ("X, kPa*dm3/mol", "kPa.dm3/mol"),
+        ("X, kPa*kg/mol", "kPa.kg/mol"),
+        ("X, K/kPa", "K/kPa"),
+        ("X, J/g", "J/g"),
+    ]:
+        assert vocab.unit_for(name).ucumCode == ucum, name
+
+
+def test_the_reaction_equilibrium_constant_keeps_its_unstated_dimension():
+    """ThermoML writes the unit as the literal "kPa^n": the exponent is the
+    reaction's change in amount, so there is no code to give it. The label
+    survives, the value has no scale, and the graph skips the column."""
+    unit = vocab.unit_for("Equilibrium constant in terms of partial pressure, kPa^n")
+    assert unit.ucumCode is None and unit.name == "kPa^n"

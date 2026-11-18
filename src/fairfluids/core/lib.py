@@ -198,9 +198,9 @@ class FAIRFluidsDocument(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "documentID": {
                 "@type": "@id",
@@ -657,9 +657,9 @@ class Citation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "doi": "schema:identifier",
             "title": "schema:name",
@@ -853,9 +853,9 @@ class Author(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "givenName": "schema:givenName",
             "familyName": "schema:familyName",
@@ -1023,9 +1023,9 @@ class Compound(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
@@ -1147,9 +1147,9 @@ class System(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "systemID": {
                 "@type": "@id",
@@ -1300,9 +1300,9 @@ class Component(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
@@ -1427,9 +1427,9 @@ class StateSpace(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "stateSpaceID": {
                 "@type": "@id",
@@ -1752,9 +1752,9 @@ class Dimension(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "dimensionID": {
                 "@type": "@id",
@@ -1923,9 +1923,9 @@ class Domain(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -2042,9 +2042,9 @@ class ReferenceState(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -2151,9 +2151,9 @@ class MolarBasis(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -2290,9 +2290,9 @@ class MolarBasisConstituent(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
@@ -2455,9 +2455,9 @@ class DataSet(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "datasetID": {
                 "@type": "@id",
@@ -2778,9 +2778,9 @@ class Series(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "seriesID": {
                 "@type": "@id",
@@ -3076,9 +3076,9 @@ class Condition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "conditionID": {
                 "@type": "@id",
@@ -3238,9 +3238,9 @@ class Composition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compositionID": {
                 "@type": "@id",
@@ -3435,9 +3435,9 @@ class CompositionEntry(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
@@ -3613,9 +3613,9 @@ class DataPoint(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "datapointID": {
                 "@type": "@id",
@@ -3839,9 +3839,9 @@ class DimensionValue(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "dimensionID": {
                 "@type": "@id",
@@ -3983,9 +3983,9 @@ class Method(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "methodID": {
                 "@type": "@id",
@@ -4187,9 +4187,9 @@ class Derivation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "derivationID": {
                 "@type": "@id",
@@ -4432,9 +4432,9 @@ class KeyValue(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -4546,9 +4546,9 @@ class ExternalReference(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "referenceID": {
                 "@type": "@id",
@@ -4699,9 +4699,9 @@ class Preparation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -4914,9 +4914,9 @@ class ComponentPurity(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "compoundID": {
                 "@type": "@id",
@@ -5060,9 +5060,9 @@ class SampleStorage(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -5174,9 +5174,9 @@ class UnitDefinition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "ucumCode": "qudt:ucumCode",
         }
@@ -5326,9 +5326,9 @@ class BaseUnit(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -5483,9 +5483,9 @@ class Uncertainty(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -5627,9 +5627,9 @@ class UncertaintyComponent(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -5853,9 +5853,9 @@ class FittedModel(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "modelID": {
                 "@type": "@id",
@@ -6229,9 +6229,9 @@ class ModelVariable(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "dimensionID": {
                 "@type": "@id",
@@ -6378,9 +6378,9 @@ class FittedParameter(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
             "quantity": "qudt:hasQuantityKind",
             "appliesToSeries": {
@@ -6530,9 +6530,9 @@ class Curation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "unit": "http://qudt.org/vocab/unit/",
             "schema": "https://schema.org/",
-            "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
         }
     )
@@ -6737,11 +6737,20 @@ class ReviewStatus(Enum):
     UNREVIEWED = "unreviewed"
 
 class QuantityKind(Enum):
+    ACTIVITY = "activity"
     ACTIVITY_COEFFICIENT = "activity_coefficient"
+    AMOUNT_DENSITY = "amount_density"
+    AMOUNT_RATIO_SOLUTE_SOLVENT = "amount_ratio_solute_solvent"
+    APPARENT_MOLAR_ENTHALPY = "apparent_molar_enthalpy"
+    APPARENT_MOLAR_HEAT_CAPACITY = "apparent_molar_heat_capacity"
+    APPARENT_MOLAR_VOLUME = "apparent_molar_volume"
     BOILING_POINT = "boiling_point"
+    COMPRESSIBILITY_FACTOR = "compressibility_factor"
     DENSITY = "density"
     DIFFUSION_COEFFICIENT = "diffusion_coefficient"
     ELECTRICAL_CONDUCTIVITY = "electrical_conductivity"
+    EQUILIBRIUM_CONSTANT_MOLE_FRACTION = "equilibrium_constant_mole_fraction"
+    EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE = "equilibrium_constant_partial_pressure"
     ET30 = "et30"
     EUTECTIC_TEMPERATURE = "eutectic_temperature"
     EXCESS_MOLAR_ENTHALPY = "excess_molar_enthalpy"
@@ -6749,20 +6758,28 @@ class QuantityKind(Enum):
     EXCESS_MOLAR_HEAT_CAPACITY = "excess_molar_heat_capacity"
     EXCESS_MOLAR_VOLUME = "excess_molar_volume"
     FREQUENCY = "frequency"
+    FUGACITY_COEFFICIENT = "fugacity_coefficient"
     GLASS_TRANSITION_TEMPERATURE = "glass_transition_temperature"
+    HENRY_CONSTANT_CONCENTRATION = "henry_constant_concentration"
+    HENRY_CONSTANT_MOLALITY = "henry_constant_molality"
+    HENRY_CONSTANT_MOLE_FRACTION = "henry_constant_mole_fraction"
     INTERFACIAL_TENSION = "interfacial_tension"
     ISOBARIC_EXPANSION_COEFFICIENT = "isobaric_expansion_coefficient"
     ISOTHERMAL_COMPRESSIBILITY = "isothermal_compressibility"
+    JOULE_THOMSON_COEFFICIENT = "joule_thomson_coefficient"
     KAMLET_TAFT_ALPHA = "kamlet_taft_alpha"
     KAMLET_TAFT_BETA = "kamlet_taft_beta"
     KAMLET_TAFT_PI_STAR = "kamlet_taft_pi_star"
     KINEMATIC_VISCOSITY = "kinematic_viscosity"
     MASS_CONCENTRATION = "mass_concentration"
     MASS_FRACTION = "mass_fraction"
+    MASS_RATIO_SOLUTE_SOLVENT = "mass_ratio_solute_solvent"
     MELTING_POINT = "melting_point"
     MOLALITY = "molality"
     MOLAR_CONCENTRATION = "molar_concentration"
+    MOLAR_CONDUCTIVITY = "molar_conductivity"
     MOLAR_ENTHALPY = "molar_enthalpy"
+    MOLAR_ENTHALPY_FUNCTION = "molar_enthalpy_function"
     MOLAR_ENTHALPY_OF_DILUTION = "molar_enthalpy_of_dilution"
     MOLAR_ENTHALPY_OF_MIXING = "molar_enthalpy_of_mixing"
     MOLAR_ENTHALPY_OF_REACTION = "molar_enthalpy_of_reaction"
@@ -6774,26 +6791,38 @@ class QuantityKind(Enum):
     MOLAR_GIBBS_ENERGY = "molar_gibbs_energy"
     MOLAR_GIBBS_ENERGY_OF_REACTION = "molar_gibbs_energy_of_reaction"
     MOLAR_HEAT_CAPACITY = "molar_heat_capacity"
+    MOLAR_INTERNAL_ENERGY_OF_REACTION = "molar_internal_energy_of_reaction"
     MOLAR_VOLUME = "molar_volume"
     MOLARITY = "molarity"
     MOLE_FRACTION = "mole_fraction"
     OSMOTIC_COEFFICIENT = "osmotic_coefficient"
+    OSTWALD_COEFFICIENT = "ostwald_coefficient"
+    PARTIAL_MOLAR_ENTHALPY = "partial_molar_enthalpy"
+    PARTIAL_MOLAR_VOLUME = "partial_molar_volume"
     PARTIAL_PRESSURE = "partial_pressure"
     PH = "ph"
     PRESSURE = "pressure"
     REFRACTIVE_INDEX = "refractive_index"
     RELATIVE_PERMITTIVITY = "relative_permittivity"
+    SECOND_VIRIAL_COEFFICIENT = "second_virial_coefficient"
     SELF_DIFFUSION_COEFFICIENT = "self_diffusion_coefficient"
     SHEAR_RATE = "shear_rate"
+    SOLUTE_AMOUNT_PER_SOLUTION_MASS = "solute_amount_per_solution_mass"
     SPECIFIC_HEAT_CAPACITY = "specific_heat_capacity"
+    SPECIFIC_INTERNAL_ENERGY_OF_REACTION = "specific_internal_energy_of_reaction"
     SPECIFIC_VOLUME = "specific_volume"
     SPEED_OF_SOUND = "speed_of_sound"
     SURFACE_TENSION = "surface_tension"
     TEMPERATURE = "temperature"
     THERMAL_CONDUCTIVITY = "thermal_conductivity"
+    THERMAL_DIFFUSIVITY = "thermal_diffusivity"
+    THERMAL_PRESSURE_COEFFICIENT = "thermal_pressure_coefficient"
+    THERMODYNAMIC_EQUILIBRIUM_CONSTANT = "thermodynamic_equilibrium_constant"
+    THIRD_VIRIAL_COEFFICIENT = "third_virial_coefficient"
     VAPOR_PRESSURE = "vapor_pressure"
     VISCOSITY = "viscosity"
     VOLUME_FRACTION = "volume_fraction"
+    VOLUMETRIC_HEAT_CAPACITY = "volumetric_heat_capacity"
     WATER_ACTIVITY = "water_activity"
     WATER_CONTENT_MASS = "water_content_mass"
     WATER_CONTENT_MOLE = "water_content_mole"

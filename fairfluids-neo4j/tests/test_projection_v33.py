@@ -322,3 +322,61 @@ def test_the_measurement_parameters_are_loadable_axes():
     projection = project_document(document)
     row = next(r for r in projection.input_dimensions if r["dimensionId"] == "lam")
     assert row["ucum"] == "nm"
+
+
+def test_a_quantity_added_after_the_graph_was_written_still_loads():
+    """v3.3.2 added 29 kinds at once. The loader needs nothing per quantity
+    except a canonical unit, and tests/test_graph_quantity_sync.py (in the
+    fairfluids package) is what keeps that table from falling behind — this
+    asserts the loading half of the same contract."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["outputDimension"].append(
+        {
+            "dimensionID": "lambda_m",
+            "axisIndex": 1,
+            "quantity": "molar_conductivity",
+            "unit": {"ucumCode": "S.m2.mol-1", "name": "S*m2/mol"},
+        }
+    )
+    for series in document["dataset"][0]["series"]:
+        for point in series["datapoint"]:
+            point["outputValue"].append({"dimensionID": "lambda_m", "value": 0.012})
+
+    projection = project_document(document)
+    row = next(r for r in projection.output_dimensions if r["dimensionId"] == "lambda_m")
+    assert row["ucum"] == "S.m2.mol-1"
+    assert len(projection.prop_values) == 4
+
+
+def test_a_henry_constant_keeps_the_scale_it_was_measured_on():
+    """The three scales are three quantities with three dimensions, so the
+    canonical unit has to come from the quantity, not from the property."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    for index, (dim, quantity, ucum) in enumerate(
+        [
+            ("kh_x", "henry_constant_mole_fraction", "kPa"),
+            ("kh_m", "henry_constant_molality", "kPa.kg/mol"),
+        ],
+        start=1,
+    ):
+        space["outputDimension"].append(
+            {
+                "dimensionID": dim,
+                "axisIndex": index,
+                "quantity": quantity,
+                "unit": {"ucumCode": ucum, "name": ucum},
+            }
+        )
+        for series in document["dataset"][0]["series"]:
+            for point in series["datapoint"]:
+                point["outputValue"].append({"dimensionID": dim, "value": 3.4})
+
+    projection = project_document(document)
+    units = {
+        r["dimensionId"]: r["ucum"]
+        for r in projection.output_dimensions
+        if r["dimensionId"].startswith("kh_")
+    }
+    assert units == {"kh_x": "kPa", "kh_m": "kPa.kg/mol"}

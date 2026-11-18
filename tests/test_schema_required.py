@@ -172,3 +172,32 @@ def test_required_lists_are_not_enforced_by_pydantic():
     ss = StateSpace(stateSpaceID="ss1")
     assert ss.inputDimension == [] and ss.outputDimension == []
     assert "inputDimension" not in required_fields()["StateSpace"]
+
+
+# --- v3.3.2: the reference state a relative quantity is stated against ------
+
+
+def test_each_convention_has_its_own_default_reference_state():
+    """``requires_reference_state`` says a number is meaningless without a
+    reference; it does not say which one. An excess property is referenced to
+    the ideal mixture, an apparent molar property to the pure solvent, and a
+    process quantity to the process — which the model cannot state, so it
+    requires no reference rather than being given the wrong one."""
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.core.quantity_rules import (
+        default_reference_state,
+        requires_reference_state,
+    )
+
+    assert default_reference_state(QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY) == (
+        "ideal mixture"
+    )
+    assert default_reference_state(QuantityKind.APPARENT_MOLAR_VOLUME) == "pure solvent"
+    assert default_reference_state(QuantityKind.PARTIAL_MOLAR_VOLUME) is None
+    assert not requires_reference_state(QuantityKind.PARTIAL_MOLAR_VOLUME)
+    assert not requires_reference_state(QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION)
+
+    # Every quantity that requires one has a default, or a writer could not
+    # produce an ERROR-free document from a source that states no reference.
+    needing = {q for q in QuantityKind if requires_reference_state(q)}
+    assert needing and all(default_reference_state(q) for q in needing)
