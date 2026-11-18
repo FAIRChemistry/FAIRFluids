@@ -871,6 +871,8 @@ def _point_value_specs(
         )
 
     for dimension, index in output_dimensions:
+        if dimension.dimensionID in skip_dimension_ids:
+            continue
         value: DimensionValueIR | None = point_outputs.get(dimension.dimensionID)
         if value is None:
             continue
@@ -1055,6 +1057,8 @@ def project_document(
             list[tuple[DimensionIR, int]],
         ],
     ] = {}
+    # Output dimensions whose unit carries no UCUM code: skipped, not stored.
+    unitless_by_state_space: dict[str, frozenset[str]] = {}
     unit_codes: set[str] = {"1"}
     # v3.3 (D8): Derivation is defined once per document and referenced from a
     # Dimension (the whole column is computed), a DataPoint (the point is not
@@ -1108,11 +1112,21 @@ def project_document(
                 f"between inputs and outputs: {sorted(overlap)}"
             )
         dimensions_by_state_space[state_space.stateSpaceID] = (inputs, outputs)
+        unitless: set[str] = set()
         for dimension, index in inputs:
             if dimension.methodID and dimension.methodID not in methods:
                 raise ProjectionError(
                     f"dimension {dimension.dimensionID!r} references unknown "
                     f"method {dimension.methodID!r}"
+                )
+            if not (dimension.unit.ucumCode or "").strip():
+                # A state coordinate whose unit we cannot express is not a
+                # coordinate: every value on this axis would be a number
+                # without a scale, so the document is refused rather than
+                # stored half-known.
+                raise ProjectionError(
+                    f"input dimension {dimension.dimensionID!r} has no UCUM "
+                    f"code (unit label {dimension.unit.name!r})"
                 )
             row = _dimension_row(doc_id, state_space.stateSpaceID, dimension, index)
             unit_codes.add(row["ucum"])
@@ -1130,6 +1144,19 @@ def project_document(
                     f"dimension {dimension.dimensionID!r} references unknown "
                     f"method {dimension.methodID!r}"
                 )
+            if not (dimension.unit.ucumCode or "").strip():
+                # FF2 keeps an unmappable unit's raw label rather than dropping
+                # the value (ucumCode is optional by decision). The graph holds
+                # canonical values only, so this property is skipped — one
+                # column, not the whole paper.
+                LOGGER.warning(
+                    "document %s: property %s skipped, unit %r has no UCUM code",
+                    doc_id,
+                    dimension.dimensionID,
+                    dimension.unit.name,
+                )
+                unitless.add(dimension.dimensionID)
+                continue
             row = _dimension_row(doc_id, state_space.stateSpaceID, dimension, index)
             unit_codes.add(row["ucum"])
             projection.output_dimensions.append(row)
@@ -1140,6 +1167,7 @@ def project_document(
                         "derivationKey": derivation_keys[dimension.derivationID],
                     }
                 )
+        unitless_by_state_space[state_space.stateSpaceID] = frozenset(unitless)
 
     for dataset in doc.dataset:
         dataset_key = f"{doc_id}|{dataset.datasetID}"
@@ -1161,6 +1189,9 @@ def project_document(
         input_map = {
             dimension.dimensionID: dimension for dimension, _ in input_dimensions
         }
+        unitless_outputs = unitless_by_state_space.get(
+            dataset.stateSpaceID, frozenset()
+        )
         system = systems[dataset.systemID]
 
         for series in dataset.series:
@@ -1482,7 +1513,7 @@ def project_document(
                     input_dimensions,
                     output_dimensions,
                     fixed_conditions,
-                    skip_dimension_ids=comp_input_ids,
+                    skip_dimension_ids=comp_input_ids | unitless_outputs,
                 )
                 for spec in specs:
                     if spec.derivation_id:

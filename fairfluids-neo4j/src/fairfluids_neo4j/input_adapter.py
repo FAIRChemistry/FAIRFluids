@@ -29,7 +29,12 @@ class _IRModel(BaseModel):
 
 
 class UnitIR(_IRModel):
-    ucumCode: str
+    # The FAIRFluids spec keeps `ucumCode` optional on purpose: the ThermoML
+    # ingest preserves an unmappable unit's raw label instead of dropping the
+    # value. The graph stores canonical values only, so such a *property* is
+    # skipped at projection time (and a state axis without a code is refused) —
+    # rejecting the whole document over one exotic unit costs far more.
+    ucumCode: str | None = None
     name: str | None = None
 
 

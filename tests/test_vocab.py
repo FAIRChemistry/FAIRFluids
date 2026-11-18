@@ -61,3 +61,21 @@ def test_molarity_canonicalises_to_molar_concentration():
         vocab.quantity_for("Amount concentration (molarity), mol/dm3")
         is QuantityKind.MOLAR_CONCENTRATION
     )
+
+
+def test_chained_thermoml_units_map_to_ucum():
+    """ThermoML writes 'W/m/K' where the map had only 'W/(m*K)'. An unmapped
+    unit leaves a UnitDefinition with a label and no ucumCode — a value with no
+    scale, which the graph store then refused for the whole document."""
+    from fairfluids.ingest.thermoml import vocab
+
+    cases = {
+        "Thermal conductivity, W/m/K": "W.m-1.K-1",
+        "Molar conductivity, S*m2/mol": "S.m2.mol-1",
+        "Volumetric heat capacity, J/K/m3": "J.K-1.m-3",
+        "Joule-Thomson coefficient, kPa/K": "kPa/K",
+    }
+    for thermoml_name, ucum in cases.items():
+        unit = vocab.unit_for(thermoml_name)
+        assert unit.ucumCode == ucum, thermoml_name
+        assert unit.name

@@ -219,3 +219,43 @@ def test_a_dangling_derivation_reference_is_rejected():
     document["dataset"][0]["series"][0]["datapoint"][0]["derivationID"] = "nope"
     with pytest.raises(ValidationError, match="unknown derivation"):
         DocumentIR.model_validate(document)
+
+
+# ---------------------------------------------------------------------------
+# A unit the ingest could not map to UCUM
+# ---------------------------------------------------------------------------
+
+
+def test_a_property_without_a_ucum_code_costs_its_column_not_the_document():
+    """FAIRFluids keeps an unmappable unit's raw label instead of dropping the
+    value (`ucumCode` is optional by decision). The graph stores canonical
+    values only, so the property is skipped — before this, the whole document
+    was rejected, which lost every other property in the paper with it."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["outputDimension"].append(
+        {
+            "dimensionID": "lambda",
+            "axisIndex": 1,
+            "quantity": "thermal_conductivity",
+            "unit": {"name": "W/m/K"},
+        }
+    )
+    for series in document["dataset"][0]["series"]:
+        for point in series["datapoint"]:
+            point["outputValue"].append({"dimensionID": "lambda", "value": 0.6})
+
+    projection = project_document(document)
+    assert [row["dimensionId"] for row in projection.output_dimensions] == ["eta"]
+    assert all(
+        row["props"]["dimensionId"] != "lambda" for row in projection.prop_values
+    )
+    # the viscosity the paper also reports is still there
+    assert len(projection.prop_values) == 2
+
+
+def test_a_state_axis_without_a_ucum_code_is_refused():
+    document = v33_document()
+    document["stateSpace"][0]["inputDimension"][0]["unit"] = {"name": "furlongs"}
+    with pytest.raises(ProjectionError, match="no UCUM"):
+        project_document(document)

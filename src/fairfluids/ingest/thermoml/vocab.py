@@ -286,6 +286,12 @@ _UNIT_MAP: dict[str, tuple[str, str]] = {
     "S/m": ("S/m", "siemens per metre"),
     "mS/cm": ("mS/cm", "millisiemens per centimetre"),
     "W/(m*K)": ("W.m-1.K-1", "watt per metre per kelvin"),
+    # ThermoML writes the chained form for these; a missing mapping used to
+    # leave a UnitDefinition with a label and no ucumCode, which the graph
+    # store then rejected for the whole document.
+    "S*m2/mol": ("S.m2.mol-1", "siemens square metre per mole"),
+    "J/K/m3": ("J.K-1.m-3", "joule per kelvin per cubic metre"),
+    "kPa/K": ("kPa/K", "kilopascal per kelvin"),
     "N/m": ("N/m", "newton per metre"),
     "mN/m": ("mN/m", "millinewton per metre"),
     "m/s": ("m/s", "metre per second"),
@@ -323,7 +329,10 @@ _UNIT_ALIASES: dict[str, str] = {
     "J mol^-1": "J/mol",
     "kJ mol^-1": "kJ/mol",
     "W/(m·K)": "W/(m*K)",
+    "W/m/K": "W/(m*K)",
     "W m^-1 K^-1": "W/(m*K)",
+    "S*m^2/mol": "S*m2/mol",
+    "S·m2/mol": "S*m2/mol",
 }
 
 
