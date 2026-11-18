@@ -1,235 +1,234 @@
-# FAIRFluids v3.3 — Validator-Architektur
+# FAIRFluids v3.3 — Validator architecture
 
-*Architektur der semantischen Validierungsschicht. Pydantic erzwingt die
-**Struktur** (L0: Typen, Enums, Pflichtfelder); das `validation/`-Paket erzwingt
-darüber die „MUST"-Invarianten des Schemas (Referenz-Integrität,
-Kompositions-Summen, `appliesTo`-Regeln, condition-XOR-varying,
-`phaseGroup`-Kohärenz, GUM-Vollständigkeit).*
+*Architecture of the semantic validation layer. Pydantic enforces the
+**structure** (L0: types, enums, required fields); on top of that, the
+`validation/` package enforces the schema's "MUST" invariants (reference
+integrity, composition sums, `appliesTo` rules, condition-XOR-varying,
+`phaseGroup` coherence, GUM completeness).*
 
-> **Status:** implementiert. `validation/` deckt L1–L7 mit 40 Regeln ab
+> **Status:** implemented. `validation/` covers L1–L7 with 40 rules
 > (`STR001`, `REF00x`, `SS00x`, `CND00x`, `CMP00x`, `UNI/UNC00x`, `PHS00x`,
-> `PRV/FIT/MTH00x`, `EXT00x`), getestet in `tests/test_validation.py` plus dem
-> v3.3-Szenario-Gate (`tests/test_v33_scenarios.py`) und über das
-> NIST-ThermoML-Archiv (11.923 Dateien) validiert. Offen: das SHACL-Backend
-> (§6, Phase 4).
+> `PRV/FIT/MTH00x`, `EXT00x`), tested in `tests/test_validation.py` plus the
+> v3.3 scenario gate (`tests/test_v33_scenarios.py`) and validated over the
+> NIST ThermoML archive (11,923 files). Open: the SHACL backend
+> (§6, phase 4).
 
 ---
 
-## 0. Die Grenze: Pydantic vs. Validator
+## 0. The boundary: Pydantic vs. validator
 
-Seit v3.2.1 markiert die Spec strukturell erforderliche Felder mit der
-`__fett__`-Syntax von md-models. Damit gibt es zwei Durchsetzungsstellen, mit
-einer klaren Arbeitsteilung:
+Since v3.2.1 the spec marks structurally required fields with md-models'
+`__bold__` syntax. That gives two enforcement points, with a clear division of
+labour:
 
 | | Pydantic (`core/lib.py`) | Validator (`validation/`) |
 |---|---|---|
-| **Wann** | bei der Konstruktion | auf dem serialisierten dict, jederzeit |
-| **Wofür** | Typen, Enums, Pflichtfelder | semantische MUST-Invarianten |
-| **Gilt für** | Dokumente, die durch das Modell gebaut werden | **auch fremdes JSON** |
+| **When** | at construction | on the serialized dict, at any time |
+| **For** | types, enums, required fields | semantic MUST invariants |
+| **Applies to** | documents built through the model | **foreign JSON as well** |
 
-Der Punkt: Fremd-JSON sieht Pydantic nie. Genau deshalb spiegelt **STR001** (L1)
-die Pflichtfeld-Anforderung auf dict-Ebene — und liest die Feldmenge per
-Introspektion aus dem generierten Modell (`model_fields[...].is_required()`),
-statt sie zu wiederholen. Die beiden können also nicht auseinanderlaufen;
-`tests/test_schema_required.py` prüft die Übereinstimmung.
+The point: Pydantic never sees foreign JSON. That is exactly why **STR001** (L1)
+mirrors the required-field requirement at dict level — and reads the set of
+fields by introspection from the generated model
+(`model_fields[...].is_required()`) instead of repeating it. The two therefore
+cannot drift apart; `tests/test_schema_required.py` checks that they agree.
 
-**Was erzwungen wird und was nicht.** md-models erzeugt für ein erforderliches
-Skalar/Enum `default=...` (echte Pydantic-Pflicht), für eine erforderliche
-**Liste** aber weiterhin `default_factory=list`. „Mindestens ein Eintrag" ist
-daher *keine* Konstruktions-Garantie und bleibt Sache der Regeln (SS00x für
-State-Space-Achsen, CMP00x für Kompositionen). Die `__fett__`-Markierung an
-Listenfeldern ist reine Dokumentation der Absicht.
+**What is enforced and what is not.** For a required scalar/enum, md-models
+emits `default=...` (a true Pydantic requirement), but for a required **list** it
+still emits `default_factory=list`. "At least one entry" is therefore *not* a
+construction guarantee and remains a matter for the rules (SS00x for state-space
+axes, CMP00x for compositions). The `__bold__` marker on list fields is purely
+documentation of intent.
 
-**Bewusst nicht erforderlich:** `UnitDefinition.ucumCode` (der ThermoML-Ingest
-behält bei nicht abbildbaren Einheiten das Rohlabel, statt Information zu
-verwerfen), `Composition.compositionID` (eine Condition hat höchstens eine
-Composition — die ID trägt keine Information) sowie alles Bibliographische und
-Dokument-Metadaten, damit inkrementell gebaute Dokumente (marimo-Authoring,
-PDF-Extraktion) jederzeit serialisierbar bleiben.
-
----
-
-## 1. Motivation & Ziele
-
-- **Vertrauen:** Ein Dokument, das „valide" ist, soll auch semantisch korrekt
-  sein — nicht nur strukturell wohlgeformt.
-- **Früh & überall:** Am Ingest-Ausgang, an API-Grenzen, vor DB-Insert, in CI
-  über den Korpus.
-- **Diagnostisch:** Fehler zeigen **wo** (JSON-Pointer/Pfad) und **warum**, nicht
-  nur „invalid".
-- **Nicht-blockierend abstufbar:** Harte Fehler (ERROR) vs. Hinweise (WARNING/INFO).
-- **Auch für Fremd-JSON:** Der Validator arbeitet auf dem **serialisierten dict**
-  (nicht nur auf dem pydantic-Objekt), damit extern erzeugte Dokumente prüfbar sind.
-
-**Nicht-Ziele:** Der Validator repariert nicht (kein Auto-Fix im Kern; optional
-separat), und er ist keine Einheiten-*Umrechnung* (das ist `viz.units`).
+**Deliberately not required:** `UnitDefinition.ucumCode` (for units that cannot
+be mapped, the ThermoML ingest keeps the raw label instead of discarding
+information), `Composition.compositionID` (a Condition has at most one
+Composition — the ID carries no information), and everything bibliographic and
+document metadata, so that incrementally built documents (marimo authoring, PDF
+extraction) stay serializable at all times.
 
 ---
 
-## 2. Schichtenmodell
+## 1. Motivation & goals
 
-Validierung ist in Ebenen organisiert, von billig/lokal zu teuer/global. Höhere
-Ebenen setzen die niedrigeren voraus (ein Referenzfehler macht Ebene ≥2 unnötig).
+- **Trust:** A document that is "valid" should also be semantically correct —
+  not merely structurally well-formed.
+- **Early & everywhere:** At the ingest output, at API boundaries, before a DB
+  insert, in CI over the corpus.
+- **Diagnostic:** Errors show **where** (JSON pointer/path) and **why**, not
+  just "invalid".
+- **Gradable without blocking:** Hard errors (ERROR) vs. hints (WARNING/INFO).
+- **Foreign JSON too:** The validator works on the **serialized dict** (not only
+  on the pydantic object), so that externally produced documents can be checked.
 
-| Ebene | Name | Prüft | Kosten |
+**Non-goals:** The validator does not repair (no auto-fix in the core; optionally
+separate), and it is not a unit *conversion* (that is `viz.units`).
+
+---
+
+## 2. Layer model
+
+Validation is organized in levels, from cheap/local to expensive/global. Higher
+levels presuppose the lower ones (a reference error makes level ≥2 pointless).
+
+| Level | Name | Checks | Cost |
 |---|---|---|---|
-| **L0** | Struktur | Typen, Enums, Pflichtfelder | pydantic (nur beim Bauen) |
-| **L1** | Struktur & Referenzen | Pflichtfelder auch in Fremd-JSON (`STR001`); jede `*ID`-Referenz löst auf; IDs eindeutig je Scope | O(n), Index |
-| **L2** | State-Space-Konsistenz | condition-XOR-varying, `dimensionID`-Bindung, `axisIndex`, `appliesTo` Pflicht/Verbot, `referenceState` | O(points) |
-| **L3** | Kompositions-Semantik | Summe≈1, Entries>0, Compound∈System, eine `CompositionType` | O(compositions) |
-| **L4** | Einheiten/Dimension | UCUM parsebar; Wert-Dimension passt zur Größe; GUM-Vollständigkeit | O(values) |
-| **L5** | Phasen-Kopplung | `phaseGroup`-Koordinaten identisch & phasen-verschieden; `phaseOf`/`observedPhaseOf`-Regeln | O(points) |
-| **L6** | Provenienz/Analyse | nicht-primär ⇒ `Derivation`; `covariance`-Form; Quellen auflösen | O(models) |
-| **L7** | Cross-Doc/Ontologie | InChIKey↔Formel/CID konsistent; QUDT/DOI auflösbar (extern, opt-in) | Netz |
+| **L0** | Structure | types, enums, required fields | pydantic (only on construction) |
+| **L1** | Structure & references | required fields also in foreign JSON (`STR001`); every `*ID` reference resolves; IDs unique per scope | O(n), index |
+| **L2** | State-space consistency | condition-XOR-varying, `dimensionID` binding, `axisIndex`, `appliesTo` required/forbidden, `referenceState` | O(points) |
+| **L3** | Composition semantics | sum≈1, entries>0, Compound∈System, one `CompositionType` | O(compositions) |
+| **L4** | Units/dimension | UCUM parsable; value dimension matches the quantity; GUM completeness | O(values) |
+| **L5** | Phase coupling | `phaseGroup` coordinates identical & phase-distinct; `phaseOf`/`observedPhaseOf` rules | O(points) |
+| **L6** | Provenance/analysis | non-primary ⇒ `Derivation`; `covariance` shape; resolve sources | O(models) |
+| **L7** | Cross-doc/ontology | InChIKey↔formula/CID consistent; QUDT/DOI resolvable (external, opt-in) | network |
 
 ---
 
-## 3. Regelkatalog (Auswahl, mit Regel-IDs aus dem Regelwerk)
+## 3. Rule catalogue (selection, with rule IDs from the rulebook)
 
-Jede Regel ist eine reine Funktion `document_dict → list[Issue]`.
+Each rule is a pure function `document_dict → list[Issue]`.
 
-**L1 — Struktur & Referenz-Integrität**
-- `STR001` Jedes Objekt trägt die vom Schema geforderten Pflichtfelder
-  (R1.1). Die Feldmenge wird aus dem generierten Modell gelesen, nicht hier
-  wiederholt — siehe §0.
-- `REF001` Alle `*ID` eindeutig je Scope (R1.1). Seit v3.3 ist `datapointID`
-  **dokumentweit** eindeutig (sie wird dokumentweit referenziert).
-- `REF002` `DataSet.systemID/stateSpaceID/methodID` lösen auf (R1.2).
-- `REF003` `Condition.dimensionID`, `DimensionValue.dimensionID` lösen auf eine
-  Dimension der referenzierten StateSpace (R3.2).
+**L1 — Structure & reference integrity**
+- `STR001` Every object carries the required fields demanded by the schema
+  (R1.1). The set of fields is read from the generated model, not repeated here
+  — see §0.
+- `REF001` All `*ID` unique per scope (R1.1). Since v3.3, `datapointID` is
+  unique **document-wide** (it is referenced document-wide).
+- `REF002` `DataSet.systemID/stateSpaceID/methodID` resolve (R1.2).
+- `REF003` `Condition.dimensionID`, `DimensionValue.dimensionID` resolve to a
+  Dimension of the referenced StateSpace (R3.2).
 - `REF004` `appliesTo`, `CompositionEntry.compoundID`, `Component.compoundID`,
-  `MolarBasisConstituent.compoundID` lösen auf einen dokument-globalen
-  Compound (R1.2, R2.5).
-- `REF005` `Derivation.source*` / `FittedModel.source*` lösen auf (R7.2).
-  Die Felder sind `Identifier[]`; jeder Listeneintrag wird einzeln
-  geprüft und der JSON-Pointer zeigt auf den fehlerhaften Index.
-- `REF006` (v3.3) Jede `derivationID`-Referenz — Dimension (abgeleitete
-  Spalte), DataPoint, DimensionValue — löst auf eine Dokument-Derivation auf;
-  `Derivation.sourceDimension` existiert in der StateSpace jedes
-  referenzierenden Datasets (D8).
+  `MolarBasisConstituent.compoundID` resolve to a document-global Compound
+  (R1.2, R2.5).
+- `REF005` `Derivation.source*` / `FittedModel.source*` resolve (R7.2).
+  The fields are `Identifier[]`; each list entry is checked individually and the
+  JSON pointer points to the faulty index.
+- `REF006` (v3.3) Every `derivationID` reference — Dimension (derived column),
+  DataPoint, DimensionValue — resolves to a document Derivation;
+  `Derivation.sourceDimension` exists in the StateSpace of every referencing
+  dataset (D8).
 
-**L2 — State-Space**
-- `SS001` Keine Größe zugleich fix (`condition`) und varying (`inputValue`) in
-  einer Series (R3.1).
-- `SS002` `appliesTo` gesetzt gdw. Größe komponenten-spezifisch (R3.3) — die
-  dreiwertige Klassifikation (required/optional/forbidden) liegt als
-  Single-Source-of-Truth in `core/quantity_rules.py` (`applies_to_rule`),
-  geteilt mit dem Ingest. Seit v3.3 **seitenunabhängig**: die Pflicht hängt an
-  der Größe, nicht an Input/Output (D4).
-- `SS003` `axisIndex` je Gruppe eindeutig & lückenlos (R3.4).
-- `SS004` `referenceState` vorhanden für Excess/Relativ/Apparent-Größen (R3.6).
-- `SS005` Jede `DimensionValue` referenziert eine Dimension der *richtigen* Rolle
-  (Input vs. Output).
-- `SS006` (v3.3) Die QuantityKind-Gruppierung ist **advisory** (D4): Zustands-
-  größe als Output (Konoden-x/y, gemessene a_w) oder Property als Input → INFO,
-  nie ERROR. Messparameter als Output → WARNING (physikalisch sinnlos).
-- `SS007` (v3.3) Messparameter (wavelength/frequency/shear_rate) als Condition
-  nur **achsengebunden** (`dimensionID` gesetzt); freie Metadaten-Condition →
-  ERROR — fixe Geräteeinstellungen gehören in `Method.parameter` (D6).
-- `SS008` (v3.3) `molarBasis` nur auf mol-basierten Größen (WARNING, Allowlist
-  `may_carry_molar_basis`); Konstituenten-Koeffizienten > 0 (ERROR) (D9).
-- `CND001` (v3.3) Condition hat **genau eine** von drei Formen: Skalar
-  (`quantity`+`value`+`unit`), Composition, Constraint (`quantity`+
-  `constraint`, kein Zahlenwert — z.B. p = p_sat) (D11).
-- `CND002` (v3.3) `Condition.phase` verboten bei gesetzter `dimensionID` (die
-  Achse trägt die Phase) und auf der Composition-Form (`Composition.phase`
-  ist dort der Träger) (D11).
+**L2 — State space**
+- `SS001` No quantity both fixed (`condition`) and varying (`inputValue`) in one
+  Series (R3.1).
+- `SS002` `appliesTo` set iff the quantity is component-specific (R3.3) — the
+  three-valued classification (required/optional/forbidden) lives as a single
+  source of truth in `core/quantity_rules.py` (`applies_to_rule`), shared with
+  the ingest. Since v3.3 it is **side-independent**: the obligation attaches to
+  the quantity, not to input/output (D4).
+- `SS003` `axisIndex` unique & contiguous per group (R3.4).
+- `SS004` `referenceState` present for excess/relative/apparent quantities (R3.6).
+- `SS005` Every `DimensionValue` references a Dimension of the *right* role
+  (input vs. output).
+- `SS006` (v3.3) The QuantityKind grouping is **advisory** (D4): a state
+  quantity as output (tie-line x/y, measured a_w) or a property as input → INFO,
+  never ERROR. A measurement parameter as output → WARNING (physically
+  meaningless).
+- `SS007` (v3.3) Measurement parameters (wavelength/frequency/shear_rate) as a
+  Condition only **axis-bound** (`dimensionID` set); a free metadata condition →
+  ERROR — fixed instrument settings belong in `Method.parameter` (D6).
+- `SS008` (v3.3) `molarBasis` only on mole-based quantities (WARNING, allowlist
+  `may_carry_molar_basis`); constituent coefficients > 0 (ERROR) (D9).
+- `CND001` (v3.3) A Condition has **exactly one** of three forms: scalar
+  (`quantity`+`value`+`unit`), composition, constraint (`quantity`+
+  `constraint`, no numeric value — e.g. p = p_sat) (D11).
+- `CND002` (v3.3) `Condition.phase` forbidden when `dimensionID` is set (the
+  axis carries the phase) and on the composition form (`Composition.phase` is
+  the carrier there) (D11).
 
-**L3 — Komposition**
-- `CMP001` Σ Entries = 1 (R2.3), **closure-aware** und **präzisionsbewusst**:
-  greift auf Objekt- *und* Skalar-Form (letztere pro DataPoint). Σ>1 → ERROR;
-  `closure`-markiert unvollständig ∧ Σ<1 → INFO (gewollt); vollständig ∧ Σ≠1 →
-  ERROR; Skalar Σ<1 (kein Marker) → WARNING. Die Toleranz ist **nicht** fix,
-  sondern das Rundungsbudget der berichteten Präzision (`core/precision.py`
-  `rounding_budget` = Σᵢ 0.5·10⁻ᵈⁱ, gefloort auf `Config.composition_tol`) —
-  0.3334+0.6667=1.0001 ist ok, echte Blow-ups bleiben ERROR.
-- `CMP002` alle Entries > 0 (R2.2); kein Null-Compound explizit (R2.1).
-- `CMP003` genau ein gültiger `CompositionType` je Composition (R2.4).
-- `CMP004` `compoundID` ∈ System-Komponenten (R2.5).
-- `CMP005` **ein System = eine Mischung** (R2.5, Gegenrichtung zu CMP004) →
-  WARNING. Ein System, dessen Series-Mengen **unvergleichbar** sind (keine ist
-  Teilmenge der anderen), beschreibt mehrere Mischungen: drei DES unter einem
-  System über alle vier Verbindungen behaupten im einzigen Feld, das sagt *was*
-  gemessen wurde, eine quaternäre Mischung, die niemand angesetzt hat. Nicht
-  geprüft wird „jede Komponente kommt vor" — bei drei DES kommt jede vor, nur
-  nie gemeinsam. **Kriterium (verschärft 2026-11-17):** gewarnt wird nur, wenn
-  **keine gemessene** Mischung alle anderen enthält. Eine ternäre Studie samt
-  ihrer binären Ränder ({LiCl,water}, {ZnCl2,water}, {LiCl,ZnCl2,water}) hat
-  paarweise *unvergleichbare* Mengen, aber die Ternäre enthält beide Ränder —
-  eine Mischung über ihrem Simplex, legitim (Abwesenheit kodiert Null,
-  Designprinzip 5). Die drei DES haben kein solches Maximum, weil die Mischung
-  über alle vier Verbindungen nie angesetzt wurde. Das frühere Kriterium
-  (paarweise Vergleichbarkeit) warnte im Sweep über 6305 ThermoML-Dateien bei
-  245 legitimen Randstudien je 2 echten Defekten — so erzieht eine Regel ihre
-  Nutzer zum Wegklicken. Abhilfe ist je ein System, referenziert über
-  `DataSet.systemID` — der Tabellen-Ingest tut das automatisch und leitet die
-  `systemID` aus der Zugehörigkeit ab.
-- `CMP006` (v3.3) `CompositionEntry.dimensionID` löst auf eine **Input**-
-  Dimension der Dataset-StateSpace mit passender Quantity (= Composition-Typ)
-  und passendem `appliesTo` (= Entry-Compound) — sonst korrumpiert der
-  ID-Join (D1).
-- `CMP007` (v3.3) Signatur-Abdeckung (D1), aggregiert pro Dataset: Achse
-  deklariert, aber Entry ungebunden → ERROR (der Join verliert die Koordinate
-  still); gar keine Achse deklariert → **ein** ERROR pro Dataset mit den
-  fehlenden Achsen. Seit dem Korpus-Re-Ingest (Phase 5) sind beide Befunde
-  ERROR: in v3.3 *ist* eine fixe Kompositionskoordinate eine Input-Dimension,
-  ein Dokument ohne sie ist kein unvollständiges 3.3-, sondern ein
-  3.2-Dokument. Zum Lesen eines Altdokuments vor der Migration pro Aufruf
-  entschärfbar: `Config(severity_overrides={"CMP007": Severity.WARNING})`;
-  `scripts/migrate_3_2_to_3_3.py` erledigt die Bindung mechanisch.
+**L3 — Composition**
+- `CMP001` Σ entries = 1 (R2.3), **closure-aware** and **precision-aware**:
+  applies to the object *and* the scalar form (the latter per DataPoint). Σ>1 →
+  ERROR; `closure`-marked incomplete ∧ Σ<1 → INFO (intentional); complete ∧ Σ≠1
+  → ERROR; scalar Σ<1 (no marker) → WARNING. The tolerance is **not** fixed, but
+  the rounding budget of the reported precision (`core/precision.py`
+  `rounding_budget` = Σᵢ 0.5·10⁻ᵈⁱ, floored at `Config.composition_tol`) —
+  0.3334+0.6667=1.0001 is fine, real blow-ups remain ERROR.
+- `CMP002` all entries > 0 (R2.2); no zero compound written explicitly (R2.1).
+- `CMP003` exactly one valid `CompositionType` per Composition (R2.4).
+- `CMP004` `compoundID` ∈ system components (R2.5).
+- `CMP005` **one system = one mixture** (R2.5, the opposite direction of CMP004)
+  → WARNING. A system whose Series sets are **incomparable** (none is a subset of
+  another) describes several mixtures: three DES under one system over all four
+  compounds claim, in the only field that says *what* was measured, a quaternary
+  mixture that nobody prepared. What is not checked is "every component
+  occurs" — with three DES every one does occur, just never together.
+  **Criterion (tightened 2026-11-17):** a warning is raised only if **no
+  measured** mixture contains all the others. A ternary study together with its
+  binary margins ({LiCl,water}, {ZnCl2,water}, {LiCl,ZnCl2,water}) has pairwise
+  *incomparable* sets, but the ternary contains both margins — one mixture over
+  its simplex, legitimate (absence encodes zero, design principle 5). The three
+  DES have no such maximum, because the mixture over all four compounds was never
+  prepared. The earlier criterion (pairwise comparability) warned, in a sweep over
+  6,305 ThermoML files, on 245 legitimate margin studies for every 2 real
+  defects — that is how a rule trains its users to click it away. The remedy is
+  one system each, referenced via `DataSet.systemID` — the table ingest does this
+  automatically and derives the `systemID` from membership.
+- `CMP006` (v3.3) `CompositionEntry.dimensionID` resolves to an **input**
+  Dimension of the dataset StateSpace with a matching quantity (= composition
+  type) and matching `appliesTo` (= entry compound) — otherwise the ID join is
+  corrupted (D1).
+- `CMP007` (v3.3) Signature coverage (D1), aggregated per dataset: axis
+  declared but entry unbound → ERROR (the join silently loses the coordinate);
+  no axis declared at all → **one** ERROR per dataset listing the missing axes.
+  Since the corpus re-ingest (phase 5), both findings are ERROR: in v3.3 a fixed
+  composition coordinate *is* an input dimension, so a document without it is not
+  an incomplete 3.3 document but a 3.2 document. To read a legacy document before
+  migration, it can be downgraded per call:
+  `Config(severity_overrides={"CMP007": Severity.WARNING})`;
+  `scripts/migrate_3_2_to_3_3.py` performs the binding mechanically.
 
-**L4 — Einheiten & Unsicherheit**
-- `UNI001` `ucumCode` UCUM-parsebar (keine Klammern) (R5.1).
-- `UNI002` Dimension der Einheit passt zur Größe (z.B. `temperature` ⇒
-  Temperatur-Dimension) — via QUDT/Dimensionsvektor.
-- `UNC001` Überdeckung muss das Intervall festnageln (R6.2): bei
-  `EXPANDED_UNCERTAINTY` **entweder** `coverageFactor` **oder**
-  `coverageProbability` (beide Formen sind GUM-konforme Berichte); fehlt
-  *beides*, ist der Bericht unvollständig, nicht widersprüchlich → **WARNING**
-  (verschärft/entschärft 2026-11-17). Grund: ThermoML liefert in 405 von 1,3 M
-  Werten eine erweiterte Unsicherheit ohne jede Überdeckungsangabe, und jede
-  Alternative verliert mehr — als Standardunsicherheit umlabeln (um Faktor k
-  falsch), k = 2 erfinden, oder den Wert wegwerfen. Coverage-Intervalle ohne
-  `coverageProbability` bleiben ERROR.
-- `UNC002` Beträge ≥ 0; **genau eine** Betragsform je Uncertainty:
+**L4 — Units & uncertainty**
+- `UNI001` `ucumCode` UCUM-parsable (no parentheses) (R5.1).
+- `UNI002` The unit's dimension matches the quantity (e.g. `temperature` ⇒
+  temperature dimension) — via QUDT/dimension vector.
+- `UNC001` Coverage must pin down the interval (R6.2): for
+  `EXPANDED_UNCERTAINTY`, **either** `coverageFactor` **or**
+  `coverageProbability` (both forms are GUM-compliant reports); if *both* are
+  missing, the report is incomplete, not contradictory → **WARNING**
+  (tightened/relaxed 2026-11-17). Reason: ThermoML supplies an expanded
+  uncertainty without any coverage statement in 405 of 1.3 M values, and every
+  alternative loses more — relabelling as a standard uncertainty (wrong by a
+  factor k), inventing k = 2, or discarding the value. Coverage intervals without
+  `coverageProbability` remain ERROR.
+- `UNC002` Magnitudes ≥ 0; **exactly one** magnitude form per Uncertainty:
   `value` XOR `relativeValue` XOR `lowerValue`+`upperValue` (R6.1, R6.3;
-  `relativeValue` seit v3.3, D7).
-- `UNC003` (v3.3) `UncertaintyComponent`: genau eine von `value` |
-  `relativeValue`, Betrag ≥ 0 (D7).
-- `UNC004` (v3.3, INFO) Budget-Konsistenz: kombinierte per-Wert-Unsicherheit ≥
-  Quadratursumme der deklarierten Achsen-Komponenten (10 % Varianz-Slack) (D7).
+  `relativeValue` since v3.3, D7).
+- `UNC003` (v3.3) `UncertaintyComponent`: exactly one of `value` |
+  `relativeValue`, magnitude ≥ 0 (D7).
+- `UNC004` (v3.3, INFO) Budget consistency: combined per-value uncertainty ≥
+  quadrature sum of the declared axis components (10 % variance slack) (D7).
 
-**L5 — Phasen**
-- `PHS001` alle DataPoints eines `phaseGroup` mit identischen Input/Condition-
-  Koordinaten (R4.3).
-- `PHS002` `phaseOf`/`observedPhaseOf` nur mit zugehörigem `phase`/`observedPhase`
-  (R4.4).
-- `PHS003` (v3.3) Kein Kodierungs-Mix (D3): ein phaseGroup-Mitglied trägt Werte
-  **genau einer** Phase — Koexistenz entweder als EIN DataPoint mit
-  phasengetaggten Dimensionen (bevorzugt) oder als phaseGroup einphasiger
-  Punkte, nie beides zugleich.
+**L5 — Phases**
+- `PHS001` all DataPoints of one `phaseGroup` with identical input/condition
+  coordinates (R4.3).
+- `PHS002` `phaseOf`/`observedPhaseOf` only with the corresponding
+  `phase`/`observedPhase` (R4.4).
+- `PHS003` (v3.3) No encoding mix (D3): a phaseGroup member carries values of
+  **exactly one** phase — coexistence either as ONE DataPoint with
+  phase-tagged dimensions (preferred) or as a phaseGroup of single-phase
+  points, never both at once.
 
-**L6 — Provenienz/Analyse**
-- `PRV001` Jede Dokument-`Derivation` nennt mindestens eine Quelle (R7.1; seit
-  v3.3 auf Dokumentebene, inkl. `sourceDimension`). Die Präsenz von
-  `operationType` gehört STR001 (Pflichtfeld), nicht dieser Regel.
-- `MTH001` (v3.3, WARNING) Kein `Method.parameter`-Key dupliziert eine Größe,
-  die ein das Method nutzendes Dataset als Dimension deklariert — eine
-  Kodierung pro Fakt (D6).
-- `FIT001` `covariance` ist **flach** row-major über die führenden k
-  Parameter, also `len == k²` mit k ≤ n (R7.4). Flach, weil md-models
-  `float[][]` still zu `float[]` reduziert — eine Matrix ist im Schema nicht
-  ausdrückbar.
-- `FIT002` `FittedModel.appliesTo`-Conditions gültig (wie L2/L3 für den Fit).
+**L6 — Provenance/analysis**
+- `PRV001` Every document `Derivation` names at least one source (R7.1; at
+  document level since v3.3, including `sourceDimension`). The presence of
+  `operationType` belongs to STR001 (required field), not to this rule.
+- `MTH001` (v3.3, WARNING) No `Method.parameter` key duplicates a quantity that
+  a dataset using the Method declares as a dimension — one encoding per fact
+  (D6).
+- `FIT001` `covariance` is **flat** row-major over the leading k parameters, so
+  `len == k²` with k ≤ n (R7.4). Flat because md-models silently reduces
+  `float[][]` to `float[]` — a matrix cannot be expressed in the schema.
+- `FIT002` `FittedModel.appliesTo` conditions valid (as L2/L3 for the fit).
 
-**L7 — Cross-Doc/Ontologie (opt-in, extern)**
-- `EXT001` InChIKey konsistent mit `molecularFormula`/`pubChemID` (Lookup).
-- `EXT002` `QuantityKind`/`ucumCode` in QUDT auflösbar (nutzt `semantics/verify_qudt`).
-- `EXT003` DOI auflösbar.
+**L7 — Cross-doc/ontology (opt-in, external)**
+- `EXT001` InChIKey consistent with `molecularFormula`/`pubChemID` (lookup).
+- `EXT002` `QuantityKind`/`ucumCode` resolvable in QUDT (uses `semantics/verify_qudt`).
+- `EXT003` DOI resolvable.
 
 ---
 
-## 4. Datenmodell des Validators
+## 4. Data model of the validator
 
 ```python
 class Severity(Enum): ERROR; WARNING; INFO
@@ -238,34 +237,35 @@ class Severity(Enum): ERROR; WARNING; INFO
 class Issue:
     code: str            # "CMP001"
     severity: Severity
-    path: str            # JSON-Pointer: "/dataset/0/series/2/datapoint/5"
+    path: str            # JSON pointer: "/dataset/0/series/2/datapoint/5"
     message: str
-    context: dict        # betroffene Werte (erwartet/gefunden), IDs …
+    context: dict        # values involved (expected/found), IDs …
 
 @dataclass
 class Report:
     issues: list[Issue]
     def errors(self) -> list[Issue]: ...
-    def ok(self) -> bool: ...        # keine ERROR
+    def ok(self) -> bool: ...        # no ERROR
     def to_json(self) -> list[dict]: ...
     def group_by_code(self) -> dict[str, list[Issue]]: ...
 ```
 
-- **Pfad = JSON-Pointer** (RFC 6901), damit UIs/CI direkt zur Fundstelle springen.
-- `context` trägt maschinenlesbare Details (z.B. `{"sum": 1.0043, "tol": 1e-6}`).
+- **Path = JSON pointer** (RFC 6901), so that UIs/CI can jump straight to the
+  location.
+- `context` carries machine-readable details (e.g. `{"sum": 1.0043, "tol": 1e-6}`).
 
 ---
 
-## 5. Ausführungsarchitektur
+## 5. Execution architecture
 
 ```python
 validate(document, *, level=None, config=None) -> Report   # validation/__init__.py
     cfg  = config or Config();  cfg.max_level = level if level is not None else cfg.max_level
-    doc  = as_dict(document)                  # Modell | dict | Pfad
-    idx  = Indexes(doc)                       # einmalig: scope-aware ID-Register,
-                                              # StateSpace→Dim-, System→Compound-Index
+    doc  = as_dict(document)                  # model | dict | path
+    idx  = Indexes(doc)                       # once: scope-aware ID registry,
+                                              # StateSpace→Dim and System→Compound index
     report = Report(); l1_failed = False
-    for r in enabled_rules(cfg):              # nach (level, code) sortiert
+    for r in enabled_rules(cfg):              # sorted by (level, code)
         if r.level >= 7 and not cfg.allow_external: continue   # L7 opt-in
         if cfg.short_circuit and r.level >= 2 and l1_failed: continue
         issues = r(doc, idx, cfg); report.extend(issues)
@@ -273,108 +273,110 @@ validate(document, *, level=None, config=None) -> Report   # validation/__init__
     return report
 ```
 
-- **Rule-Registry** (`validation/registry.py`): jede Regel `@rule(code, *, level, severity)`
-  registriert sich; per `Config` ab-/zuschaltbar (`disabled`), Severity je Code
-  überschreibbar (`severity_overrides`, z.B. `CMP001` als WARNING in explorativen
-  Pipelines). Der Decorator gibt die Funktion unverändert zurück → direkt testbar.
-- **Ein gemeinsamer Index** (`validation/index.py`) baut das scope-aware ID-Register
-  (R1.1-Scopes), StateSpace→Dimensionen und System→Compounds **einmal** → O(n) statt
-  O(n·rules). Folgt `analysis.resolve` als Blaupause, ist aber unabhängig (kein
-  pandas/`analysis`-Import).
-- **L7 ist opt-in** (`Config.allow_external=False`): externe/ontologische Regeln
-  (`EXT00x`) laufen nur auf Wunsch — Default-`validate()` bleibt offline.
-- **Kurzschluss** (`Config.short_circuit`, default an): bei L1-ERROR die höheren
-  Ebenen überspringen. Regeln bleiben zusätzlich defensiv gegen dangling refs.
-- **Rein & seiteneffektfrei:** Regeln lesen nur, geben `Issue`s zurück.
+- **Rule registry** (`validation/registry.py`): every rule registers itself with
+  `@rule(code, *, level, severity)`; it can be switched off/on via `Config`
+  (`disabled`), and severity can be overridden per code (`severity_overrides`,
+  e.g. `CMP001` as WARNING in exploratory pipelines). The decorator returns the
+  function unchanged → directly testable.
+- **One shared index** (`validation/index.py`) builds the scope-aware ID
+  registry (R1.1 scopes), StateSpace→dimensions and System→compounds **once** →
+  O(n) instead of O(n·rules). It follows `analysis.resolve` as a blueprint but is
+  independent (no pandas/`analysis` import).
+- **L7 is opt-in** (`Config.allow_external=False`): external/ontological rules
+  (`EXT00x`) run only on request — the default `validate()` stays offline.
+- **Short circuit** (`Config.short_circuit`, on by default): on an L1 ERROR, skip
+  the higher levels. Rules additionally stay defensive against dangling refs.
+- **Pure & side-effect free:** rules only read and return `Issue`s.
 
 ---
 
-## 6. Zwei komplementäre Backends
+## 6. Two complementary backends
 
-Das Schema wird aus `specifications/model3.3.md` generiert — md-models kann
-**mehrere** Validierungsformen erzeugen. Empfohlen ist ein **Zwei-Backend-Ansatz**:
+The schema is generated from `specifications/model3.3.md` — md-models can emit
+**several** validation forms. A **two-backend approach** is recommended:
 
-1. **Python-Rule-Engine (dieses Dokument).** Für imperative/semantische Regeln
-   (Kompositions-Summen, phaseGroup-Kohärenz, Kovarianz-Form). Läuft auf dem
-   dict, integriert in Ingest/CI/DB.
-2. **SHACL (RDF/JSON-LD).** md-models emittiert bereits SHACL
-   (`md-models convert -t shacl`). Für die JSON-LD/RDF-Welt: Kardinalitäten,
-   Datentypen, `sh:pattern` (ID-Muster), Referenz-Ziele. Läuft im Triplestore
-   (pyshacl) und ist die natürliche Wahl für die DB-/Föderations-Schicht (§DB im
-   Vergleichsdokument).
+1. **Python rule engine (this document).** For imperative/semantic rules
+   (composition sums, phaseGroup coherence, covariance shape). Runs on the dict,
+   integrated into ingest/CI/DB.
+2. **SHACL (RDF/JSON-LD).** md-models already emits SHACL
+   (`md-models convert -t shacl`). For the JSON-LD/RDF world: cardinalities,
+   datatypes, `sh:pattern` (ID pattern), reference targets. Runs in the triple
+   store (pyshacl) and is the natural choice for the DB/federation layer (§DB in
+   the comparison document).
 
-Aufgabenteilung: **SHACL** deckt L0/L1 und einfache Wert-Constraints deklarativ
-ab; die **Python-Engine** deckt L2–L6 (rechnende/aggregierende Invarianten), die
-SHACL nur umständlich ausdrückt. L7 ist extern (Lookups).
-
----
-
-## 7. Integrationspunkte
-
-- **Ingest:** `from_thermoml(...)` optional mit `validate=True` → `Report`;
-  Adapter-Tests prüfen `report.ok()`.
-- **CI:** über den Korpus laufen, aggregierte `group_by_code`-Statistik als
-  Regressionsschutz (z.B. „keine neuen ERROR-Codes").
-- **DB-Insert:** `report.ok()` als Gate; `WARNING`s geloggt.
-- **API:** eingehende Dokumente vor Persistenz validieren.
-- **Autoren-Tooling:** `Report.to_json()` → Editor-Diagnostics (Pfad = Sprungziel).
+Division of labour: **SHACL** covers L0/L1 and simple value constraints
+declaratively; the **Python engine** covers L2–L6 (computing/aggregating
+invariants) that SHACL expresses only awkwardly. L7 is external (lookups).
 
 ---
 
-## 8. Severity-Politik
+## 7. Integration points
 
-- **ERROR:** Schema-„MUST"-Verletzung (Referenz kaputt, Σ≠1, appliesTo fehlt).
-  Blockiert Persistenz/Publikation.
-- **WARNING:** „SHOULD"/advisory (fehlende empfohlene Felder wie InChIKey; Wert
-  außerhalb `domain`; fehlende Unsicherheit; unmapped QUDT-Term).
-- **INFO:** Hinweise/Statistik (z.B. „Komposition vervollständigt").
-
-Severity ist **konfigurierbar** — dieselbe Regel kann in einem strengen
-Publikations-Profil ERROR und in einem explorativen Profil WARNING sein.
-
----
-
-## 9. Test- & Qualitätsstrategie
-
-- **Positiv-/Negativ-Fixtures** je Regel-Code (ein minimal-valides und ein gezielt
-  verletztes Dokument).
-- **Property-based** (Hypothesis): zufällige Dokumente erzeugen, Invarianten prüfen.
-- **Korpus-Regression:** die 146 ThermoML-Beispiele als „soll ERROR-frei" (nach
-  Ingest); neue ERRORs brechen CI.
-- **Konsistenz Python↔SHACL:** wo beide dieselbe Regel prüfen, dürfen sie nicht
-  widersprechen (gemeinsame Fixtures).
+- **Ingest:** `from_thermoml(...)` optionally with `validate=True` → `Report`;
+  adapter tests check `report.ok()`.
+- **CI:** run over the corpus, aggregated `group_by_code` statistics as
+  regression protection (e.g. "no new ERROR codes").
+- **DB insert:** `report.ok()` as a gate; `WARNING`s are logged.
+- **API:** validate incoming documents before persistence.
+- **Authoring tooling:** `Report.to_json()` → editor diagnostics (path = jump
+  target).
 
 ---
 
-## 10. Roadmap (Phasen)
+## 8. Severity policy
 
-1. ✅ **Phase 1 — L1 + L3 (Referenz + Komposition).** `REF00x`, `CMP00x`.
-2. ✅ **Phase 2 — L2 + L5 (State-Space + Phasen).** `SS00x`, `PHS00x`.
-3. ✅ **Phase 3 — L4 + L6 (Einheiten/GUM + Provenienz/Fit).** `UNI/UNC00x`,
-   `PRV/FIT00x`. (`UNI002` prüft aktuell die QUDT-Crosswalk-Auflösbarkeit; die
-   volle Einheiten-Dimension-vs-Größe-Prüfung über QUDT-Dimensionsvektoren ist
-   noch offen.)
-4. ⬜ **Phase 4 — SHACL-Backend** aus md-models + pyshacl für die RDF/DB-Schicht.
-5. ✅ **Phase 5 — L7 externe Lookups** (`EXT00x`), opt-in (`allow_external`).
-   `EXT001`/`EXT002` arbeiten offline (InChI-Formelschicht, QUDT-Crosswalk),
-   `EXT003` prüft die DOI-Form; Live-Resolution (doi.org/PubChem) ist eine
-   weitere Opt-in-Erweiterung.
+- **ERROR:** violation of a schema "MUST" (broken reference, Σ≠1, appliesTo
+  missing). Blocks persistence/publication.
+- **WARNING:** "SHOULD"/advisory (missing recommended fields such as InChIKey;
+  value outside `domain`; missing uncertainty; unmapped QUDT term).
+- **INFO:** hints/statistics (e.g. "composition completed").
 
-Der Validator wurde über das **NIST-ThermoML-Archiv** (11.923 Dateien, 2,6 Mio
-DataPoints) getrieben; die dort gefundenen echten Ingest-Bugs (Ratio-Normalisierung,
-Basis-Mehrdeutigkeit, untagged Solubility-Outputs) sind gefixt (siehe
+Severity is **configurable** — the same rule can be ERROR in a strict
+publication profile and WARNING in an exploratory profile.
+
+---
+
+## 9. Testing & quality strategy
+
+- **Positive/negative fixtures** per rule code (a minimal valid and a
+  deliberately violated document).
+- **Property-based** (Hypothesis): generate random documents, check invariants.
+- **Corpus regression:** the 146 ThermoML examples as "must be ERROR-free"
+  (after ingest); new ERRORs break CI.
+- **Python↔SHACL consistency:** where both check the same rule, they must not
+  contradict each other (shared fixtures).
+
+---
+
+## 10. Roadmap (phases)
+
+1. ✅ **Phase 1 — L1 + L3 (references + composition).** `REF00x`, `CMP00x`.
+2. ✅ **Phase 2 — L2 + L5 (state space + phases).** `SS00x`, `PHS00x`.
+3. ✅ **Phase 3 — L4 + L6 (units/GUM + provenance/fit).** `UNI/UNC00x`,
+   `PRV/FIT00x`. (`UNI002` currently checks QUDT-crosswalk resolvability; the
+   full unit-dimension-vs-quantity check via QUDT dimension vectors is still
+   open.)
+4. ⬜ **Phase 4 — SHACL backend** from md-models + pyshacl for the RDF/DB layer.
+5. ✅ **Phase 5 — L7 external lookups** (`EXT00x`), opt-in (`allow_external`).
+   `EXT001`/`EXT002` work offline (InChI formula layer, QUDT crosswalk),
+   `EXT003` checks the DOI form; live resolution (doi.org/PubChem) is a further
+   opt-in extension.
+
+The validator was driven over the **NIST ThermoML archive** (11,923 files, 2.6 M
+DataPoints); the real ingest bugs found there (ratio normalization, basis
+ambiguity, untagged solubility outputs) are fixed (see
 `docs/rules-and-best-practices.md` §9).
 
 ---
 
-## 11. Skizze der Modul-Struktur
+## 11. Sketch of the module structure
 
 ```
 validation/
 ├── __init__.py         validate(document, *, level, config) -> Report
 ├── model.py            Issue, Severity, Report, Config, json_pointer
-├── registry.py         @rule-Decorator, RULES, enabled_rules(cfg)
-├── index.py            Indexes(doc): scope-aware ID-Register, StateSpace/System-Index
+├── registry.py         @rule decorator, RULES, enabled_rules(cfg)
+├── index.py            Indexes(doc): scope-aware ID registry, StateSpace/System index
 └── rules/
     ├── referential.py  REF00x   (L1)
     ├── statespace.py   SS00x    (L2)
@@ -384,12 +386,12 @@ validation/
     ├── provenance.py   PRV/FIT  (L6)
     └── external.py     EXT00x   (L7, opt-in)
 
-core/quantity_rules.py  appliesTo-Klassifikation + referenceState (mit Ingest geteilt)
-core/precision.py       rounding_budget/decimals (mit Ingest geteilt)
-                        [shacl/ — md-models-SHACL + pyshacl-Runner, Phase 4, offen]
+core/quantity_rules.py  appliesTo classification + referenceState (shared with ingest)
+core/precision.py       rounding_budget/decimals (shared with ingest)
+                        [shacl/ — md-models SHACL + pyshacl runner, phase 4, open]
 ```
 
-Der Validator ist damit **additiv** (wie der Rest des Stacks): er liest das
-bestehende Modell auf dem serialisierten dict, hängt nichts an. Die semantischen
-Klassifikationen (`quantity_rules`, `precision`) liegen in `core/`, damit Validator
-*und* Ingest **eine** Wahrheit teilen und nicht auseinanderdriften.
+The validator is thus **additive** (like the rest of the stack): it reads the
+existing model on the serialized dict and attaches nothing to it. The semantic
+classifications (`quantity_rules`, `precision`) live in `core/` so that validator
+*and* ingest share **one** truth and do not drift apart.

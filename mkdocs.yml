@@ -1,0 +1,25 @@
+site_name: FAIRFluids
+site_description: Data model and tooling for thermophysical property data of fluid systems
+repo_url: https://github.com/FAIRChemistry/FAIRFluids
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+nav:
+  - Data model (v3.3):
+      - Overview: model/overview.md
+      - Reference: model/index.md
+  - Tabular ingest: tabular-ingest.md
+  - PDF extraction: pdf-extraction.md
+  - Validator: validator-architecture.md
+  - Rules and best practices: rules-and-best-practices.md
+  - Model comparison: data-model-comparison.md
