@@ -81,6 +81,26 @@ _QUANTITY_MAP: dict[str, QuantityKind] = {
     "molar enthalpy": QuantityKind.MOLAR_ENTHALPY,
     "excess molar enthalpy": QuantityKind.EXCESS_MOLAR_ENTHALPY,
     "excess molar enthalpy (molar enthalpy of mixing)": QuantityKind.EXCESS_MOLAR_ENTHALPY,
+    "excess molar gibbs energy": QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
+    "excess molar heat capacity": QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
+    # Process quantities (v3.3.1). Exact entries, because the substring
+    # fallback would read every one of them as the bare state function — which
+    # is what it did until the discarded-word guard below went in.
+    "molar enthalpy of transition or fusion": QuantityKind.MOLAR_ENTHALPY_OF_TRANSITION,
+    "molar enthalpy of transition": QuantityKind.MOLAR_ENTHALPY_OF_TRANSITION,
+    "molar enthalpy of fusion": QuantityKind.MOLAR_ENTHALPY_OF_TRANSITION,
+    "molar enthalpy of vaporization or sublimation": (
+        QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION
+    ),
+    "molar enthalpy of vaporization": QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION,
+    "molar enthalpy of sublimation": QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION,
+    "molar enthalpy of solution": QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
+    "molar enthalpy of dilution": QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
+    "molar enthalpy of mixing with solvent": QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
+    "molar enthalpy of mixing": QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
+    "molar enthalpy of reaction": QuantityKind.MOLAR_ENTHALPY_OF_REACTION,
+    "molar entropy of reaction": QuantityKind.MOLAR_ENTROPY_OF_REACTION,
+    "molar gibbs energy of reaction": QuantityKind.MOLAR_GIBBS_ENERGY_OF_REACTION,
     "molar entropy": QuantityKind.MOLAR_ENTROPY,
     "molar heat capacity": QuantityKind.MOLAR_HEAT_CAPACITY,
     "molar heat capacity at constant pressure": QuantityKind.MOLAR_HEAT_CAPACITY,
@@ -125,13 +145,59 @@ def base_name(thermoml_name: str) -> str:
     return name.lower()
 
 
-# Base-name prefixes that qualify a quantity into something the substring
-# fallback would otherwise mis-map to the bare quantity — e.g. "Apparent/Partial
-# molar volume" → molar volume, or "Initial/Final mole fraction of solute" →
-# mole fraction. These are distinct quantities (or non-equilibrium process
-# states); refuse the fallback rather than silently corrupt the label. Exact
-# matches are unaffected (e.g. "partial pressure" resolves before we get here).
-_FALLBACK_BLOCKING_PREFIXES = ("initial ", "final ", "apparent ", "partial ")
+# The substring fallback keeps a name like "Critical temperature" usable: the
+# words it discards name the *state* a temperature was measured in, not another
+# quantity. It is only safe while that holds, so the guard reads the discarded
+# words.
+#
+# An earlier version blocked four leading qualifiers (initial/final/apparent/
+# partial) and so let every other position through: "Molar conductivity,
+# S*m2/mol" became ELECTRICAL_CONDUCTIVITY (310 declarations in the reference
+# corpus) and "Excess molar Gibbs energy" became MOLAR_GIBBS_ENERGY. Four of
+# these are caught downstream, by a unit that will not convert to the
+# quantity's canonical one — S.m2.mol-1 is not S/m. The rest are not caught
+# anywhere: an equilibrium constant "in terms of mole fraction" is
+# dimensionless, so it enters the graph as a composition.
+#
+# A blocked name is skipped with a warning, which costs the property. That is
+# the lesser loss: the quantities these names denote (molar conductivity,
+# volumetric heat capacity, amount density, the enthalpies/entropies of a
+# process, the excess functions beyond enthalpy and volume) have no
+# QuantityKind in v3.3, and minting them is a spec decision. Until then the
+# number is better absent than labelled as a quantity it is not.
+#
+# Matched against the discarded words padded with spaces, so these are whole
+# words. "equilibrium constant" and "law constant" are spelled out because a
+# bare "constant" would also block "Molar heat capacity at constant volume",
+# where "at constant volume" does name a state.
+_QUANTITY_CHANGING_TERMS = (
+    "amount",  # "Amount density, mol/m3" is not a mass density
+    "molar",  # "Molar conductivity" is not a conductivity
+    "excess",  # an excess function is not the absolute quantity
+    "apparent",
+    "partial",
+    "initial",  # non-equilibrium process states
+    "final",
+    "per volume",  # "… per volume" rebases a molar quantity
+    "per mass",
+    "equilibrium constant",
+    "law constant",
+    "function",  # "Molar enthalpy function {Hm(T)-Hm(0)}/T" is an entropy
+    "coefficient",  # "Thermal pressure coefficient, kPa/K" is not a pressure
+    # "<quantity> of <process>": the change across a process, not the state
+    # function. ThermoML's enthalpy of fusion, solution, vaporization, reaction
+    # and dilution come through here (6394 declarations in the reference
+    # corpus) and have no QuantityKind of their own; the enthalpy of *mixing*
+    # does, as the exact entry "excess molar enthalpy (molar enthalpy of
+    # mixing)", and resolves before the fallback.
+    "of",
+)
+
+
+def _discarded_terms(key: str, keyword: str) -> list[str]:
+    """Quantity-changing words the substring fallback would throw away."""
+    padded = f" {key.replace(keyword, ' ')} "
+    return [t for t in _QUANTITY_CHANGING_TERMS if f" {t} " in padded]
 
 
 def quantity_for(thermoml_name: str) -> Optional[QuantityKind]:
@@ -141,18 +207,19 @@ def quantity_for(thermoml_name: str) -> Optional[QuantityKind]:
     if q is not None:
         return q
 
-    if key.startswith(_FALLBACK_BLOCKING_PREFIXES):
-        # A qualified quantity (apparent/partial/initial/final …) — the substring
-        # fallback would strip the qualifier and mislabel it. Leave it unmapped.
-        logger.warning(
-            "Qualified quantity not mapped (fallback blocked): %r", thermoml_name
-        )
-        return None
-
     # Fallback: longest keyword contained in the base name wins.
     matches = [(k, v) for k, v in _QUANTITY_MAP.items() if k in key]
     if matches:
-        return max(matches, key=lambda kv: len(kv[0]))[1]
+        keyword, quantity = max(matches, key=lambda kv: len(kv[0]))
+        discarded = _discarded_terms(key, keyword)
+        if discarded:
+            logger.warning(
+                "Qualified quantity not mapped (fallback blocked by %s): %r",
+                ", ".join(repr(t) for t in discarded),
+                thermoml_name,
+            )
+            return None
+        return quantity
 
     logger.warning("No QuantityKind mapping for ThermoML name: %r", thermoml_name)
     return None

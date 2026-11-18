@@ -259,3 +259,66 @@ def test_a_state_axis_without_a_ucum_code_is_refused():
     document["stateSpace"][0]["inputDimension"][0]["unit"] = {"name": "furlongs"}
     with pytest.raises(ProjectionError, match="no UCUM"):
         project_document(document)
+
+
+def test_a_unit_that_does_not_fit_the_quantity_costs_its_column():
+    """The reference corpus holds properties whose ThermoML name resolved to
+    the wrong quantity -- "Molar conductivity, S*m2/mol" as electrical
+    conductivity. The ingest now refuses those names, but documents written
+    before that still have to load: a unit that will not convert to the
+    quantity's canonical one means the label is wrong, so the column goes and
+    the paper stays."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["outputDimension"].append(
+        {
+            "dimensionID": "kappa",
+            "axisIndex": 1,
+            "quantity": "electrical_conductivity",  # canonical S/m
+            "unit": {"ucumCode": "S.m2.mol-1", "name": "S*m2/mol"},
+        }
+    )
+    for series in document["dataset"][0]["series"]:
+        for point in series["datapoint"]:
+            point["outputValue"].append({"dimensionID": "kappa", "value": 0.012})
+
+    projection = project_document(document)
+    assert [row["dimensionId"] for row in projection.output_dimensions] == ["eta"]
+    assert all(
+        row["props"]["dimensionId"] != "kappa" for row in projection.prop_values
+    )
+    assert len(projection.prop_values) == 2
+
+
+def test_a_convertible_unit_is_not_mistaken_for_a_mismatch():
+    """mPa.s is a viscosity; only a dimensional mismatch costs the column."""
+    document = v33_document()
+    document["stateSpace"][0]["outputDimension"][0]["unit"] = {
+        "ucumCode": "mPa.s",
+        "name": "mPa*s",
+    }
+    projection = project_document(document)
+    assert [row["dimensionId"] for row in projection.output_dimensions] == ["eta"]
+
+
+def test_the_measurement_parameters_are_loadable_axes():
+    """v3.3 D6 gave wavelength and frequency a QuantityKind so they stop being
+    dropped; the graph needed a canonical unit for each or the document was
+    refused on the axis."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["inputDimension"].append(
+        {
+            "dimensionID": "lam",
+            "axisIndex": 4,
+            "quantity": "wavelength",
+            "unit": {"ucumCode": "nm", "name": "nm"},
+        }
+    )
+    for series in document["dataset"][0]["series"]:
+        for point in series["datapoint"]:
+            point["inputValue"].append({"dimensionID": "lam", "value": 589.3})
+
+    projection = project_document(document)
+    row = next(r for r in projection.input_dimensions if r["dimensionId"] == "lam")
+    assert row["ucum"] == "nm"

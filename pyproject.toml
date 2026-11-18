@@ -1,6 +1,6 @@
 [project]
 name = "fairfluids"
-version = "3.3.0"
+version = "3.3.1"
 description = "FAIRFluids v3.3 — schema, ThermoML ingest, tidy visualization, QUDT/JSON-LD semantics, and a frequentist + Bayesian analysis stack for thermophysical fluid data."
 readme = "README.md"
 requires-python = ">=3.12"

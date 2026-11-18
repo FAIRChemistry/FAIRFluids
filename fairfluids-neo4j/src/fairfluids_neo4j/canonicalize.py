@@ -87,7 +87,17 @@ CANONICAL_UNITS: dict[str, str] = {
     "et30": "kJ/mol",
     "eutectic_temperature": "K",
     "excess_molar_enthalpy": "J/mol",
+    "excess_molar_gibbs_energy": "J/mol",
+    "excess_molar_heat_capacity": "J.mol-1.K-1",
     "excess_molar_volume": "m3/mol",
+    # Measurement parameters (v3.3 D6). They parametrise the observation, so
+    # the canonical unit is the one the measurement is quoted in rather than
+    # the SI base: ThermoML writes "Frequency, MHz" (1970x) and "Wavelength,
+    # nm" (287x) in this corpus and nothing else, and a refractive index at
+    # 589.3 or a speed of sound at 2 is what a query asks for -- the same
+    # reasoning that keeps pressure in kPa above. Shear rate has no ThermoML
+    # name at all and arrives only from hand-authored or PDF-extracted data.
+    "frequency": "MHz",
     "glass_transition_temperature": "K",
     "interfacial_tension": "N/m",
     "isobaric_expansion_coefficient": "/K",
@@ -102,8 +112,18 @@ CANONICAL_UNITS: dict[str, str] = {
     "molality": "mol/kg",
     "molar_concentration": "mol/m3",
     "molar_enthalpy": "J/mol",
+    # Process quantities (v3.3.1): the change of a molar quantity across a
+    # process, stored in the same unit as the state function it is not.
+    "molar_enthalpy_of_dilution": "J/mol",
+    "molar_enthalpy_of_mixing": "J/mol",
+    "molar_enthalpy_of_reaction": "J/mol",
+    "molar_enthalpy_of_solution": "J/mol",
+    "molar_enthalpy_of_transition": "J/mol",
+    "molar_enthalpy_of_vaporization": "J/mol",
     "molar_entropy": "J.mol-1.K-1",
+    "molar_entropy_of_reaction": "J.mol-1.K-1",
     "molar_gibbs_energy": "J/mol",
+    "molar_gibbs_energy_of_reaction": "J/mol",
     "molar_heat_capacity": "J.mol-1.K-1",
     "molar_volume": "m3/mol",
     # Same physical quantity as molar_concentration (document-side ThermoML
@@ -118,6 +138,7 @@ CANONICAL_UNITS: dict[str, str] = {
     "refractive_index": "1",
     "relative_permittivity": "1",
     "self_diffusion_coefficient": "m2/s",
+    "shear_rate": "/s",
     "specific_heat_capacity": "J.kg-1.K-1",
     "specific_volume": "m3/kg",
     "speed_of_sound": "m/s",
@@ -131,6 +152,7 @@ CANONICAL_UNITS: dict[str, str] = {
     "water_activity": "1",
     "water_content_mass": "1",
     "water_content_mole": "1",
+    "wavelength": "nm",
 }
 
 # Document-side: ThermoML "molarity" and "amount concentration (molarity)"

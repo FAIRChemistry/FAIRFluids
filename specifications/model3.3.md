@@ -1775,6 +1775,46 @@ KAMLET_TAFT_BETA = kamlet_taft_beta
 KAMLET_TAFT_PI_STAR = kamlet_taft_pi_star
 ```
 
+Process and excess quantities — the change of a molar quantity across a
+process, and the departure of a mixture from its reference. They are not
+the state function of the same name: a molar enthalpy of vaporization
+is not a molar enthalpy, and labelling it as one puts a transition
+energy beside an absolute one. ThermoML names every quantity below, and
+before v3.3.1 the ingest's substring fallback mapped them onto the bare
+state function.
+
+Which process a value belongs to is not representable: v3.3.1 states
+that a number is a transition enthalpy, not which phases it joins, nor
+the dilution limit of an enthalpy of solution. `Method.description` and
+`Derivation` carry that prose today. The excess quantities take a
+`referenceState` (R3.6) like the two that preceded them; the process
+quantities do not, because the ideal mixture is not their reference.
+`appliesTo` names the solute where a source gives one (OPTIONAL) for
+the solution, dilution and mixing enthalpies, and is forbidden for the
+rest: a reaction or a phase change is not a property of one component.
+
+`EXCESS_MOLAR_ENTHALPY` is the enthalpy of mixing of the pure
+components, referenced to the ideal mixture, and keeps that name
+because that is how sources report it. `MOLAR_ENTHALPY_OF_MIXING` is
+ThermoML's "molar enthalpy of mixing with solvent", where one component
+is designated the solvent — the same physical change under a different
+convention. One kind per name the sources use leaves the choice between
+them to a consumer, which is the only place the two conventions can be
+told apart.
+
+```python
+MOLAR_ENTHALPY_OF_TRANSITION = molar_enthalpy_of_transition
+MOLAR_ENTHALPY_OF_VAPORIZATION = molar_enthalpy_of_vaporization
+MOLAR_ENTHALPY_OF_SOLUTION = molar_enthalpy_of_solution
+MOLAR_ENTHALPY_OF_DILUTION = molar_enthalpy_of_dilution
+MOLAR_ENTHALPY_OF_MIXING = molar_enthalpy_of_mixing
+MOLAR_ENTHALPY_OF_REACTION = molar_enthalpy_of_reaction
+MOLAR_ENTROPY_OF_REACTION = molar_entropy_of_reaction
+MOLAR_GIBBS_ENERGY_OF_REACTION = molar_gibbs_energy_of_reaction
+EXCESS_MOLAR_GIBBS_ENERGY = excess_molar_gibbs_energy
+EXCESS_MOLAR_HEAT_CAPACITY = excess_molar_heat_capacity
+```
+
 Measurement parameters — parametrize the observation, not the
 thermodynamic state. Valid as input dimensions when genuinely scanned
 (dispersion n(λ), dielectric spectra ε(f), flow curves η(γ̇)) and, held
@@ -1789,6 +1829,29 @@ SHEAR_RATE = shear_rate
 ```
 
 # 10. Changelog
+
+## v3.3 → v3.3.1
+
+Additive: ten `QuantityKind` members, no field or type changed, so a
+v3.3 document stays valid.
+
+**Process and excess quantities get their own kinds.** `MOLAR_ENTHALPY_OF_`
+`{TRANSITION, VAPORIZATION, SOLUTION, DILUTION, MIXING, REACTION}`,
+`MOLAR_ENTROPY_OF_REACTION`, `MOLAR_GIBBS_ENERGY_OF_REACTION`,
+`EXCESS_MOLAR_GIBBS_ENERGY` and `EXCESS_MOLAR_HEAT_CAPACITY`. A ThermoML
+corpus of 11923 files declares them 6500 times; the ingest's substring
+fallback had been reading each as the bare state function, so a 40 kJ/mol
+enthalpy of vaporization was stored as a molar enthalpy. The fallback now
+refuses a name whose discarded words change the quantity, which is why
+these kinds had to exist: without them the only honest alternative was to
+drop the property, and 337 of those files hold nothing else.
+
+The ingest keeps one entry per name a source uses rather than merging
+near-synonyms, so `EXCESS_MOLAR_ENTHALPY` (mixing of the pure components)
+and `MOLAR_ENTHALPY_OF_MIXING` (ThermoML's "mixing with solvent") stay
+apart. Still not representable, and the reason these are the last
+additions rather than a redesign: which phases a transition joins, and
+the dilution limit of an enthalpy of solution.
 
 ## v3.2.1 → v3.3
 

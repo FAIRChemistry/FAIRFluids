@@ -14,10 +14,12 @@ from pydantic import BaseModel
 from .canonicalize import (
     CONCENTRATION_ALIASES,
     StateContext,
+    UnitConversionError,
     canonical_quantity,
     canonical_unit,
     canonicalize,
     canonicalize_with_metadata,
+    ucum_scalar_factor,
 )
 from .identity import bin_fraction, composition_signature, fluid_identity_key
 from .input_adapter import (
@@ -1154,6 +1156,27 @@ def project_document(
                     doc_id,
                     dimension.dimensionID,
                     dimension.unit.name,
+                )
+                unitless.add(dimension.dimensionID)
+                continue
+            try:
+                ucum_scalar_factor(
+                    dimension.unit.ucumCode, canonical_unit(dimension.quantity)
+                )
+            except UnitConversionError as error:
+                # The unit does not belong to the quantity the document claims:
+                # a dimensional mismatch means the label is wrong, not the
+                # number. ThermoML reaches this through its property names --
+                # "Molar conductivity, S*m2/mol" read as electrical
+                # conductivity -- which the ingest now refuses at the source,
+                # but documents carrying the old label still have to load.
+                # Skipping the column keeps the rest of the paper; storing it
+                # would put a molar quantity on a per-length axis.
+                LOGGER.warning(
+                    "document %s: property %s skipped, %s",
+                    doc_id,
+                    dimension.dimensionID,
+                    error,
                 )
                 unitless.add(dimension.dimensionID)
                 continue

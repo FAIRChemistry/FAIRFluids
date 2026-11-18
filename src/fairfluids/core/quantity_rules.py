@@ -67,6 +67,11 @@ _REQUIRED: frozenset[QuantityKind] = frozenset(
 _OPTIONAL: frozenset[QuantityKind] = frozenset(
     {
         QuantityKind.DIFFUSION_COEFFICIENT,
+        # The solute whose dissolution, dilution or mixing was measured.
+        # ThermoML rarely tags it; a hand-authored document can.
+        QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
+        QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
+        QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
     }
 )
 
@@ -77,8 +82,14 @@ _REQUIRES_REFERENCE_STATE: frozenset[QuantityKind] = frozenset(
     {
         QuantityKind.EXCESS_MOLAR_VOLUME,
         QuantityKind.EXCESS_MOLAR_ENTHALPY,
+        QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
+        QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
     }
 )
+# Not the process quantities: a transition, reaction or dissolution enthalpy
+# is referenced to the process, not to the ideal mixture, and v3.3.1 cannot
+# state which process it was (model3.3.md § QuantityKind). Stamping them with
+# the excess quantities' "ideal mixture" default would assert the wrong one.
 
 
 def _coerce(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityKind]:
@@ -184,6 +195,18 @@ _MOLAR_QUANTITIES: frozenset[QuantityKind] = frozenset(
         QuantityKind.MOLAR_GIBBS_ENERGY,
         QuantityKind.EXCESS_MOLAR_VOLUME,
         QuantityKind.EXCESS_MOLAR_ENTHALPY,
+        QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
+        QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
+        # Per-mole of what? A process quantity of a pseudo-component mixture
+        # needs the basis as much as the state function does.
+        QuantityKind.MOLAR_ENTHALPY_OF_TRANSITION,
+        QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION,
+        QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
+        QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
+        QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
+        QuantityKind.MOLAR_ENTHALPY_OF_REACTION,
+        QuantityKind.MOLAR_ENTROPY_OF_REACTION,
+        QuantityKind.MOLAR_GIBBS_ENERGY_OF_REACTION,
         QuantityKind.ACTIVITY_COEFFICIENT,
         QuantityKind.OSMOTIC_COEFFICIENT,
     }
