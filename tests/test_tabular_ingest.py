@@ -669,6 +669,187 @@ def test_an_unknown_quantity_suggests_the_right_one():
 
 
 # ---------------------------------------------------------------------------
+# Row bands — a coordinate written on a row of its own
+# ---------------------------------------------------------------------------
+
+# The shape a parsed thermophysics table actually has: the temperature heads the
+# block of rows it applies to, in the first column, and every other cell of that
+# row is empty. Values stay strings because the column holds the label too —
+# which is exactly what the CSV coming out of the PDF parser looks like.
+BANDED = pd.DataFrame(
+    {
+        "x _ 1": [
+            "T = 293.15 K",
+            "0.00000", "0.00091",
+            "T = 298.15 K",
+            "0.00000", "0.00091",
+        ],
+        "x _ 2": [None, "1.00000", "0.99909", None, "1.00000", "0.99909"],
+        "d": [None, 0.998203, 0.999079, None, 0.997043, 0.998917],
+        "u": [None, 1482.66, 1484.11, None, 1496.96, 1498.31],
+    }
+)
+
+BAND_SPEC = {
+    "document": {"documentID": "banded"},
+    "dataset": {"name": "Density and speed of sound"},
+    "compounds": {"peg": {"commonName": "PEG 400"}, "water": {"commonName": "Water"}},
+    "row_band": {
+        "column": "x _ 1",
+        "pattern": "T = {value} K",
+        "quantity": "temperature",
+        "unit": "K",
+        "into": "T_K",
+    },
+    "columns": {
+        "T_K": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "x _ 1": {"role": "composition", "quantity": "mole_fraction", "compound": "peg"},
+        "x _ 2": {"role": "composition", "quantity": "mole_fraction", "compound": "water"},
+        "d": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+        "u": {"role": "output", "quantity": "speed_of_sound", "unit": "m/s"},
+    },
+}
+
+
+def band_spec(**overrides) -> dict:
+    spec = json.loads(json.dumps(BAND_SPEC))
+    spec["row_band"].update(overrides)
+    return spec
+
+
+def test_a_row_band_heads_the_rows_below_it():
+    doc = build_document(BANDED, BAND_SPEC)
+    series = doc.dataset[0].series if len(doc.dataset) == 1 else None
+    points = [p for d in doc.dataset for s in d.series for p in s.datapoint]
+    # Four data rows in, four data points out — the two band rows are not data.
+    assert len(points) == 4
+    assert series is None or len(series) == 2
+    assert validate(as_dict(doc)).ok()
+
+
+def test_the_band_value_reaches_every_row_it_heads():
+    doc = build_document(BANDED, BAND_SPEC)
+    df = viz.to_dataframe(doc)
+    at_x1 = df[df["mole_fraction(peg)"] == 0.00091].sort_values("temperature [K]")
+    assert at_x1["temperature [K]"].tolist() == [293.15, 298.15]
+    # and the measurements are still the cells they came from
+    assert at_x1["density [g/cm3]"].tolist() == [0.999079, 0.998917]
+    assert at_x1["speed_of_sound [m/s]"].tolist() == [1484.11, 1498.31]
+
+
+def test_the_label_row_contributes_no_measurement():
+    doc = build_document(BANDED, BAND_SPEC)
+    df = viz.to_dataframe(doc)
+    assert len(df) == 4
+    assert df["temperature [K]"].notna().all()
+
+
+def test_whitespace_around_the_label_is_matched_loosely():
+    # One page prints "T = 293.15 K", the next "T=293.15K". Same table.
+    df = BANDED.copy()
+    df.loc[0, "x _ 1"] = "T=293.15K"
+    df.loc[3, "x _ 1"] = "T  =  298.15  K"
+    doc = build_document(df, BAND_SPEC)
+    assert sorted(viz.to_dataframe(doc)["temperature [K]"].unique()) == [293.15, 298.15]
+
+
+def test_a_regex_pattern_may_stand_in_for_the_template():
+    doc = build_document(BANDED, band_spec(pattern=r"T\s*=\s*([0-9.]+)\s*K"))
+    assert sorted(viz.to_dataframe(doc)["temperature [K]"].unique()) == [293.15, 298.15]
+
+
+def test_a_band_row_carrying_stray_values_is_refused():
+    # MinerU emits this when a page break merges the label row into a data row.
+    # Dropping it silently would drop the measurements sitting on it.
+    df = BANDED.copy()
+    df.loc[3, "d"] = 0.997043
+    df.loc[3, "u"] = 1496.96
+    with pytest.raises(TabularIngestError, match=r"row 5 is the band label") as caught:
+        build_document(df, BAND_SPEC)
+    assert "d=0.997043" in str(caught.value)
+    assert "u=1496.96" in str(caught.value)
+    assert "two rows merged" in str(caught.value)
+
+
+def test_data_before_the_first_band_is_refused():
+    # The usual cause is a table split across a page break, its label overleaf.
+    with pytest.raises(TabularIngestError, match="no band label has been seen yet") as caught:
+        build_document(BANDED.iloc[1:].reset_index(drop=True), BAND_SPEC)
+    message = str(caught.value)
+    assert "row 2" in message  # the row is named, so it can be looked up
+    assert "0.998203" in message
+    assert "page break" in message
+
+
+def test_a_label_that_does_not_match_the_pattern_is_refused():
+    # Left as data it would inherit the band above it — a wrong temperature,
+    # silently, which is worse than no temperature at all.
+    df = BANDED.copy()
+    df.loc[3, "x _ 1"] = "T 298.15 K"  # the '=' dropped in extraction
+    with pytest.raises(TabularIngestError, match="does not match the row_band pattern"):
+        build_document(df, BAND_SPEC)
+
+
+def test_a_blank_row_between_bands_states_nothing():
+    # Parsers emit these at page boundaries. A row with no cells in it is not a
+    # data row, so it is neither an error nor a data point.
+    df = pd.concat([BANDED.iloc[:3], BANDED.iloc[[0]] * 0, BANDED.iloc[3:]])
+    df.iloc[3] = None
+    doc = build_document(df.reset_index(drop=True), BAND_SPEC)
+    assert len(viz.to_dataframe(doc)) == 4
+
+
+def test_a_pattern_that_matches_nothing_says_which_row_it_expected_to_match():
+    # A mistyped pattern shows up on the label it failed to read, not four rows
+    # later on a number that then looks unexplained.
+    with pytest.raises(TabularIngestError, match=r"p = \{value\} kPa"):
+        build_document(BANDED, band_spec(pattern="p = {value} kPa"))
+
+
+def test_row_numbers_still_point_at_the_source_file():
+    # Band rows are removed, not renumbered: row 6 of the file stays row 6.
+    df = BANDED.copy()
+    df["d"] = df["d"].astype(object)
+    df.loc[4, "d"] = "n.d."
+    with pytest.raises(TabularIngestError, match=r"row 6, column 'd'"):
+        build_document(df, BAND_SPEC)
+
+
+def test_the_band_column_must_exist():
+    with pytest.raises(TabularIngestError, match="which the table does not have"):
+        build_document(BANDED, band_spec(column="T / K"))
+
+
+def test_the_band_cannot_overwrite_an_existing_column():
+    # `into` names a new column; landing on one the table already has would
+    # overwrite measurements with a coordinate.
+    spec = band_spec(into="x _ 2", quantity=None, unit=None)
+    with pytest.raises(TabularIngestError, match="already a column of the table"):
+        build_document(BANDED, spec)
+
+
+def test_a_band_read_into_an_undescribed_column_is_refused():
+    spec = json.loads(json.dumps(BAND_SPEC))
+    del spec["columns"]["T_K"]
+    with pytest.raises(ValueError, match="`columns` does not describe"):
+        build_document(BANDED, spec)
+
+
+def test_the_band_and_the_column_must_say_the_same_thing():
+    with pytest.raises(ValueError, match="says 'K'"):
+        build_document(BANDED, band_spec(unit="Cel"))
+    with pytest.raises(ValueError, match="says 'temperature'"):
+        build_document(BANDED, band_spec(quantity="pressure"))
+
+
+def test_a_pattern_must_mark_exactly_one_value():
+    with pytest.raises(ValueError, match="writes .value. 2 times"):
+        build_document(BANDED, band_spec(pattern="T = {value} K, p = {value} kPa"))
+    with pytest.raises(ValueError, match="exactly one, around the value"):
+        build_document(BANDED, band_spec(pattern=r"T\s*=\s*[0-9.]+\s*K"))
+
+
+# ---------------------------------------------------------------------------
 # Uncertainty printed inside the cell
 # ---------------------------------------------------------------------------
 
