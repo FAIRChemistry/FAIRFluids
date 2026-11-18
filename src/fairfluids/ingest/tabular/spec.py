@@ -29,6 +29,7 @@ Written as YAML::
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -322,10 +323,23 @@ class TableSpec(BaseModel):
         return self
 
 
+def _exists(path: Path) -> bool:
+    """Does this name a file on disk?
+
+    A spec handed over as YAML text is also a ``str``, so it reaches here as a
+    candidate path. Anything the OS refuses to even look up — a component over
+    NAME_MAX, a path over PATH_MAX — is not a filename; say so rather than
+    letting the ENAMETOOLONG out, so the caller falls through to parsing it.
+    """
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
 def load_spec(source: Any) -> TableSpec:
     """Load a :class:`TableSpec` from a path, a YAML/JSON string, or a dict."""
     import json
-    from pathlib import Path
 
     if isinstance(source, TableSpec):
         return source
@@ -334,7 +348,7 @@ def load_spec(source: Any) -> TableSpec:
 
     text = None
     path = Path(source) if isinstance(source, (str, Path)) else None
-    if path is not None and path.exists():
+    if path is not None and _exists(path):
         text = path.read_text(encoding="utf-8")
     elif isinstance(source, str):
         text = source

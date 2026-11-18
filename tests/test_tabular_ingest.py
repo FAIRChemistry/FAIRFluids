@@ -16,7 +16,9 @@ from fairfluids import viz
 from fairfluids.ingest.tabular import (
     TabularIngestError,
     build_document,
+    dump_spec,
     from_table,
+    load_spec,
     scaffold_spec,
 )
 from fairfluids.validation import validate
@@ -356,6 +358,28 @@ def test_scaffold_recognises_uncertainty_columns():
     spec, _ = scaffold_spec(df)
     assert spec.columns["u(density [kg/m3])"].role == "uncertainty"
     assert spec.columns["density [kg/m3]"].uncertainty == "u(density [kg/m3])"
+
+
+# ---------------------------------------------------------------------------
+# Loading a spec
+# ---------------------------------------------------------------------------
+
+
+def test_a_spec_round_trips_through_its_yaml_form():
+    spec = load_spec(mapping())
+    assert load_spec(dump_spec(spec)) == spec
+
+
+def test_a_long_yaml_string_is_parsed_rather_than_stat_ed():
+    # load_spec decides "path or text?" by asking the filesystem whether the
+    # string names a file. A YAML document is far longer than a filename is
+    # allowed to be, so that question used to raise ENAMETOOLONG instead of
+    # answering no. Nothing here may contain a "/": a separator would split the
+    # text into short-enough components and hide the bug.
+    spec = mapping(dataset={"name": "Glycerol and water, " + "measured twice " * 20})
+    text = dump_spec(load_spec(spec))
+    assert "/" not in text[:255] and len(text) > 255
+    assert load_spec(text).dataset.name == spec["dataset"]["name"]
 
 
 # ---------------------------------------------------------------------------
