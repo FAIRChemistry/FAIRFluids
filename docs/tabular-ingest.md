@@ -524,9 +524,21 @@ spec, notes = scaffold_spec("legacy.csv")           # draft + what was guessed
 `from_table` validates and raises on ERROR by default; pass `strict=False` to
 get the document and the report instead.
 
-## Known limitation
+## Reproducibility
 
-Re-ingesting the same table gives the same document *content*, but not the same
-bytes: the schema fills every object's JSON-LD `@id` with a random UUID, so two
-runs differ in those fields alone. Compare documents with the `@id` keys
-stripped.
+Re-ingesting the same table gives a byte-identical document, `@id`s included, so
+two revisions can be diffed and a document can be hashed for provenance.
+
+The generated schema mints every `@id` from a random UUID, which would make that
+impossible; `core.identity` replaces them, after the objects exist, with the
+object's address in the document:
+
+```
+fairfluids:Compound/water
+fairfluids:DataPoint/dataset/series_1/s1_p1
+```
+
+An object the schema gives no identifier — `Curation`, `Uncertainty` — is
+addressed by a short hash of its content instead. Every ingest path stamps its
+document on the way out; `fairfluids.core.canonical_ids(dumped)` re-stamps one
+whose identifiers were rewritten after serialising.

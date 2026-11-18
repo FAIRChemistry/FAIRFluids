@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
+from fairfluids.core.identity import canonical_ids
 from fairfluids.export.roundtrip import merge_documents
 from fairfluids.ingest.tabular import TabularIngestError, build_document, load_spec, read_table
 
@@ -120,7 +121,10 @@ def assemble(workspace: Workspace, *, document_id: Optional[str] = None) -> dict
     _apply_authors(merged, citation)
     _apply_preparation(merged, workspace, _purities(workspace))
     merged["curation"] = _curation(workspace)
-    return merged
+    # The per-table documents were stamped before `_namespace_ids` renamed their
+    # datasets and before the merge concatenated them, so their @ids no longer
+    # address anything. Re-derive them over the assembled document.
+    return canonical_ids(merged)
 
 
 def _document_id(workspace: Workspace, citation: Optional[dict]) -> str:

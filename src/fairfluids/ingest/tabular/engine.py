@@ -23,6 +23,7 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from fairfluids.core.composition_axes import declare_composition_axes
+from fairfluids.core.identity import assign_ids
 from fairfluids.core.lib import (
     Component,
     Composition,
@@ -641,16 +642,18 @@ def build_document(
         series_list, compounds, spec, state_space, method
     )
 
-    return FAIRFluidsDocument(
-        documentID=spec.document.documentID,
-        version=SCHEMA_VERSION,
-        citation=citation,
-        curation=_curation(source_path),
-        compound=compounds,
-        system=systems,
-        stateSpace=[state_space],
-        method=[method] if method else [],
-        dataset=datasets,
+    return assign_ids(
+        FAIRFluidsDocument(
+            documentID=spec.document.documentID,
+            version=SCHEMA_VERSION,
+            citation=citation,
+            curation=_curation(source_path),
+            compound=compounds,
+            system=systems,
+            stateSpace=[state_space],
+            method=[method] if method else [],
+            dataset=datasets,
+        )
     )
 
 

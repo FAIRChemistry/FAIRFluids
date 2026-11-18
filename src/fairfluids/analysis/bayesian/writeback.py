@@ -407,6 +407,8 @@ def fit_to_document(
     ``posterior_samples`` is passed through to :func:`fit_to_fitted_models`.
     Returns the (mutated) ``document`` for chaining.
     """
+    from fairfluids.core.identity import assign_ids
+
     if not document.dataset:
         raise ValueError("Cannot write fitted models back: the document has no datasets.")
     if not -len(document.dataset) <= dataset_index < len(document.dataset):
@@ -422,6 +424,7 @@ def fit_to_document(
         posterior_samples=posterior_samples,
     )
     document.dataset[dataset_index].fittedModel.extend(models)
+    assign_ids(document)  # the fits arrived with random @ids; address them
     return document
 
 

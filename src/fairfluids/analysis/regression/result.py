@@ -192,9 +192,12 @@ class ParameterStack:
                 f"dataset_index {dataset_index} out of range for document with "
                 f"{len(document.dataset)} dataset(s)."
             )
+        from fairfluids.core.identity import assign_ids
+
         models = self.to_fitted_models(coverage_probability=coverage_probability)
         document.dataset[dataset_index].fittedModel.extend(models)
         assign_model_ids(document)
+        assign_ids(document)  # the fits arrived with random @ids; address them
         return document
 
     def to_datasets(
@@ -372,6 +375,8 @@ def distribute_fitted_models(
     ``replace_names`` is given, a dataset's existing fitted models of those names
     are dropped before the first new one lands (idempotent per model).
     """
+    from fairfluids.core.identity import assign_ids
+
     docs = _as_document_list(documents)
     if not docs:
         raise ValueError("distribute_fitted_models: no documents given.")
@@ -397,6 +402,7 @@ def distribute_fitted_models(
         placed[key] = placed.get(key, 0) + 1
     for doc in docs:
         assign_model_ids(doc)
+        assign_ids(doc)  # the fits arrived with random @ids; address them
     return WritebackReport(placed=placed, unrouted=unrouted)
 
 

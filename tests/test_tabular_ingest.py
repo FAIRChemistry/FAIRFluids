@@ -223,19 +223,14 @@ def test_mixed_composition_bases_are_refused():
 # ---------------------------------------------------------------------------
 
 
-def _strip_ld_ids(obj):
-    """Drop the JSON-LD @id values, which the schema fills with random UUIDs."""
-    if isinstance(obj, dict):
-        return {k: _strip_ld_ids(v) for k, v in obj.items() if k != "@id"}
-    if isinstance(obj, list):
-        return [_strip_ld_ids(v) for v in obj]
-    return obj
+def _dump(doc) -> str:
+    return doc.model_dump_json(by_alias=True, exclude_none=True, indent=2)
 
 
 def test_ingesting_twice_gives_the_same_document():
-    a = _strip_ld_ids(as_dict(build_document(WIDE, mapping())))
-    b = _strip_ld_ids(as_dict(build_document(WIDE, mapping())))
-    assert a == b
+    # Byte-identical, @ids included: without that, diffing two revisions of a
+    # document or hashing one for provenance is impossible.
+    assert _dump(build_document(WIDE, mapping())) == _dump(build_document(WIDE, mapping()))
 
 
 def test_built_document_is_valid_and_carries_provenance():
