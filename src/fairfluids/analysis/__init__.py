@@ -1,4 +1,4 @@
-"""Analysis stack for FAIRFluids (v3.2) documents.
+"""Analysis stack for FAIRFluids (v3.3) documents.
 
 Fit thermophysical property models (Arrhenius, extended Arrhenius, VFT, density
 polynomials, …) to measured data and write the results back into a document as
@@ -32,7 +32,9 @@ import importlib
 from types import ModuleType
 from typing import Any
 
-from . import composition, fluids, regime
+from fairfluids.core import composition
+
+from . import fluids, regime
 from .extract import extract_property_dataframe
 from .fit_resolved import feature_binding, fit_resolved
 from .regression import (
@@ -58,11 +60,15 @@ def get_bayesian() -> ModuleType:
     ``import analysis.bayesian``).
     """
     try:
-        return importlib.import_module("analysis.bayesian")
-    except ImportError as exc:
+        return importlib.import_module("fairfluids.analysis.bayesian")
+    except ModuleNotFoundError as exc:
+        # Only a missing third-party module means "extra not installed"; an
+        # ImportError raised inside the package is a bug and must surface as is.
+        if exc.name and exc.name.split(".")[0] == "fairfluids":
+            raise
         raise ImportError(
-            "analysis.bayesian requires numpyro, jax and arviz. "
-            "Install with: pip install 'jax[cpu]' numpyro arviz"
+            f"fairfluids.analysis.bayesian needs the [bayesian] extra "
+            f"(missing: {exc.name}). Install with: pip install 'fairfluids[bayesian]'"
         ) from exc
 
 

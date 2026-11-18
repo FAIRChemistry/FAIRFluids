@@ -1122,7 +1122,7 @@ def test_s4_dataframe_separates_the_two_water_bases():
 def test_s5_dataframe_exposes_the_budget_and_the_relative_u():
     doc = scenario_5().model_dump(mode="json", exclude_none=True)
     budget = uncertainty_budget(doc)
-    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"]))
+    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"], strict=True))
     assert ("rho", "composition", "series") in key
     assert ("eta", "composition", "series") in key  # one source, correlated across axes
     assert ("rho", "calibration", "dataset") in key

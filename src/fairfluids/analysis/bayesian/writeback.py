@@ -1,4 +1,4 @@
-"""Write Bayesian fit results back into a v3.2 ``FAIRFluidsDocument``.
+"""Write Bayesian fit results back into a v3.3 ``FAIRFluidsDocument``.
 
 Mirrors :meth:`analysis.regression.result.ParameterStack.to_document`, but the
 uncertainty comes from the posterior rather than a frequentist covariance: every

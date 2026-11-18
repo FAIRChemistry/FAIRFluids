@@ -771,7 +771,7 @@ class _Builder:
         # ``Solvent: Molality`` → solvent-internal mole fractions, then treated
         # like a solvent basis (reconstructed with the total-basis solute below).
         if solvent_molality and not solvent_basis:
-            from fairfluids.analysis.composition import solvent_molality_mole_basis
+            from fairfluids.core.composition import solvent_molality_mole_basis
 
             y = solvent_molality_mole_basis(solvent_molality, solvent_ids, molar_masses)
             if y is not None:
@@ -782,7 +782,7 @@ class _Builder:
         # membership here, so infer the solvent set as the components that are not
         # reported solutes (total-basis or molality).
         if solvent_amtmass and not solvent_basis:
-            from fairfluids.analysis.composition import solvent_amount_per_mass_mole_basis
+            from fairfluids.core.composition import solvent_amount_per_mass_mole_basis
 
             sids = solvent_ids or [
                 c for c in components if c not in entries and c not in solution_molality
@@ -821,7 +821,7 @@ class _Builder:
         #     overall mole fractions from the solvent-internal fractions plus the
         #     total-basis solutes. Deterministic via ``<Solvent>`` membership.
         if solvent_basis:
-            from fairfluids.analysis.composition import (
+            from fairfluids.core.composition import (
                 molalities_to_mole_fractions,
                 solvent_mole_basis,
                 solvent_solute_to_mole_fractions,
@@ -883,7 +883,7 @@ class _Builder:
         #     (≤1 unknown component). Mixed with any *other* basis (mass fraction,
         #     concentration) has no common frame → drop (never ignore a solute).
         if solution_molality:
-            from fairfluids.analysis.composition import (
+            from fairfluids.core.composition import (
                 solution_mass_with_mole_fractions,
                 solution_molality_to_mole_fractions,
             )
@@ -920,7 +920,7 @@ class _Builder:
         if not entries:
             return []
 
-        from fairfluids.analysis.composition import to_mole_fractions
+        from fairfluids.core.composition import to_mole_fractions
 
         stripped = {cid: (val, basis) for cid, (val, basis, _u) in entries.items()}
         fracs, status = to_mole_fractions(
@@ -1130,7 +1130,7 @@ class _Builder:
         falls back to the total-basis path). Mirrors the canonical FAIRFluids
         ``derive_mole_fractions_from_binary_solvent_ratio`` logic.
         """
-        from fairfluids.analysis.composition import (
+        from fairfluids.core.composition import (
             complete_mole_fractions,
             mole_fractions_from_binary_solvent_amount_ratio,
             mole_fractions_from_solute_solvent_amount_ratios,

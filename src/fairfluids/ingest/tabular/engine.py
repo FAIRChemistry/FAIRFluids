@@ -16,6 +16,7 @@ import hashlib
 import logging
 import math
 import re
+import warnings
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -65,11 +66,64 @@ from .spec import PREPARATION_FIELDS, ColumnSpec, load_spec
 logger = logging.getLogger(__name__)
 
 #: Composition columns are fractions; which kind is decided by the quantity.
-_FRACTION_KIND = {
-    "mole_fraction": CompositionType.MOLE_FRACTION,
-    "mass_fraction": CompositionType.MASS_FRACTION,
-    "volume_fraction": CompositionType.VOLUME_FRACTION,
-}
+#: Whatever the kind, the stored Composition is a mole fraction (the one
+#: normalisation target); the reported value is kept in ``source*``.
+_FRACTION_KINDS = frozenset(
+    {CompositionType.MOLE_FRACTION.value, CompositionType.MASS_FRACTION.value,
+     CompositionType.VOLUME_FRACTION.value}
+)
+
+
+def _molar_masses(spec: Any) -> dict[str, Optional[float]]:
+    """g/mol per declared compound: the stated molecularWeight, else the formula's."""
+    from fairfluids.enrichment.formula import molar_mass_from_formula
+
+    return {
+        cid: c.molecularWeight or molar_mass_from_formula(c.molecularFormula)
+        for cid, c in spec.compounds.items()
+    }
+
+
+def _as_mole_fractions(
+    kind: str,
+    values: dict[str, float],
+    molar_masses: dict[str, Optional[float]],
+    *,
+    where: str,
+) -> dict[str, float]:
+    """Express a closed fraction set as mole fractions.
+
+    Mass fractions convert exactly with molar masses; a compound without one is
+    an error naming the field to fill, not a guess. Volume fractions would need
+    the pure-component densities, which a mapping does not carry, so they are
+    refused rather than stored as a second normalisation target.
+    """
+    if kind == CompositionType.MOLE_FRACTION.value:
+        return dict(values)
+    if kind == CompositionType.VOLUME_FRACTION.value:
+        raise TabularIngestError(
+            f"{where}: volume fractions cannot be converted to mole fractions "
+            "without the pure-component densities. Give the composition as mole "
+            "or mass fractions."
+        )
+    missing = sorted(c for c, w in values.items() if w > 0 and not molar_masses.get(c))
+    if missing:
+        raise TabularIngestError(
+            f"{where}: mass fractions are converted to mole fractions, which needs "
+            f"the molar mass of {missing}. Add `molecularWeight` or "
+            "`molecularFormula` under `compounds:` in the mapping."
+        )
+    from fairfluids.core.composition import to_mole_fractions
+
+    present = [c for c, w in values.items() if w > 0]
+    fractions, status = to_mole_fractions(
+        present,
+        {c: (values[c], kind) for c in present},
+        {c: molar_masses.get(c) for c in present},
+    )
+    if fractions is None:
+        raise TabularIngestError(f"{where}: mass fractions did not convert ({status})")
+    return fractions
 
 
 class TabularIngestError(ValueError):
@@ -234,13 +288,16 @@ def _composition_for(
     row_no: int,
     tolerance: float,
     stated: Optional[dict[str, Uncertainty]] = None,
+    molar_masses: Optional[dict[str, Optional[float]]] = None,
 ) -> Optional[Composition]:
     """Build the fixed Composition of one sample from its fraction columns.
 
     Absence encodes zero (design principle 5): a compound whose fraction is 0 or
     blank is not written. The fractions must close to 1 — an open composition is
     reported rather than silently normalised, because guessing the remainder is
-    exactly the kind of fabrication the ingest policy forbids.
+    exactly the kind of fabrication the ingest policy forbids. Mass fractions
+    are converted to mole fractions (the only stored form) with the reported
+    value kept in ``sourceBasis``/``sourceValue``.
     """
     if not comp_cols:
         return None
@@ -252,14 +309,15 @@ def _composition_for(
             "a composition has exactly one type"
         )
     kind = kinds.pop()
-    if kind not in _FRACTION_KIND:
+    if kind not in _FRACTION_KINDS:
         raise TabularIngestError(
             f"composition columns must be a fraction quantity, got {kind!r}. "
             "Non-fraction measures (molality, concentration) belong in `constants` "
             "or as an input column."
         )
 
-    entries: list[CompositionEntry] = []
+    reported: dict[str, float] = {}
+    uncertainty_of: dict[str, Optional[Uncertainty]] = {}
     values: list[float] = []
     for col, s in comp_cols.items():
         value = _number(row.get(col), column=col, row=row_no)
@@ -269,18 +327,49 @@ def _composition_for(
             raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
         values.append(value)
         if value > 0:
-            entries.append(
-                CompositionEntry(
-                    compoundID=s.compound,
-                    value=value,
-                    uncertainty=(stated or {}).get(col),
-                )
-            )
+            reported[s.compound] = value
+            uncertainty_of[s.compound] = (stated or {}).get(col)
 
-    if not entries:
+    if not reported:
         return None
-    _check_closure(values, tolerance, where=f"row {row_no}: composition fractions")
-    return Composition(type=_FRACTION_KIND[kind], entry=entries)
+    where = f"row {row_no}: composition fractions"
+    _check_closure(values, tolerance, where=where)
+    return _mole_fraction_composition(
+        kind, reported, uncertainty_of, molar_masses or {}, where=where
+    )
+
+
+def _mole_fraction_composition(
+    kind: str,
+    reported: dict[str, float],
+    uncertainty_of: dict[str, Optional[Uncertainty]],
+    molar_masses: dict[str, Optional[float]],
+    *,
+    where: str,
+) -> Composition:
+    """A mole-fraction Composition from fractions reported in *kind*."""
+    fractions = _as_mole_fractions(kind, reported, molar_masses, where=where)
+    converted = kind != CompositionType.MOLE_FRACTION.value
+    dropped = [c for c, u in uncertainty_of.items() if u is not None] if converted else []
+    if dropped:
+        # A stated u(w) is not a u(x); propagating it needs the full covariance
+        # of the conversion, so it is not attached to the converted value.
+        warnings.warn(
+            f"{where}: the stated {kind} uncertainty of {sorted(dropped)} is not "
+            "carried over to the converted mole fractions.",
+            stacklevel=3,
+        )
+    entries = [
+        CompositionEntry(
+            compoundID=cid,
+            value=fractions[cid],
+            uncertainty=None if converted else uncertainty_of.get(cid),
+            sourceBasis=kind if converted else None,
+            sourceValue=value if converted else None,
+        )
+        for cid, value in reported.items()
+    ]
+    return Composition(type=CompositionType.MOLE_FRACTION, entry=entries)
 
 
 def _composition_from_ratios(
@@ -556,6 +645,7 @@ def build_document(
     else:
         groups = [((), df)]
 
+    molar_masses = _molar_masses(spec)
     series_list: list[Series] = []
     for gi, (key, chunk) in enumerate(groups, start=1):
         first = chunk.iloc[0]
@@ -570,6 +660,7 @@ def build_document(
                     row_no=row_no,
                     tolerance=composition_tolerance,
                     stated=stated_uncertainties,
+                    molar_masses=molar_masses,
                 )
                 or _composition_from_ratios(first, ratio_cols, spec, row_no=row_no)
             )
@@ -757,14 +848,11 @@ def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:
     cs = spec.composition
     if cs is None or not cs.entry:
         return None
-    _check_closure(list(cs.entry.values()), tolerance, where="`composition` fractions")
-    return Composition(
-        type=_FRACTION_KIND[cs.type],
-        entry=[
-            CompositionEntry(compoundID=cid, value=value)
-            for cid, value in cs.entry.items()
-            if value > 0
-        ],
+    where = "`composition` fractions"
+    _check_closure(list(cs.entry.values()), tolerance, where=where)
+    reported = {cid: value for cid, value in cs.entry.items() if value > 0}
+    return _mole_fraction_composition(
+        cs.type, reported, {}, _molar_masses(spec), where=where
     )
 
 

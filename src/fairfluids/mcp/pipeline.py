@@ -10,12 +10,13 @@ extraction is scriptable without an LLM in the loop.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Optional
 
 from .anchors import verify_across
-from .assemble import AssemblyError, assemble
+from .assemble import AssemblyError, assemble, promoted_status
 from .checks import run_all
 from .fragments import Anchor, Fragment, FragmentError, validate_payload
 from .parse import ParsedDocument, ParsedTable, ParseError, parse_pdf, sha256_of
@@ -980,7 +981,7 @@ def merge_tables(
     if len(set(widths)) > 1:
         return {
             "error": "the pieces have different numbers of columns: "
-            + ", ".join(f"{t} has {w}" for t, w in zip(table_ids, widths)),
+            + ", ".join(f"{t} has {w}" for t, w in zip(table_ids, widths, strict=True)),
             "hint": "The parser read the header differently on each page. Check "
                     "describe_table for each piece; they may not be one table.",
         }
@@ -1016,7 +1017,7 @@ def merge_tables(
     # only way to notice that the pieces were not aligned after all.
     differing = [
         {"table": t, "header": h}
-        for t, h in zip(table_ids[1:], headers[1:])
+        for t, h in zip(table_ids[1:], headers[1:], strict=True)
         if h != headers[0]
     ]
     return {
@@ -1354,14 +1355,28 @@ def build_document(
     changed = _document_diff(previous, document)
 
     checks = run_all(workspace, document, online=online)
-    workspace.write_document(document)
-    workspace.write_report(
+    report_path = workspace.write_report(
         {
             "checks": checks,
             "sources": [s.as_dict() for s in workspace.sources()],
             "changed_since_previous_build": changed,
         }
     )
+    # The verdict travels with the document, not only in report.json: the
+    # status it earns, and a hash of the check results that earned it. Only
+    # the checks are hashed — the report also says what changed since the
+    # previous build, and the document must stay byte-identical on a rebuild.
+    curation = document.setdefault("curation", {})
+    curation["reviewStatus"] = promoted_status(workspace, checks_passed=checks["passed"])
+    checks_hash = hashlib.sha256(
+        json.dumps(checks, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    curation["description"] = (
+        (curation.get("description") or "").rstrip(".")
+        + f". Checks {'passed' if checks['passed'] else 'FAILED'}"
+        + f" (checks sha256 {checks_hash}, see {report_path.name})."
+    )
+    workspace.write_document(document)
 
     n_points = sum(
         len(s.get("datapoint", []))

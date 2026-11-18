@@ -1,1 +1,1 @@
-"""FF2 ingest converters (external formats → FAIRFluids schema v3.2)."""
+"""FF2 ingest converters (external formats → FAIRFluids schema v3.3)."""

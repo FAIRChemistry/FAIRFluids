@@ -95,6 +95,52 @@ def test_roundtrip_merge_route_reconstructs_all_sections(tmp_path):
         assert restored[f] == DOC[f]
 
 
+def _doc_with_every_top_level_field() -> dict:
+    """DOC plus the v3.3 document-level Derivation (referenced from a value and
+    a Dimension) and a document-level ExternalReference — the sections the
+    per-entry payloads used to drop."""
+    import copy
+
+    doc = copy.deepcopy(DOC)
+    doc["derivation"] = [
+        {"derivationID": "der_avg", "operationType": "averaging", "sourceDatapoint": ["p1"]},
+        {"derivationID": "der_unused", "operationType": "other"},
+    ]
+    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "der_avg"
+    doc["dataset"][0]["series"][0]["datapoint"][1]["outputValue"][0]["derivationID"] = "der_avg"
+    doc["externalReference"] = [{"referenceID": "ref1", "identifier": "https://example.org/x"}]
+    return doc
+
+
+def test_entry_payload_carries_the_derivations_it_references():
+    crate = build_crate(_doc_with_every_top_level_field(), grain="dataset")
+    from fairfluids.export.rocrate import _DocIndex, _sub_document
+
+    doc = _doc_with_every_top_level_field()
+    sub = _sub_document(doc, _DocIndex(doc), doc["dataset"][0])
+    assert [d["derivationID"] for d in sub["derivation"]] == ["der_avg"]
+    assert sub["externalReference"] == doc["externalReference"]
+    assert crate  # the crate still builds with the extra sections
+
+
+def test_merge_route_keeps_every_top_level_field(tmp_path):
+    """Drift guard: a field added to FAIRFluidsDocument must survive the
+    per-entry merge route, or this test names it."""
+    from fairfluids.core.lib import FAIRFluidsDocument
+
+    doc = _doc_with_every_top_level_field()
+    eln = write_eln(doc, tmp_path / "d.eln", grain="dataset")
+    restored = read_eln(eln, prefer_full=False)
+
+    fields = {f for f in FAIRFluidsDocument.model_fields if not f.startswith("ld_")}
+    missing = {f for f in fields if f in doc and f not in restored}
+    assert not missing, f"lost on the merge route: {sorted(missing)}"
+    # Only referenced derivations travel with an entry; an unreferenced one has
+    # no entry to ride along with and is legitimately absent after the merge.
+    assert [d["derivationID"] for d in restored["derivation"]] == ["der_avg"]
+    assert restored["externalReference"] == doc["externalReference"]
+
+
 def test_merge_dedupes_shared_compounds():
     """Water shared across two datasets must appear once after merge."""
     sub_a = {"compound": [DOC["compound"][0]], "dataset": [{"datasetID": "a"}]}

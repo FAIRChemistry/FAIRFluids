@@ -33,7 +33,7 @@ from typing import Any, Mapping, Optional, Union
 
 import pandas as pd
 
-from .bindings import bindings_for
+from .bindings import bindings_for, pinned_composition
 from .fit.least_squares import fit as _ls_fit
 from .models.model import SymbolicModel
 from .models.registry import get_model as _get_symbolic_model
@@ -83,20 +83,6 @@ def output_key(model: SymbolicModel, axes: Mapping[str, Axis]) -> Optional[str]:
     return None
 
 
-def _composition(compounds: tuple[str, ...], fixed: Mapping[str, float], axes: Mapping[str, Axis]):
-    """(fluid_compounds, mole_fractions) from a series' fixed composition."""
-    reported: dict[str, float] = {}
-    for key, val in fixed.items():
-        ax = axes.get(key)
-        if ax and ax.quantity == "mole_fraction" and ax.compound:
-            reported[ax.compound] = float(val)
-    out = {c: reported.get(c, 0.0) for c in compounds}
-    missing = [c for c in compounds if c not in reported]
-    if len(missing) == 1:
-        out[missing[0]] = max(0.0, 1.0 - sum(reported.values()))
-    return tuple(compounds), tuple(out[c] for c in compounds)
-
-
 def _fit_points(
     model: SymbolicModel,
     spec: Any,
@@ -137,7 +123,7 @@ def _fit_points(
                               unit=spec.unit(name))
         for name, (v, s) in {**fit.params, **fit.derived}.items()
     }
-    fluid_compounds, mole_fractions = _composition(compounds, fixed, axes)
+    fluid_compounds, mole_fractions = pinned_composition(compounds, fixed, axes)
 
     # temperature range from the feature bound to 'temperature', if any
     t_min = t_max = None

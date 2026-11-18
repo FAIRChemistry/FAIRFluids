@@ -61,14 +61,19 @@ because it needs the network, and a compound PubChem does not know is reported
 as a note rather than a failure: the mixtures this corpus is about routinely
 have no PubChem record, and failing them would make the check unusable.
 
-**5. Review status that only a human moves.** Everything is written with
-`reviewStatus: unreviewed` and `extractionMethod: llm_extracted`. Confirming a
-fragment is a separate, second-pass decision; disagreement marks it rejected and
-keeps the record rather than reconciling it silently.
+**5. Review status: machines reach `auto_validated`, only people reach
+`human_reviewed`.** Everything is written with `extractionMethod:
+llm_extracted` and starts as `reviewStatus: unreviewed`. Confirming a fragment
+is a separate, second-pass decision; disagreement marks it rejected and keeps
+the record rather than reconciling it silently. When every fragment is
+confirmed *and* the whole check suite passes, the build raises the status to
+`auto_validated` — the graph store's default loading threshold — and writes
+the verdict with a hash of the check results into `curation.description`.
+The second pass is run by a model too, so it never stands in for a person.
 
 What none of this catches: a mapping that reads the right cells under the wrong
 name — density declared as viscosity. No numeric check can. That is what human
-review is for, and why nothing is promoted automatically.
+review is for, and why `human_reviewed` is never set automatically.
 
 ## Setup
 

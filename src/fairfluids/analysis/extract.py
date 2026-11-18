@@ -3,7 +3,7 @@
 This is the single schema seam on the *input* side of the analysis stack. The
 regression engine (and, later, the Bayesian stack) consume a flat DataFrame with
 a fixed column contract; this module produces that contract from one or more
-``core.lib.FAIRFluidsDocument`` (v3.2) instances, dicts, or JSON paths.
+``core.lib.FAIRFluidsDocument`` (v3.3) instances, dicts, or JSON paths.
 
 Column contract (one row per DataPoint that reports ``property_type``)::
 

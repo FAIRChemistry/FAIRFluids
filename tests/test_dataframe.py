@@ -246,7 +246,7 @@ def test_derived_flag_marks_non_primary_points():
         ],
     )
     df = to_dataframe(doc)
-    flags = dict(zip(df["datapointID"], df["derived"]))
+    flags = dict(zip(df["datapointID"], df["derived"], strict=True))
     assert flags["meas"] is False
     assert flags["fit"] is True
 
@@ -592,7 +592,7 @@ def test_uncertainty_budget_is_a_table_with_the_correlation_key():
     budget = uncertainty_budget(_budget_doc())
     assert len(budget) == 3
     assert set(budget["datasetID"]) == {"ds1"}
-    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"]))
+    key = set(zip(budget["dimensionID"], budget["name"], budget["correlation_scope"], strict=True))
     # one error source, same (name, scope) on both axes = correlated across them
     assert ("rho", "composition", "series") in key
     assert ("eta", "composition", "series") in key

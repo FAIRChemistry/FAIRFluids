@@ -1381,16 +1381,20 @@ the remaining symbols — the state variables and the modelled property.
 - dimensionID
   - Type: Identifier
   - Description: Optional. Binds the symbol to an axis of the dataset's
-    StateSpace — the strongest binding; unit and quantity follow from
-    the Dimension.
+    StateSpace — the strongest binding; the quantity follows from the
+    Dimension, and so does the unit unless the unit field is set.
 - quantity
   - Type: QuantityKind
   - Term: qudt:hasQuantityKind
   - Description: Optional. Quantity binding when no axis applies.
 - unit
   - Type: UnitDefinition
-  - Description: Optional. Unit the symbol is expressed in; REQUIRED
-    when `dimensionID` is not set and the symbol is dimensional.
+  - Description: Optional. Unit the equation expects for this symbol
+    (the parameters were fitted in it). It may differ from the bound
+    Dimension's unit — a fit works in canonical units — and then a
+    reader converts the axis values into it before evaluating. Writers
+    set it for every dimensional symbol; REQUIRED when no dimensionID is
+    set and the symbol is dimensional.
 
 ### FittedParameter
 

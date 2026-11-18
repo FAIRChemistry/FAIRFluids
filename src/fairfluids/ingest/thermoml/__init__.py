@@ -1,5 +1,5 @@
 """
-ThermoML → FAIRFluids (schema v3.2) ingest.
+ThermoML → FAIRFluids (schema v3.3) ingest.
 
 Converts ThermoML XML records into documents conforming to the new FAIRFluids
 schema defined in ``core/lib.py``. The pipeline is a two-layer, deterministic

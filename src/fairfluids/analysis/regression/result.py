@@ -1,7 +1,7 @@
 """Universal, model-agnostic result objects for regression fits.
 
 A :class:`ParameterStack` collects one :class:`FitResult` per fitted group and
-serialises back into a ``core.lib`` (v3.2) document as first-class
+serialises back into a ``core.lib`` (v3.3) document as first-class
 :class:`~core.lib.FittedModel` objects — one per fit — expressing uncertainties
 according to the GUM (Guide to the Expression of Uncertainty in Measurement).
 
@@ -15,6 +15,7 @@ The v3.2 schema models fits natively: ``FittedModel`` carries typed
 from __future__ import annotations
 
 import re
+import warnings
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Optional, Sequence
 
@@ -153,7 +154,7 @@ class ParameterStack:
             rows.append(row)
         return pd.DataFrame(rows)
 
-    # -- schema writeback (v3.2) ------------------------------------------
+    # -- schema writeback (v3.3) ------------------------------------------
 
     def to_fitted_models(
         self,
@@ -236,11 +237,14 @@ class ParameterStack:
         pairs = [(m, r.group_key.source_doi) for r, m in zip(self.results, models, strict=True)]
         replace_names = {r.model_name for r in self.results} if replace else None
         report = distribute_fitted_models(pairs, documents, replace_names=replace_names)
-        if strict and report.unrouted:
-            raise ValueError(
-                f"to_datasets: {len(report.unrouted)} fit(s) could not be routed to a "
-                "dataset (no matching sourceDatapoint). Pass strict=False to skip."
+        if report.unrouted:
+            message = (
+                f"to_datasets: {len(report.unrouted)} of {len(models)} fit(s) could not "
+                "be routed to a dataset (no matching sourceDatapoint) and were not written."
             )
+            if strict:
+                raise ValueError(message + " Pass strict=False to skip them.")
+            warnings.warn(message + " See WritebackReport.unrouted.", stacklevel=2)
         return report
 
 
@@ -427,7 +431,7 @@ def _result_to_fitted_model(
     *,
     coverage_probability: Optional[float] = None,
 ) -> Any:
-    """Convert a single :class:`FitResult` into a v3.2 ``FittedModel``."""
+    """Convert a single :class:`FitResult` into a v3.3 ``FittedModel``."""
     from fairfluids.core.lib import (
         Condition,
         Domain,

@@ -6,7 +6,7 @@ import pytest
 pytest.importorskip("scipy")
 pytest.importorskip("sympy")
 
-from fairfluids.analysis.composition import (
+from fairfluids.core.composition import (
     complete_mole_fractions,
     mole_fractions_from_binary_solvent_amount_ratio,
     mole_fractions_from_solute_solvent_amount_ratios,
@@ -291,7 +291,7 @@ _MM2 = {"water": 18.015, "ethanol": 46.07, "salt": 58.44, "il": 130.0}
 
 def test_solvent_solute_mole_basis():
     """Solvent mole fractions + solute mole fraction — pure mole accounting."""
-    from fairfluids.analysis.composition import solvent_solute_to_mole_fractions
+    from fairfluids.core.composition import solvent_solute_to_mole_fractions
     r = solvent_solute_to_mole_fractions(
         ["water", "ethanol", "il"],
         {"water": (0.7, "mole_fraction"), "ethanol": (0.3, "mole_fraction")},
@@ -303,7 +303,7 @@ def test_solvent_solute_mole_basis():
 
 def test_solvent_solute_mass_basis_handcomputed():
     """Solvent mass fractions + solute mass fraction — 1 kg total mass frame."""
-    from fairfluids.analysis.composition import solvent_solute_to_mole_fractions
+    from fairfluids.core.composition import solvent_solute_to_mole_fractions
     r = solvent_solute_to_mole_fractions(
         ["water", "ethanol", "salt"],
         {"water": (0.6, "mass_fraction"), "ethanol": (0.4, "mass_fraction")},
@@ -320,7 +320,7 @@ def test_solvent_solute_mass_basis_handcomputed():
 
 
 def test_solvent_mass_solute_mole_basis():
-    from fairfluids.analysis.composition import solvent_solute_to_mole_fractions
+    from fairfluids.core.composition import solvent_solute_to_mole_fractions
     r = solvent_solute_to_mole_fractions(
         ["water", "ethanol", "il"],
         {"water": (0.6, "mass_fraction"), "ethanol": (0.4, "mass_fraction")},
@@ -331,7 +331,7 @@ def test_solvent_mass_solute_mole_basis():
 
 def test_solvent_solute_volume_basis_bails():
     """Volume-basis solvent needs densities → not converted."""
-    from fairfluids.analysis.composition import solvent_solute_to_mole_fractions
+    from fairfluids.core.composition import solvent_solute_to_mole_fractions
     r = solvent_solute_to_mole_fractions(
         ["water", "ethanol", "il"],
         {"water": (0.6, "volume_fraction"), "ethanol": (0.4, "volume_fraction")},
@@ -343,7 +343,7 @@ def test_solvent_solute_volume_basis_bails():
 def test_solution_molality_binary_handcomputed():
     """`Ratio of amount of solute to mass of solution` (mol/kg solution) → x, one
     implied solvent, molar masses only (no density)."""
-    from fairfluids.analysis.composition import solution_molality_to_mole_fractions
+    from fairfluids.core.composition import solution_molality_to_mole_fractions
     # 2 mol NaCl per kg of solution; water is the implied solvent.
     r = solution_molality_to_mole_fractions(
         ["nacl", "water"], {"nacl": 2.0}, {"nacl": 58.44, "water": 18.015}
@@ -355,7 +355,7 @@ def test_solution_molality_binary_handcomputed():
 
 
 def test_solution_molality_guards():
-    from fairfluids.analysis.composition import solution_molality_to_mole_fractions
+    from fairfluids.core.composition import solution_molality_to_mole_fractions
     # Multiple non-solute components → cannot apportion.
     assert solution_molality_to_mole_fractions(
         ["a", "w1", "w2"], {"a": 1.0}, {"a": 50.0, "w1": 18.0, "w2": 32.0}
@@ -372,7 +372,7 @@ def test_solution_molality_guards():
 
 def test_solution_mass_with_mole_fractions_ternary_handcomputed():
     """b_soln solute + a total-basis mole fraction + one unknown (|U|=1)."""
-    from fairfluids.analysis.composition import solution_mass_with_mole_fractions
+    from fairfluids.core.composition import solution_mass_with_mole_fractions
     mm = {"a": 100.0, "water": 18.015, "c": 76.09}
     r = solution_mass_with_mole_fractions(
         ["a", "water", "c"], {"a": 1.0}, {"water": 0.5}, mm
@@ -391,7 +391,7 @@ def test_solution_mass_with_mole_fractions_ternary_handcomputed():
 
 
 def test_solution_mass_with_mole_fractions_two_unknown_bails():
-    from fairfluids.analysis.composition import solution_mass_with_mole_fractions
+    from fairfluids.core.composition import solution_mass_with_mole_fractions
     # b_soln solute only, two components with no term → under-determined.
     assert solution_mass_with_mole_fractions(
         ["a", "b", "c"], {"a": 1.0}, {}, {"a": 100.0, "b": 50.0, "c": 76.0}
@@ -401,7 +401,7 @@ def test_solution_mass_with_mole_fractions_two_unknown_bails():
 def test_solvent_amount_per_mass_mole_basis_handcomputed():
     """`Solvent: Ratio of amount of component to mass of solvent` (mol/kg solvent)
     → solvent-internal mole fractions; binary solvent, one implied co-solvent."""
-    from fairfluids.analysis.composition import solvent_amount_per_mass_mole_basis
+    from fairfluids.core.composition import solvent_amount_per_mass_mole_basis
     # 3 mol urea per kg of solvent; water is the co-solvent.
     y = solvent_amount_per_mass_mole_basis(
         {"urea": 3.0}, ["urea", "water"], {"urea": 60.06, "water": 18.015}
@@ -418,7 +418,7 @@ def test_solvent_amount_per_mass_mole_basis_handcomputed():
 
 def test_solvent_molality_mole_basis_handcomputed():
     """Solvent: Molality (binary) → solvent-internal mole fractions."""
-    from fairfluids.analysis.composition import solvent_molality_mole_basis
+    from fairfluids.core.composition import solvent_molality_mole_basis
     MM = {"water": 18.015, "ethanol": 46.07}
     y = solvent_molality_mole_basis({"water": 5.0}, ["water", "ethanol"], MM)
     n_co = 1000.0 / 46.07

@@ -254,10 +254,41 @@ def test_disagreement_excludes_a_fact_but_keeps_the_record(extracted):
     assert not json.loads(Path(doc["document"]).read_text()).get("method")
 
 
-def test_verifying_every_fact_promotes_the_review_status(extracted):
+def test_verified_facts_and_passing_checks_reach_auto_validated_only(extracted):
+    """The second pass is a model, not a person: verifying every fragment and
+    passing the checks earns auto_validated — loadable by the graph's default
+    gate — and never human_reviewed, which only a human sets."""
     for fragment in p.list_fragments(WS, root=extracted)["fragments"]:
         p.verify_extraction(WS, fragment["fragmentID"], agrees=True, root=extracted)
-    assert p.build_document(WS, root=extracted)["reviewStatus"] == "human_reviewed"
+    built = p.build_document(WS, root=extracted)
+    assert built["checks_passed"]
+    assert built["reviewStatus"] == "auto_validated"
+
+    curation = json.loads(Path(built["document"]).read_text())["curation"]
+    assert "Checks passed" in curation["description"]
+    assert "checks sha256" in curation["description"]
+
+
+def test_failed_checks_keep_a_verified_document_unreviewed(extracted, monkeypatch):
+    for fragment in p.list_fragments(WS, root=extracted)["fragments"]:
+        p.verify_extraction(WS, fragment["fragmentID"], agrees=True, root=extracted)
+    monkeypatch.setattr(
+        p, "run_all", lambda *a, **k: {"passed": False, "checks": []}
+    )
+    built = p.build_document(WS, root=extracted)
+    assert built["reviewStatus"] == "unreviewed"
+    curation = json.loads(Path(built["document"]).read_text())["curation"]
+    assert "Checks FAILED" in curation["description"]
+
+
+def test_no_pipeline_path_sets_human_reviewed():
+    import inspect
+
+    from fairfluids.mcp import assemble, pipeline
+
+    for module in (assemble, pipeline):
+        source = inspect.getsource(module)
+        assert '"human_reviewed"' not in source, module.__name__
 
 
 def test_an_unverified_document_stays_unreviewed(extracted):

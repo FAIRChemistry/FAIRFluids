@@ -10,7 +10,7 @@ to. A model that types 0.1111 into a mapping has done a calculation nobody can
 check against the paper; a model that says "position 1 is betcl" has made a
 statement the formulation table either supports or does not.
 
-The arithmetic itself is :mod:`fairfluids.analysis.composition`, which already
+The arithmetic itself is :mod:`fairfluids.core.composition`, which already
 handles the n-ary case and is used by the ThermoML ingest for the same purpose.
 """
 
@@ -70,7 +70,7 @@ def mole_fractions_from_ratio(parts: list[float], components: list[str]) -> dict
     if len(set(components)) != len(components):
         raise RatioError(f"a compound is named twice in {components}")
 
-    from fairfluids.analysis.composition import (
+    from fairfluids.core.composition import (
         mole_fractions_from_solute_solvent_amount_ratios,
     )
 
@@ -87,7 +87,7 @@ def mole_fractions_from_ratio(parts: list[float], components: list[str]) -> dict
 
     solute_ratios = {
         compound: amount / reference_amount
-        for compound, amount in zip(components[:-1], parts[:-1])
+        for compound, amount in zip(components[:-1], parts[:-1], strict=True)
     }
     return mole_fractions_from_solute_solvent_amount_ratios(
         solute_ratios, reference, list(components)

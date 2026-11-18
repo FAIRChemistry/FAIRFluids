@@ -9,10 +9,16 @@ what the symbols were.
 ``FittedModel.variable[]`` closes that. Each entry names one symbol and binds
 it, in order of strength:
 
-* ``dimensionID`` — the axis of the dataset's own StateSpace, from which unit
-  and quantity follow. This is what a resolved fit can give.
+* ``dimensionID`` — the axis of the dataset's own StateSpace, from which the
+  quantity follows. This is what a resolved fit can give.
 * ``quantity`` + ``unit`` — when no axis applies, which is the case for a fit
   whose inputs did not come through the resolver.
+
+``unit`` is written for every bound symbol too, and it is the unit the
+*equation* expects: the resolver canonicalises units by default, so a fit of a
+viscosity column the document keeps in mPa.s runs — and its parameters are —
+in Pa.s. A reader converts the axis values into ``unit`` before evaluating
+(the ModelVariable.unit wording in the spec says the same).
 
 Nothing is inferred here: a symbol with no binding to offer is still emitted
 with its role, because knowing that ``T`` is the input and ``eta`` the output
@@ -25,7 +31,42 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Optional
 
-__all__ = ["VariableBinding", "bindings_for", "to_model_variables"]
+__all__ = ["VariableBinding", "bindings_for", "pinned_composition", "to_model_variables"]
+
+
+def pinned_composition(
+    compounds: tuple[str, ...] | list[str],
+    fixed: Mapping[str, float],
+    axes: Mapping[str, Any],
+) -> tuple[tuple[str, ...], tuple[float, ...]]:
+    """The composition a fit may pin in ``FittedModel.appliesTo``.
+
+    ``fixed`` is a series' fixed coordinates keyed by axis; the mole fractions
+    among them are read per compound, and exactly one missing compound is
+    completed as ``1 − Σ``. If more than one compound is left unknown — a
+    pooled fit, where composition *varies* and nothing is fixed — the
+    composition is not determined, and the fractions come back empty: the
+    writers then pin no composition rather than ``x = 0`` for every compound,
+    which would claim the fit applies to a mixture of nothing.
+    Both fit backends call this, so they cannot disagree on it.
+    """
+    reported: dict[str, float] = {}
+    for key, value in fixed.items():
+        axis = axes.get(key)
+        if (
+            axis is not None
+            and getattr(axis, "quantity", None) == "mole_fraction"
+            and getattr(axis, "compound", None)
+        ):
+            reported[axis.compound] = float(value)
+    compounds = tuple(compounds)
+    missing = [c for c in compounds if c not in reported]
+    if len(missing) > 1:
+        return compounds, ()
+    out = dict(reported)
+    if missing:
+        out[missing[0]] = max(0.0, 1.0 - sum(reported.values()))
+    return compounds, tuple(out[c] for c in compounds)
 
 
 @dataclass(frozen=True)

@@ -67,7 +67,10 @@ Series' system and is unique within the Composition.
 are converted to mole fraction where possible; the original basis lives only as
 provenance (`CompositionEntry.sourceBasis`/`sourceValue`/`sourceUnit`), not as a
 separate fraction condition. Non-fraction measures (molality, concentration)
-stay scalar with `appliesTo`.
+stay scalar with `appliesTo`. A `Composition` stored as `mass_fraction` or
+`volume_fraction` is an ERROR (`CMP008`); every writer converts — the table
+ingest with the compounds' molar masses, refusing volume fractions, which
+would need densities.
 - **R2.8** **`closure` marker.** A `Composition` with Σ<1 carries a
 `CompositionClosure` (`under_determined` / `needs_density` / `multi_solvent_molality`)
 that marks the incompleteness as *intentional* — `CMP001` then reports it as

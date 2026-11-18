@@ -29,3 +29,7 @@ papers/
 
 # MCP extraction workspaces (parsed PDFs, MinerU output)
 workspaces/
+
+# Notebook run outputs (posterior draws, derived documents) — regenerated, and
+# may hold corpus-derived data that must not enter git
+notebooks/output/

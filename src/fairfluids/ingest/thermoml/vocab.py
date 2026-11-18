@@ -329,7 +329,7 @@ requires_applies_to = _requires_applies_to
 # fractions. These are not ``QuantityKind`` fractions, so ``quantity_for`` maps
 # them to ``None`` — and the builder would drop them, leaving the composition
 # incomplete. They are instead classified here and routed into the composition
-# reconstruction (see ``analysis.composition`` and the builder). The tag names
+# reconstruction (see ``core.composition`` and the builder). The tag names
 # match the canonical FAIRFluids converter for cross-referenceability.
 _COMPOSITION_RATIO_KINDS: dict[str, str] = {
     "solvent: amount ratio of component to other component of binary solvent":

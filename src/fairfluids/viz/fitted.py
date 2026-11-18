@@ -94,7 +94,39 @@ def _observed_points(dataset: Any, fitted_model: Any, statespace: Any, feature_q
             if x is not None and y is not None:
                 xs.append(x)
                 ys.append(y)
-    return np.array(xs), np.array(ys)
+    dims = {
+        d.dimensionID: d
+        for d in list(statespace.inputDimension or []) + list(statespace.outputDimension or [])
+    }
+    return (
+        _in_equation_unit(np.array(xs), dims.get(x_dim), fitted_model),
+        _in_equation_unit(np.array(ys), dims.get(y_dim), fitted_model),
+    )
+
+
+def _in_equation_unit(values: Any, dimension: Any, fitted_model: Any) -> Any:
+    """Express an axis' values in the unit the fit's equation expects.
+
+    A ``ModelVariable`` bound to the axis may carry its own ``unit`` — the fit
+    ran in canonical units while the document keeps the source unit (see
+    ModelVariable.unit in the spec). Without that conversion a curve in Pa.s
+    is drawn over points in mPa.s.
+    """
+    if dimension is None or not values.size:
+        return values
+    variable = next(
+        (v for v in fitted_model.variable or [] if v.dimensionID == dimension.dimensionID),
+        None,
+    )
+    target = getattr(getattr(variable, "unit", None), "ucumCode", None)
+    source = getattr(getattr(dimension, "unit", None), "ucumCode", None)
+    if not target or not source or target == source:
+        return values
+    from fairfluids.viz import units
+
+    if not units.compatible(source, target):
+        return values
+    return units.convert(values, source, target)
 
 
 def _covariance_basis(fitted_model, values):

@@ -459,7 +459,7 @@ def resolve(
     When ``normalize_composition`` is True, a ``mole_fraction[<compound>]`` column
     is derived for every component from whatever composition basis the series uses
     (mass fraction, molality — exact given ``Compound.molecularWeight``; see
-    :mod:`analysis.composition`). Original basis columns are **kept** as
+    :mod:`fairfluids.core.composition`). Original basis columns are **kept** as
     provenance; the added keys are listed in ``SeriesView.derived``.
     """
     series_views: list[SeriesView] = []
@@ -609,7 +609,7 @@ def _normalize_series_composition(sv: SeriesView, molar_masses: dict) -> None:
     ``mole_fraction[c]`` columns. Existing mole-fraction columns are left as-is
     (provenance); only added keys are recorded in ``sv.derived``.
     """
-    from .composition import to_mole_fractions
+    from fairfluids.core.composition import to_mole_fractions
 
     comp_axes = {
         key: ax

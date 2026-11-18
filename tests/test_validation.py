@@ -327,6 +327,41 @@ def test_cmp003_bad_type():
     assert "CMP003" in codes(report)
 
 
+@pytest.mark.parametrize("ctype", ["mass_fraction", "volume_fraction"])
+def test_cmp008_stored_non_mole_fraction_is_error(ctype):
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+        ctype=ctype,
+    )
+    errs = by_code(validate(doc), "CMP008")
+    assert errs and errs[0].severity is Severity.ERROR
+    assert errs[0].path.endswith("/composition/type")
+
+
+def test_cmp008_mole_fraction_with_source_basis_is_fine():
+    doc = with_composition(
+        base_doc(),
+        [
+            {"compoundID": "water", "value": 0.88, "sourceBasis": "mass_fraction",
+             "sourceValue": 0.6},
+            {"compoundID": "urea", "value": 0.12, "sourceBasis": "mass_fraction",
+             "sourceValue": 0.4},
+        ],
+    )
+    assert not by_code(validate(doc), "CMP008")
+
+
+def test_cmp008_leaves_an_invalid_type_to_cmp003():
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+        ctype="molality",
+    )
+    report = validate(doc)
+    assert "CMP003" in codes(report) and "CMP008" not in codes(report)
+
+
 def test_cmp004_compound_outside_system():
     doc = base_doc()
     doc["compound"].append({"compoundID": "ethanol"})  # exists globally...
@@ -789,6 +824,57 @@ def test_short_circuit_skips_l3_on_l1_error():
     # ...but runs when short-circuit is disabled
     report2 = validate(doc, config=Config(short_circuit=False))
     assert "CMP001" in codes(report2)
+
+
+def test_short_circuit_is_scoped_to_the_broken_dataset():
+    """A dangling reference in d2 must not hide a Σ>1 composition in d1."""
+    import copy
+
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.7}, {"compoundID": "urea", "value": 0.5}],
+    )
+    second = copy.deepcopy(doc["dataset"][0])
+    second["datasetID"] = "d2"
+    second["systemID"] = "ghost"
+    for series in second["series"]:
+        series["seriesID"] = "se2"
+    doc["dataset"].append(second)
+
+    report = validate(doc)
+    assert any(i.path.startswith("/dataset/1") for i in by_code(report, "REF002"))
+    cmp001 = by_code(report, "CMP001")
+    assert any(i.path.startswith("/dataset/0") for i in cmp001), "d1's error was hidden"
+    assert not any(i.path.startswith("/dataset/1") for i in cmp001), "d2 not short-circuited"
+
+
+def test_a_missing_required_field_does_not_short_circuit():
+    """STR001 is the normal state of a half-written document; the rules that
+    say what else is wrong must keep running."""
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.7}, {"compoundID": "urea", "value": 0.5}],
+    )
+    del doc["stateSpace"][0]["outputDimension"][0]["unit"]
+    report = validate(doc)
+    assert "STR001" in codes(report)
+    assert "CMP001" in codes(report)
+
+
+def test_a_malformed_document_is_reported_not_raised():
+    doc = base_doc()
+    doc["compound"] = {"water": {}}  # a dict where the schema has a list
+    report = validate(doc)
+    assert "INT001" in codes(report)
+    assert not report.ok()
+    with pytest.raises((AttributeError, TypeError)):
+        validate(doc, config=Config(raise_rule_errors=True))
+
+
+def test_level_does_not_mutate_the_callers_config():
+    cfg = Config()
+    validate(base_doc(), level=1, config=cfg)
+    assert cfg.max_level == 7
 
 
 @pytest.mark.parametrize("fname", ["ff2.json", "ff.json"])

@@ -1,5 +1,5 @@
 """
-QUDT crosswalk for FAIRFluids (v3.2) documents.
+QUDT crosswalk for FAIRFluids (v3.3) documents.
 
 Turns the schema's ``QuantityKind`` enum values and ``UnitDefinition.ucumCode``
 strings into resolvable QUDT IRIs, packaged as a JSON-LD ``@context`` you can

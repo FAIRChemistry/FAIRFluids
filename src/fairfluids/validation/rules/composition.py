@@ -226,6 +226,36 @@ def cmp003_single_type(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     return issues
 
 
+@rule("CMP008", level=3, severity=Severity.ERROR)
+def cmp008_stored_as_mole_fraction(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A stored Composition is a mole fraction (R2.7).
+
+    Mole fraction is the one normalisation target. A mass or volume fraction
+    is the *source* of a composition and belongs in the entries'
+    ``sourceBasis``/``sourceValue``; stored as the Composition's type it makes
+    two documents of the same mixture incomparable. An invalid type is left to
+    CMP003, so a document is not told twice.
+    """
+    sev = cfg.severity_for("CMP008", Severity.ERROR)
+    issues: list[Issue] = []
+    for path, comp, _ in _iter_composition_objects(doc):
+        if not (comp.get("entry") or []):
+            continue
+        ctype = comp.get("type")
+        if ctype in _FRACTIONS and ctype != "mole_fraction":
+            issues.append(
+                Issue(
+                    "CMP008",
+                    sev,
+                    path + json_pointer("type"),
+                    f"composition is stored as {ctype!r}; store mole fractions and keep "
+                    "the reported value in the entries' sourceBasis/sourceValue",
+                    {"type": ctype},
+                )
+            )
+    return issues
+
+
 @rule("CMP005", level=3, severity=Severity.WARNING)
 def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """One System should describe one mixture, not a family of them (R2.5).

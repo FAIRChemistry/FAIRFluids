@@ -380,17 +380,11 @@ class BayesianDataset(BaseModel):
                     return key
             return None
 
+        from fairfluids.analysis.bindings import pinned_composition
+
         def _composition(compounds, fixed, axes):
-            reported = {
-                axes[k].compound: float(v)
-                for k, v in fixed.items()
-                if axes.get(k) and axes[k].quantity == "mole_fraction" and axes[k].compound
-            }
-            out = {c: reported.get(c, 0.0) for c in compounds}
-            missing = [c for c in compounds if c not in reported]
-            if len(missing) == 1:
-                out[missing[0]] = max(0.0, 1.0 - sum(reported.values()))
-            return list(compounds), [out[c] for c in compounds]
+            comps, fracs = pinned_composition(compounds, fixed, axes)
+            return list(comps), list(fracs)
 
         def _make(gid, label, df, axes, compounds, fixed, source_doi):
             ok = _out_key(axes)

@@ -112,14 +112,21 @@ class Config:
     ``max_level`` caps which rule layers run (L0..L7 from the architecture doc).
     ``severity_overrides`` re-grades a rule by code (e.g. ``{"CMP001": INFO}``
     for an exploratory pipeline). ``disabled`` switches rules off entirely.
-    ``short_circuit`` skips higher-level rules within a scope once L1 reference
-    integrity fails there (a dangling reference makes L>=2 moot).
+    ``short_circuit`` drops higher-level findings within a scope once L1
+    reference integrity fails there (a dangling reference makes L>=2 moot).
+    The scope is the DataSet the broken reference sits in; a break outside any
+    DataSet (a define-once entity) silences L>=2 for the whole document. A
+    missing required field (STR001) never short-circuits — that is the normal
+    state of a document still being written.
+    ``raise_rule_errors`` re-raises an exception from inside a rule instead of
+    reporting it as an ``INT001`` ERROR; tests set it so a crash fails loudly.
     """
 
     max_level: int = 7
     disabled: set[str] = field(default_factory=set)
     severity_overrides: dict[str, Severity] = field(default_factory=dict)
     short_circuit: bool = True
+    raise_rule_errors: bool = False
 
     # L7 (external/ontology) rules are opt-in — off by default so the validator
     # stays offline and side-effect-free unless explicitly asked to reach out.

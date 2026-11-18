@@ -177,6 +177,10 @@ Each rule is a pure function `document_dict → list[Issue]`.
   migration, it can be downgraded per call:
   `Config(severity_overrides={"CMP007": Severity.WARNING})`;
   `scripts/migrate_3_2_to_3_3.py` performs the binding mechanically.
+- `CMP008` a stored `Composition` is a **mole fraction** (R2.7). A mass or
+  volume fraction is the source of a composition, kept per entry in
+  `sourceBasis`/`sourceValue`, never the stored type. An invalid type is left
+  to `CMP003`.
 
 **L4 — Units & uncertainty**
 - `UNI001` `ucumCode` UCUM-parsable (no parentheses) (R5.1).
@@ -260,16 +264,20 @@ class Report:
 
 ```python
 validate(document, *, level=None, config=None) -> Report   # validation/__init__.py
-    cfg  = config or Config();  cfg.max_level = level if level is not None else cfg.max_level
+    cfg  = config or Config()                 # level= works on a copy, never the caller's
     doc  = as_dict(document)                  # model | dict | path
     idx  = Indexes(doc)                       # once: scope-aware ID registry,
                                               # StateSpace→Dim and System→Compound index
-    report = Report(); l1_failed = False
+                                              # (a crash here → one INT001 ERROR)
+    report = Report(); broken_scopes = set()  # "/dataset/<i>", or "" = whole document
     for r in enabled_rules(cfg):              # sorted by (level, code)
         if r.level >= 7 and not cfg.allow_external: continue   # L7 opt-in
-        if cfg.short_circuit and r.level >= 2 and l1_failed: continue
-        issues = r(doc, idx, cfg); report.extend(issues)
-        if r.level == 1 and any(i.severity is ERROR for i in issues): l1_failed = True
+        if cfg.short_circuit and r.level >= 2 and "" in broken_scopes: continue
+        issues = r(doc, idx, cfg)             # a crash → INT001 ERROR (raise_rule_errors re-raises)
+        if r.level >= 2: drop issues whose dataset scope is in broken_scopes
+        report.extend(issues)
+        if r.level == 1 and r.code != "STR001":
+            broken_scopes |= {scope of every ERROR}
     return report
 ```
 
@@ -284,8 +292,17 @@ validate(document, *, level=None, config=None) -> Report   # validation/__init__
   independent (no pandas/`analysis` import).
 - **L7 is opt-in** (`Config.allow_external=False`): external/ontological rules
   (`EXT00x`) run only on request — the default `validate()` stays offline.
-- **Short circuit** (`Config.short_circuit`, on by default): on an L1 ERROR, skip
-  the higher levels. Rules additionally stay defensive against dangling refs.
+- **Short circuit** (`Config.short_circuit`, on by default): an L1 ERROR
+  silences the higher levels **in its own DataSet** — a dangling reference in
+  one dataset no longer hides a real error in another. A break outside any
+  DataSet (a define-once entity) still silences them document-wide. `STR001`
+  (missing required field) never short-circuits: that is the normal state of a
+  document still being authored. Rules additionally stay defensive against
+  dangling refs.
+- **A rule never crashes `validate()`**: an exception inside a rule (or the
+  index) on a document whose shape does not match the schema becomes one
+  `INT001` ERROR naming the rule, and the other rules still run.
+  `Config(raise_rule_errors=True)` re-raises instead, for tests.
 - **Pure & side-effect free:** rules only read and return `Issue`s.
 
 ---

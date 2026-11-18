@@ -282,7 +282,7 @@ def _cmd_graph_load(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fairfluids",
-        description="FAIRFluids v3.2 — ingest, validate, export and inspect documents.",
+        description="FAIRFluids v3.3 — ingest, validate, export and inspect documents.",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="log at INFO level")
     sub = parser.add_subparsers(dest="command", required=True)

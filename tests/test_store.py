@@ -172,6 +172,21 @@ def test_property_table_density_vs_temperature():
     assert table["density [kg/m3]"].tolist() == pytest.approx([997.0, 1010.0])
 
 
+def test_property_table_merges_one_quantity_reported_in_two_units():
+    """Two documents give density in kg/m3 and g/cm3. Canonicalising the
+    concatenated frame used to rename the g/cm3 column onto the existing
+    kg/m3 label, leave two columns with one name, and return an empty table."""
+    gcm3 = _doc("10.example/gcm3", compounds=["water"], system="pure-water",
+                T=320.0, density=0.989)
+    gcm3["stateSpace"][0]["outputDimension"][0]["unit"] = {"ucumCode": "g/cm3"}
+
+    table = DocumentStore([WATER_DOC, gcm3]).property_table("density", against="temperature")
+
+    assert list(table.columns).count("density [kg/m3]") == 1
+    by_doc = dict(zip(table["documentID"], table["density [kg/m3]"], strict=True))
+    assert by_doc == pytest.approx({"10.example/water": 997.0, "10.example/gcm3": 989.0})
+
+
 def test_acceptance_examples_plus_thermoml(tmp_path):
     """≤5 lines: all density vs T for systems containing water."""
     if not (EXAMPLES / "ff.json").exists():

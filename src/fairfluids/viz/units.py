@@ -237,7 +237,7 @@ def canonicalize_document(
     path *and* again before analysis without double-converting or raising.
 
     Composition entries (mole/mass fractions, molality inside a ``Composition``)
-    are left untouched; those are normalised by :mod:`analysis.composition`.
+    are left untouched; those are normalised by :mod:`fairfluids.core.composition`.
     """
     d = _load_doc(doc)
 

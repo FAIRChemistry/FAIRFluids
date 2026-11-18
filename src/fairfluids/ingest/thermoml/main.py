@@ -1,5 +1,5 @@
 """
-CLI entry point for ThermoML → FAIRFluids (v3.2) conversion.
+CLI entry point for ThermoML → FAIRFluids (v3.3) conversion.
 
 Usage::
 

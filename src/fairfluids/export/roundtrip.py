@@ -36,6 +36,7 @@ _DEFINE_ONCE = {
     "system": "systemID",
     "stateSpace": "stateSpaceID",
     "method": "methodID",
+    "derivation": "derivationID",
 }
 # document-level scalar/object fields carried from the first payload seen
 _DOC_SCALARS = ("documentID", "version", "citation", "curation")

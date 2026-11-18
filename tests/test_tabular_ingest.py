@@ -211,6 +211,48 @@ def test_absent_component_is_not_written():
     assert [e.compoundID for e in comp.composition.entry] == ["water"]
 
 
+def _mass_fraction_mapping(**compounds) -> dict:
+    spec = mapping()
+    for col in ("mole_fraction(water)", "mole_fraction(glycerol)"):
+        spec["columns"][col]["quantity"] = "mass_fraction"
+    spec["compounds"] = compounds or {
+        "water": {"commonName": "Water", "molecularFormula": "H2O"},
+        "glycerol": {"molecularFormula": "C3H8O3"},
+    }
+    return spec
+
+
+def test_mass_fractions_are_stored_as_mole_fractions_with_their_source():
+    """Mole fraction is the only normalisation target; the reported mass
+    fraction stays the source of truth in sourceBasis/sourceValue."""
+    doc, report = from_table(WIDE, _mass_fraction_mapping())
+    assert report.ok(), [i.to_dict() for i in report.errors()]
+
+    comp = next(c for c in doc.dataset[0].series[0].condition if c.composition).composition
+    assert comp.type.value == "mole_fraction"
+    by_id = {e.compoundID: e for e in comp.entry}
+    # hand-computed: w_water 0.6, w_glycerol 0.4, M 18.015 / 92.094 g/mol
+    n_water, n_glycerol = 0.6 / 18.015, 0.4 / 92.094
+    assert by_id["water"].value == pytest.approx(n_water / (n_water + n_glycerol), rel=1e-3)
+    assert sum(e.value for e in comp.entry) == pytest.approx(1.0)
+    assert by_id["water"].sourceBasis == "mass_fraction"
+    assert by_id["water"].sourceValue == pytest.approx(0.6)
+
+
+def test_mass_fractions_without_a_molar_mass_are_refused():
+    spec = _mass_fraction_mapping(water={"commonName": "Water"}, glycerol={})
+    with pytest.raises(TabularIngestError, match="molar mass of \\['glycerol', 'water'\\]"):
+        build_document(WIDE, spec)
+
+
+def test_volume_fractions_are_refused():
+    spec = mapping()
+    for col in ("mole_fraction(water)", "mole_fraction(glycerol)"):
+        spec["columns"][col]["quantity"] = "volume_fraction"
+    with pytest.raises(TabularIngestError, match="densities"):
+        build_document(WIDE, spec)
+
+
 def test_mixed_composition_bases_are_refused():
     spec = mapping()
     spec["columns"]["mole_fraction(glycerol)"]["quantity"] = "mass_fraction"

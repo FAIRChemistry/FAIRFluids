@@ -20,6 +20,8 @@ See ``docs/validator-architecture.md`` for the layer model and rule catalogue.
 
 from __future__ import annotations
 
+import dataclasses
+import re
 from typing import Optional
 
 from fairfluids.validation.index import DocLike, Indexes, as_dict
@@ -53,27 +55,71 @@ def validate(
     """
     cfg = config or Config()
     if level is not None:
-        cfg.max_level = level
+        cfg = dataclasses.replace(cfg, max_level=level)  # never mutate the caller's
 
     # Importing the rules package triggers rule registration (decorator side
     # effect). Done lazily so importing the model types stays cheap.
     from fairfluids.validation import rules  # noqa: F401
 
     doc = as_dict(document)
-    idx = Indexes(doc)
-
     report = Report()
-    l1_failed = False
+    try:
+        idx = Indexes(doc)
+    except Exception as exc:
+        if cfg.raise_rule_errors:
+            raise
+        report.extend([_internal_error("the document index", exc)])
+        return report
+
+    broken_scopes: set[str] = set()  # "/dataset/<i>" prefixes, or "" for all
     for r in enabled_rules(cfg):
         # L7 is opt-in (external lookups / ontology resolution).
         if r.level >= 7 and not cfg.allow_external:
             continue
-        # Short-circuit: a broken reference (L1) makes L>=2 rules moot.
-        if cfg.short_circuit and r.level >= 2 and l1_failed:
+        if cfg.short_circuit and r.level >= 2 and "" in broken_scopes:
             continue
-        issues = r(doc, idx, cfg)
+        try:
+            issues = r(doc, idx, cfg)
+        except Exception as exc:
+            if cfg.raise_rule_errors:
+                raise
+            issues = [_internal_error(f"rule {r.code}", exc)]
+        if cfg.short_circuit and r.level >= 2 and broken_scopes:
+            issues = [i for i in issues if _scope_of(i.path) not in broken_scopes]
         report.extend(issues)
-        if r.level == 1 and any(i.severity is Severity.ERROR for i in issues):
-            l1_failed = True
+        if r.level == 1 and r.code not in _NO_SHORT_CIRCUIT:
+            broken_scopes |= {
+                _scope_of(i.path) for i in issues if i.severity is Severity.ERROR
+            }
 
     return report
+
+
+# A missing required field is the normal state of a document being authored;
+# it must not blind the rules that say what else is missing.
+_NO_SHORT_CIRCUIT = frozenset({"STR001"})
+
+_DATASET_SCOPE = re.compile(r"^/dataset/\d+")
+
+
+def _scope_of(path: str) -> str:
+    """The DataSet a finding sits in, or "" when it is document-wide."""
+    match = _DATASET_SCOPE.match(path or "")
+    return match.group(0) if match else ""
+
+
+def _internal_error(where: str, exc: Exception) -> Issue:
+    """A rule that crashed reports it instead of crashing ``validate()``.
+
+    Foreign or half-built documents reach shapes no rule anticipated (a dict
+    where a list belongs, a number where an ID belongs). The report says which
+    rule could not read the document, and the other rules still run.
+    """
+    return Issue(
+        "INT001",
+        Severity.ERROR,
+        "",
+        f"{where} could not read the document ({type(exc).__name__}: {exc}); "
+        "its shape does not match the schema there",
+        {"exception": type(exc).__name__},
+    )

@@ -199,9 +199,9 @@ class FAIRFluidsDocument(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "documentID": {
                 "@type": "@id",
             },
@@ -658,9 +658,9 @@ class Citation(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "doi": "schema:identifier",
             "title": "schema:name",
         }
@@ -854,9 +854,9 @@ class Author(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "givenName": "schema:givenName",
             "familyName": "schema:familyName",
             "orcid": "schema:identifier",
@@ -1024,9 +1024,9 @@ class Compound(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1148,9 +1148,9 @@ class System(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "systemID": {
                 "@type": "@id",
             },
@@ -1301,9 +1301,9 @@ class Component(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1428,9 +1428,9 @@ class StateSpace(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "stateSpaceID": {
                 "@type": "@id",
             },
@@ -1753,9 +1753,9 @@ class Dimension(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -1924,9 +1924,9 @@ class Domain(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -2043,9 +2043,9 @@ class ReferenceState(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -2152,9 +2152,9 @@ class MolarBasis(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -2291,9 +2291,9 @@ class MolarBasisConstituent(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -2456,9 +2456,9 @@ class DataSet(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "datasetID": {
                 "@type": "@id",
             },
@@ -2779,9 +2779,9 @@ class Series(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "seriesID": {
                 "@type": "@id",
             },
@@ -3077,9 +3077,9 @@ class Condition(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "conditionID": {
                 "@type": "@id",
             },
@@ -3239,9 +3239,9 @@ class Composition(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compositionID": {
                 "@type": "@id",
             },
@@ -3436,9 +3436,9 @@ class CompositionEntry(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -3614,9 +3614,9 @@ class DataPoint(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "datapointID": {
                 "@type": "@id",
             },
@@ -3840,9 +3840,9 @@ class DimensionValue(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -3984,9 +3984,9 @@ class Method(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "methodID": {
                 "@type": "@id",
             },
@@ -4188,9 +4188,9 @@ class Derivation(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "derivationID": {
                 "@type": "@id",
             },
@@ -4433,9 +4433,9 @@ class KeyValue(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -4547,9 +4547,9 @@ class ExternalReference(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "referenceID": {
                 "@type": "@id",
             },
@@ -4700,9 +4700,9 @@ class Preparation(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -4915,9 +4915,9 @@ class ComponentPurity(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -5061,9 +5061,9 @@ class SampleStorage(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -5175,9 +5175,9 @@ class UnitDefinition(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "ucumCode": "qudt:ucumCode",
         }
     )
@@ -5327,9 +5327,9 @@ class BaseUnit(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -5484,9 +5484,9 @@ class Uncertainty(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -5628,9 +5628,9 @@ class UncertaintyComponent(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 
@@ -5854,9 +5854,9 @@ class FittedModel(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "modelID": {
                 "@type": "@id",
             },
@@ -6199,8 +6199,9 @@ class ModelVariable(BaseModel):
         default=None,
         description="""Optional. Binds the symbol to an axis of the
         dataset's StateSpace — the strongest
-        binding; unit and quantity follow from
-        the Dimension.""",
+        binding; the quantity follows from the
+        Dimension, and so does the unit unless the
+        unit field is set.""",
     )
     quantity: Optional[QuantityKind] = Field(
         default=None,
@@ -6208,9 +6209,15 @@ class ModelVariable(BaseModel):
     )
     unit: Optional[UnitDefinition] = Field(
         default=None,
-        description="""Optional. Unit the symbol is expressed in;
-        REQUIRED when is not set and the symbol is
-        dimensional.""",
+        description="""Optional. Unit the equation expects for this
+        symbol (the parameters were fitted in it).
+        It may differ from the bound Dimension's
+        unit — a fit works in canonical units —
+        and then a reader converts the axis values
+        into it before evaluating. Writers set
+        it for every dimensional symbol; REQUIRED
+        when no dimensionID is set and the symbol
+        is dimensional.""",
     )
 
     # JSON-LD fields
@@ -6230,9 +6237,9 @@ class ModelVariable(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -6379,9 +6386,9 @@ class FittedParameter(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
             "quantity": "qudt:hasQuantityKind",
             "appliesToSeries": {
                 "@type": "@id",
@@ -6531,9 +6538,9 @@ class Curation(BaseModel):
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "unit": "http://qudt.org/vocab/unit/",
-            "schema": "https://schema.org/",
             "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
         }
     )
 

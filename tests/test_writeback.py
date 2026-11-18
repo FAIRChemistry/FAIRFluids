@@ -97,11 +97,43 @@ def test_unrouted_fit_collected_and_strict_raises(tmp_path):
     doc = _doc(tmp_path, "d.xml", xs=(0.3,))
     stack = ParameterStack([_fit(doc.citation.doi, ["does_not_exist_dp"])])
 
-    report = stack.to_datasets(doc)
+    with pytest.warns(UserWarning, match="could not be routed"):
+        report = stack.to_datasets(doc)
     assert report.n_written == 0 and len(report.unrouted) == 1
 
     with pytest.raises(ValueError):
         stack.to_datasets(doc, strict=True)
+
+
+def test_fit_documents_writes_back_to_the_dataset_it_came_from(tmp_path):
+    """fit_documents never passed the DataPoint IDs on, so its fits carried an
+    empty sourceDatapoint and to_datasets wrote nothing — silently."""
+    import math
+
+    from fairfluids.analysis import fit_documents
+
+    path = write_thermoml(
+        tmp_path / "visc.xml",
+        [WATER, ETHANOL],
+        [
+            Dataset(
+                components=[1, 2],
+                property_name="Viscosity, Pa*s",
+                property_group="TransportProp",
+                constraints=[("Pressure, kPa", None, 101.0), ("Mole fraction", 2, 0.3)],
+                variables=[Term("Temperature, K")],
+                rows=[([T], 1e-4 * math.exp(600.0 / (T - 150.0))) for T in range(290, 350, 10)],
+            )
+        ],
+    )
+    doc = from_thermoml(path)
+    stack = fit_documents("vft", doc, property_type="viscosity")
+    assert stack.results, "no fit to write back"
+    assert all(r.measurement_ids for r in stack.results)
+
+    report = stack.to_datasets(doc, strict=True)
+    assert report.n_written == len(stack.results)
+    assert not report.unrouted
 
 
 def test_to_datasets_appends_not_replaces(tmp_path):

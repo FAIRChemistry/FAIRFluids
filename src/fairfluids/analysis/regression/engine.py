@@ -351,6 +351,9 @@ def fit_documents(
         df,
         value_col=f"{prop}_value",
         uncertainty_col=f"{prop}_uncertainty",
+        # The DataPoint IDs are what to_datasets routes a fit back by; without
+        # them every fit of this path was unroutable and nothing was written.
+        measurement_id_col="measurement_id",
         t_range=t_range,
         min_points=min_points,
         include_water_mole_fraction=include_water_mole_fraction,

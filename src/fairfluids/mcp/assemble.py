@@ -245,10 +245,10 @@ def _curation(workspace: Workspace) -> dict:
         "toolVersion": _version(),
         "date": date.today().isoformat(),
         "sourceHash": primary.sha256 if primary else None,
-        # Only a human (or the full check suite) may promote this further.
-        "reviewStatus": "human_reviewed"
-        if fragments and len(verified) == len(fragments)
-        else "unreviewed",
+        # Assembly never promotes. build_document may raise this to
+        # auto_validated once the checks have run (see promoted_status);
+        # human_reviewed is a person's decision and no code path here sets it.
+        "reviewStatus": "unreviewed",
         "confidence": round(sum(scores) / len(scores), 3) if scores else None,
         "description": (
             f"{len(workspace.mapped_tables())} table(s) mapped from {len(sources)} source(s)"
@@ -256,6 +256,20 @@ def _curation(workspace: Workspace) -> dict:
             + f", {len(fragments)} fragment(s) extracted, {len(verified)} verified."
         ),
     }
+
+
+def promoted_status(workspace: Workspace, *, checks_passed: bool) -> str:
+    """The highest review status the extraction pipeline may give a document.
+
+    ``auto_validated`` when every extracted fragment was confirmed on the
+    second pass **and** the whole deterministic check suite passed; otherwise
+    ``unreviewed``. The second pass is run by the same kind of model that did
+    the extraction, so it can never stand in for a person: ``human_reviewed``
+    is set by a human outside this package (or explicitly by a test).
+    """
+    fragments = list(workspace.fragments())
+    all_verified = bool(fragments) and all(f.review == "verified" for f in fragments)
+    return "auto_validated" if all_verified and checks_passed else "unreviewed"
 
 
 def _version() -> str:

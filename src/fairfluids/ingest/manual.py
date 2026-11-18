@@ -221,7 +221,14 @@ def build_document(
         "dataset": {"name": f"Manual entry {sample['sampleID']}"},
         "system": {"name": sample.get("name", sample["sampleID"])},
         "compounds": {
-            c["compoundID"]: {"commonName": c["commonName"]} for c in sample["components"]
+            # A mass-fraction sample is converted to mole fractions, which needs
+            # each compound's molar mass; pass on whatever identity it carries.
+            c["compoundID"]: {
+                k: c[k]
+                for k in ("commonName", "molecularFormula", "molecularWeight")
+                if c.get(k) is not None
+            }
+            for c in sample["components"]
         },
         "columns": columns,
         "composition": {

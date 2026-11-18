@@ -822,6 +822,22 @@ def _assemble_long(
     return dropped
 
 
+def _coalesce_duplicate_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Merge same-labelled columns left to right, keeping the first position.
+
+    A row that carries a value in more than one of them keeps the first; that
+    cannot happen for converted unit columns, whose sources come from
+    different Dimensions and therefore different rows.
+    """
+    merged: dict[str, pd.Series] = {}
+    for i, label in enumerate(df.columns):
+        column = df.iloc[:, i]
+        merged[label] = merged[label].combine_first(column) if label in merged else column
+    out = pd.DataFrame(merged, index=df.index)
+    out.attrs = dict(df.attrs)
+    return out
+
+
 def convert_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFrame:
     """Return a copy of *df* with matching columns converted to target units.
 
@@ -856,6 +872,11 @@ def convert_units(df: pd.DataFrame, mapping: dict[str, str]) -> pd.DataFrame:
                 out[sib] = out[sib] * factor
                 rename[sib] = f"{new_col}{suffix}"
     out = out.rename(columns=rename)
+    if out.columns.duplicated().any():
+        # Two sources of one quantity in different units (rows of two
+        # documents, or two datasets of one) now share a label; each row holds
+        # a value in at most one of them, so they coalesce into one column.
+        out = _coalesce_duplicate_columns(out)
     axes = out.attrs.get("axes")
     if axes and rename:
         remapped: dict[str, dict] = {}

@@ -10,7 +10,9 @@ The design principle is that the model decides *meaning* and code moves *data*:
 * An assembled document is put through deterministic checks (validator, numeric
   round trip, anchor re-verification, compound identity) before it is trusted.
 
-Nothing is promoted past ``reviewStatus: unreviewed`` without human action.
+The pipeline promotes a document at most to ``reviewStatus: auto_validated``
+— every fragment confirmed on the second pass *and* every check passed.
+``human_reviewed`` is a person's decision; no code in this package sets it.
 
 A workspace holds **several sources** — an article and its supporting
 information are one paper but two files, and the measurements are often only in

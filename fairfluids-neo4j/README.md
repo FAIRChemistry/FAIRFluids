@@ -1,6 +1,6 @@
 # FAIRFluids Neo4j Adapter
 
-Deterministic FAIRFluids 3.1/3.2 to Neo4j Labeled Property Graph projection.
+Deterministic FAIRFluids 3.1–3.3 to Neo4j Labeled Property Graph projection.
 The adapter contains no LLM calls and accepts both generated Pydantic objects and
 raw JSON/YAML documents.
 
