@@ -229,6 +229,22 @@ def test_the_assembled_document_passes_every_check(extracted):
     assert result["n_compounds"] == 2
 
 
+def test_assembling_twice_writes_the_same_bytes(extracted):
+    # The per-table documents are renamed and merged after they were serialised,
+    # so the assembler re-derives the @ids over the finished document.
+    path = Path(Workspace.open(WS, root=extracted).document_path)
+    p.build_document(WS, root=extracted)
+    first = path.read_text(encoding="utf-8")
+    p.build_document(WS, root=extracted)
+    assert path.read_text(encoding="utf-8") == first
+
+    doc = json.loads(first)
+    assert doc["dataset"][0]["@id"] == "fairfluids:DataSet/paper_t1_dataset"
+    assert doc["dataset"][0]["series"][0]["datapoint"][0]["@id"].startswith(
+        "fairfluids:DataPoint/paper_t1_dataset/paper_t1_series_1/"
+    )
+
+
 def test_the_document_carries_the_facts_and_their_provenance(extracted):
     p.build_document(WS, root=extracted)
     doc = json.loads(Path(Workspace.open(WS, root=extracted).document_path).read_text())

@@ -32,6 +32,7 @@ from collections import Counter, OrderedDict
 from datetime import date
 from typing import Any, Optional
 
+from fairfluids.core.identity import assign_ids
 from fairfluids.core.lib import (
     Author,
     Citation,
@@ -1228,7 +1229,7 @@ class _Builder:
                 dict(self.comp_unsupported),
             )
 
-        return FAIRFluidsDocument(
+        doc = FAIRFluidsDocument(
             documentID=self.doi or None,
             version=SCHEMA_VERSION,
             citation=self.build_citation(),
@@ -1244,6 +1245,7 @@ class _Builder:
             method=self.methods,
             dataset=self.datasets,
         )
+        return assign_ids(doc)
 
 
 # ---------------------------------------------------------------------------

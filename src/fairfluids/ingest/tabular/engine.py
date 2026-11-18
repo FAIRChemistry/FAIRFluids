@@ -21,6 +21,7 @@ from typing import Any, Optional, Union
 
 import pandas as pd
 
+from fairfluids.core.identity import assign_ids
 from fairfluids.core.lib import (
     Component,
     Composition,
@@ -456,26 +457,28 @@ def build_document(
 
         citation = Citation(**spec.document.citation.model_dump(exclude_none=True))
 
-    return FAIRFluidsDocument(
-        documentID=spec.document.documentID,
-        version="3.2.1",
-        citation=citation,
-        curation=_curation(source_path),
-        compound=compounds,
-        system=[system],
-        stateSpace=[state_space],
-        method=[method] if method else [],
-        dataset=[
-            DataSet(
-                datasetID="dataset",
-                name=spec.dataset.name,
-                description=spec.dataset.description,
-                systemID=system.systemID,
-                stateSpaceID=state_space.stateSpaceID,
-                methodID=method.methodID if method else None,
-                series=series_list,
-            )
-        ],
+    return assign_ids(
+        FAIRFluidsDocument(
+            documentID=spec.document.documentID,
+            version="3.2.1",
+            citation=citation,
+            curation=_curation(source_path),
+            compound=compounds,
+            system=[system],
+            stateSpace=[state_space],
+            method=[method] if method else [],
+            dataset=[
+                DataSet(
+                    datasetID="dataset",
+                    name=spec.dataset.name,
+                    description=spec.dataset.description,
+                    systemID=system.systemID,
+                    stateSpaceID=state_space.stateSpaceID,
+                    methodID=method.methodID if method else None,
+                    series=series_list,
+                )
+            ],
+        )
     )
 
 
