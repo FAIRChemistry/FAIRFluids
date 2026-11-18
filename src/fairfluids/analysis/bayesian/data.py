@@ -61,6 +61,10 @@ class BayesianGroup(BaseModel):
     raw_observation_uncertainty: np.ndarray | None = None
     log_observation: bool = True
     dataframe: pd.DataFrame
+    # The resolved axes behind ``features``/``observation``. Kept so a written
+    # FittedModel can bind its equation symbols to the dataset's own
+    # dimensions (v3.3 D12) instead of to quantity names alone.
+    axes: dict[str, Any] = Field(default_factory=dict)
 
     @property
     def n_points(self) -> int:
@@ -436,7 +440,7 @@ class BayesianDataset(BaseModel):
                 group_id=gid, group_label=str(label), metadata=meta, features=feats,
                 observation=obs, observation_uncertainty=obs_unc, raw_observation=raw,
                 raw_observation_uncertainty=raw_unc, log_observation=log_observation,
-                dataframe=sub.reset_index(drop=True),
+                dataframe=sub.reset_index(drop=True), axes=dict(axes),
             )
 
         if pool:

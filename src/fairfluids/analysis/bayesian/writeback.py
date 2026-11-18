@@ -11,10 +11,21 @@ Each ``(model, group)`` fit becomes one :class:`~core.lib.FittedModel` with
 ``operationType = BAYESIAN_INFERENCE``, the fitted composition pinned via
 ``appliesTo`` conditions, and diagnostics (divergences, max R-hat) in
 ``qualityMetric``. Fits are appended to ``DataSet.fittedModel``.
+
+Since v3.3 (D12) a written fit also says what its symbols mean and where its
+draws are. ``variable[]`` binds each equation symbol to the axis it was fitted
+on; ``FittedParameter.appliesToSeries`` names the series a per-series fit
+belongs to, so a reader no longer has to parse a group label; and
+:func:`save_posterior_samples` writes the draws to netCDF and returns the
+mapping that :func:`fit_to_fitted_models` turns into a ``POSTERIOR_SAMPLES``
+``externalReference`` — a point estimate with a credible interval is a Gaussian
+summary of a posterior, and nothing short of the draws reproduces it.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional
 
 import numpy as np
@@ -86,6 +97,56 @@ def _source_datapoints(group: Any) -> list[str]:
     return []
 
 
+def _series_id(group: Any) -> Optional[str]:
+    """The series a per-series group came from, or ``None`` when pooled.
+
+    ``group_by`` is written by the group builder; a pooled group has no single
+    series and must not claim one.
+    """
+    meta = getattr(group, "metadata", None) or {}
+    group_by = meta.get("group_by") or {}
+    series = group_by.get("series")
+    return None if series in (None, "pooled") else str(series)
+
+
+def _source_series(group: Any) -> list[str]:
+    """Every series the fit consumed: one for a per-series group, all for a
+    pooled one, where the series ids are the axes' own keys in the dataframe."""
+    single = _series_id(group)
+    if single is not None:
+        return [single]
+    df = getattr(group, "dataframe", None)
+    if df is None or "series_id" not in getattr(df, "columns", []):
+        return []
+    return [str(v) for v in dict.fromkeys(df["series_id"].tolist()) if v is not None]
+
+
+def _variable_bindings(gfit: Any) -> tuple[Any, ...]:
+    """Equation symbols bound to the axes of the group they were fitted on.
+
+    The bridge keeps the ``SymbolicModel`` on the model class, so the feature
+    aliases and the observation symbol come from the same declaration the
+    least-squares path reads — there is no second convention here.
+    """
+    from ...analysis.bindings import bindings_for
+    from ...analysis.fit_resolved import feature_binding, output_key
+
+    symbolic = getattr(type(gfit.model), "symbolic_model", None)
+    if symbolic is None:
+        return ()
+    axes = dict(getattr(gfit.group, "axes", {}) or {})
+    try:
+        columns = feature_binding(symbolic, axes)
+    except Exception:
+        columns = {}
+    return bindings_for(
+        symbolic,
+        feature_columns=columns,
+        axes=axes,
+        output_column=output_key(symbolic, axes) if axes else None,
+    )
+
+
 def _fitted_quantity(model: Any):
     from fairfluids.core.lib import QuantityKind
 
@@ -104,14 +165,17 @@ def _group_fit_to_fitted_model(
     coverage_probability: float,
     point_estimate: PointEstimate,
     include_model_sigma: bool,
+    posterior_identifier: Optional[str] = None,
 ) -> Any:
-    """Convert a single :class:`GroupFit` into a v3.2 ``FittedModel``."""
+    """Convert a single :class:`GroupFit` into a v3.3 ``FittedModel``."""
     from fairfluids.core.lib import (
         Domain,
         EvaluationType,
+        ExternalReference,
         FittedModel,
         KeyValue,
         OperationType,
+        ReferenceType,
         Uncertainty,
         UncertaintyType,
     )
@@ -119,6 +183,7 @@ def _group_fit_to_fitted_model(
         FittedParameter as LibFittedParameter,
     )
 
+    from ..bindings import to_model_variables
     from ..regression.result import _slug
 
     model = gfit.model
@@ -130,6 +195,7 @@ def _group_fit_to_fitted_model(
 
     lower_q = 0.5 * (1.0 - coverage_probability)
     upper_q = 1.0 - lower_q
+    series_id = _series_id(gfit.group)
 
     parameters: list[Any] = []
     for name in param_sites:
@@ -155,6 +221,11 @@ def _group_fit_to_fitted_model(
                 value=value,
                 uncertainty=uncertainty,
                 distribution="empirical_posterior",
+                # D12: a per-series fit's parameters belong to that series.
+                # Stating it here is what lets a reader group parameters
+                # without decoding ``group_label``; a pooled fit leaves it
+                # unset and lists its series on the model instead.
+                appliesToSeries=series_id,
             )
         )
 
@@ -199,12 +270,27 @@ def _group_fit_to_fitted_model(
     if source_doi:
         desc_bits.append(f"source_doi={source_doi}")
 
+    external: list[Any] = []
+    if posterior_identifier:
+        external.append(
+            ExternalReference(
+                referenceID="posterior",
+                type=ReferenceType.POSTERIOR_SAMPLES,
+                identifier=posterior_identifier,
+                description=(
+                    "ArviZ InferenceData (netCDF) holding the posterior draws "
+                    "this fit summarises"
+                ),
+            )
+        )
+
     return FittedModel(
         # Provisional: made document-unique by assign_model_ids after routing.
         modelID=_slug(gfit.model_name, fallback="fit"),
         name=gfit.model_name,
         modelEquation=_model_equation(model),
         fittedQuantity=_fitted_quantity(model),
+        variable=to_model_variables(_variable_bindings(gfit)),
         operationType=OperationType.BAYESIAN_INFERENCE,
         parameter=parameters,
         covariance=covariance,
@@ -213,9 +299,53 @@ def _group_fit_to_fitted_model(
         qualityMetric=quality,
         nPoints=gfit.group.n_points,
         sourceDatapoint=_source_datapoints(gfit.group),
+        sourceSeries=_source_series(gfit.group),
+        externalReference=external,
         software="fairfluids.analysis.bayesian (NumPyro)",
         description="; ".join(desc_bits),
     )
+
+
+def save_posterior_samples(
+    fit: "BayesianFit",
+    directory: str | Path,
+    *,
+    overwrite: bool = False,
+) -> dict[tuple[str, tuple[Any, ...]], str]:
+    """Write every fit's posterior draws to netCDF; return their locations.
+
+    A ``FittedModel`` reports a point estimate and a credible interval, which
+    is a Gaussian summary of a posterior and does not reproduce it. Pass the
+    returned mapping to :func:`fit_to_fitted_models` and each written fit
+    points at its own draws as a ``POSTERIOR_SAMPLES`` ``externalReference``
+    (v3.3 D12).
+
+    The key is ``(model_name, group_id)``, the same key ``BayesianFit.fits``
+    uses. Existing files are kept unless ``overwrite`` is set, so re-running a
+    writeback does not silently replace draws from another run.
+    """
+    out = Path(directory)
+    out.mkdir(parents=True, exist_ok=True)
+    locations: dict[tuple[str, tuple[Any, ...]], str] = {}
+    for key, gfit in fit.fits.items():
+        model_name, group_id = key
+        stem = "__".join(
+            [_slug_for_file(model_name)]
+            + [_slug_for_file(str(part)) for part in group_id]
+        )
+        path = out / f"{stem}.nc"
+        if path.exists() and not overwrite:
+            locations[key] = str(path)
+            continue
+        gfit.inference_data.to_netcdf(str(path))
+        locations[key] = str(path)
+    return locations
+
+
+def _slug_for_file(text: str) -> str:
+    from ..regression.result import _slug
+
+    return _slug(text, fallback="x")
 
 
 def fit_to_fitted_models(
@@ -224,16 +354,25 @@ def fit_to_fitted_models(
     coverage_probability: float = 0.95,
     point_estimate: PointEstimate = "median",
     include_model_sigma: bool = True,
+    posterior_samples: Optional[Mapping[tuple[str, tuple[Any, ...]], str]] = None,
 ) -> list[Any]:
-    """Map every ``(model, group)`` fit onto a ``core.lib.FittedModel``."""
+    """Map every ``(model, group)`` fit onto a ``core.lib.FittedModel``.
+
+    ``posterior_samples`` is what :func:`save_posterior_samples` returns (or
+    any mapping from ``(model_name, group_id)`` to a resolvable location — a
+    path, URL or DOI); each fit that appears in it gains a
+    ``POSTERIOR_SAMPLES`` reference.
+    """
+    locations = posterior_samples or {}
     return [
         _group_fit_to_fitted_model(
             gfit,
             coverage_probability=coverage_probability,
             point_estimate=point_estimate,
             include_model_sigma=include_model_sigma,
+            posterior_identifier=locations.get(key),
         )
-        for gfit in fit.fits.values()
+        for key, gfit in fit.fits.items()
     ]
 
 

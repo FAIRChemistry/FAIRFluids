@@ -20,6 +20,8 @@ from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 import pandas as pd
 
+from ..bindings import VariableBinding, bindings_for, to_model_variables
+
 if TYPE_CHECKING:
     from .spec import RegressionModelSpec
 
@@ -79,6 +81,12 @@ class FitResult:
     # order) — enables correlation-aware uncertainty bands. ``None`` if unavailable.
     covariance: Optional[tuple[tuple[float, ...], ...]] = None
     covariance_params: tuple[str, ...] = ()
+    # The equation's symbols and the axes they were fitted on (v3.3 D12).
+    # Empty when the fit did not come through the resolver, in which case the
+    # writer emits what the model itself knows and no axis binding.
+    variable_bindings: tuple["VariableBinding", ...] = field(default_factory=tuple)
+    # The series this fit belongs to; a pooled fit lists all of them.
+    source_series: tuple[str, ...] = field(default_factory=tuple)
 
     def value(self, name: str) -> Optional[float]:
         param = self.parameters.get(name)
@@ -531,6 +539,14 @@ def _result_to_fitted_model(
             for b in cov_names:
                 covariance.append(float(result.covariance[pos[a]][pos[b]]))
 
+    # D12: bind the equation's symbols, so the fit evaluates from the document
+    # alone. A fit that did not come through the resolver has no axes to bind
+    # to; fall back to what the model declares about its own symbols.
+    bindings = result.variable_bindings
+    if not bindings and spec is not None:
+        bindings = _bindings_from_spec(result, spec)
+    variables = to_model_variables(bindings) if bindings else []
+
     return FittedModel(
         # Provisional: document-unique ids are settled by assign_model_ids once
         # the fit has been routed to a document.
@@ -538,6 +554,7 @@ def _result_to_fitted_model(
         name=result.model_name,
         modelEquation=equation,
         fittedQuantity=_quantity_kind(observation),
+        variable=variables,
         operationType=operation_type,
         parameter=parameters,
         covariance=covariance,
@@ -546,9 +563,27 @@ def _result_to_fitted_model(
         qualityMetric=quality,
         nPoints=result.n_points,
         sourceDatapoint=list(result.measurement_ids),
+        sourceSeries=list(result.source_series),
         software="fairfluids.analysis",
         description=description,
     )
+
+
+def _bindings_from_spec(result: "FitResult", spec: Any) -> tuple[VariableBinding, ...]:
+    """Symbol bindings for a fit that never saw a resolved axis.
+
+    The regression models are single-feature in temperature, which the spec
+    states as ``observation``/``property`` but not as symbols. Reading them off
+    the symbolic model keeps the one declaration (``metadata.feature_aliases``,
+    ``metadata.observation_symbol``) as the source for both paths.
+    """
+    try:
+        from ..models.registry import get_model
+
+        model = get_model(result.model_name)
+    except Exception:
+        return ()
+    return bindings_for(model, feature_columns={}, axes={})
 
 
 def _student_t_coverage_factor(

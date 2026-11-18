@@ -38,6 +38,7 @@ from .models.model import SymbolicModel
 from .models.registry import get_model as _get_symbolic_model
 from .regression.bridge import build_spec
 from .regression.result import FitResult, FittedParameter, GroupKey, ParameterStack
+from .bindings import bindings_for
 from .resolve import Axis, ResolvedDataset
 
 ModelLike = Union[str, SymbolicModel]
@@ -75,7 +76,7 @@ def feature_binding(
     return binding
 
 
-def _output_key(model: SymbolicModel, axes: Mapping[str, Axis]) -> Optional[str]:
+def output_key(model: SymbolicModel, axes: Mapping[str, Axis]) -> Optional[str]:
     for key, ax in axes.items():
         if ax.role == "output" and ax.quantity == model.property:
             return key
@@ -106,12 +107,13 @@ def _fit_points(
     compounds: tuple[str, ...],
     fixed: Mapping[str, float],
     min_points: Optional[int],
+    series_ids: tuple[str, ...] = (),
 ) -> Optional[FitResult]:
     """Fit ``model`` to one block of points; returns a FitResult or ``None``."""
     binding = feature_binding(model, axes)
     if any(v is None for v in binding.values()):
         return None
-    out_key = _output_key(model, axes)
+    out_key = output_key(model, axes)
     if out_key is None or out_key not in df.columns:
         return None
 
@@ -166,6 +168,12 @@ def _fit_points(
         spec=spec,
         covariance=covariance,
         covariance_params=covariance_params,
+        # D12: the axes the symbols were fitted on travel with the result, so
+        # the FittedModel writer does not have to guess them back.
+        variable_bindings=bindings_for(
+            model, feature_columns=binding, axes=axes, output_column=out_key
+        ),
+        source_series=series_ids,
     )
 
 
@@ -212,6 +220,7 @@ def fit_resolved(
                 model, spec, s.points, s.axes,
                 source_doi=s.source_doi, compounds=s.compounds, fixed=s.fixed,
                 min_points=min_points,
+                series_ids=(s.series_id,) if s.series_id else (),
             )
             if r is not None:
                 results.append(r)
@@ -228,10 +237,15 @@ def fit_resolved(
             model, spec, df, axes,
             source_doi=source, compounds=compounds, fixed={},  # composition varies -> no fixed
             min_points=min_points,
+            # A pooled fit belongs to every series it consumed, so it names
+            # them all rather than inventing a group label for the set.
+            series_ids=tuple(
+                s.series_id for s in resolved.series if s.series_id
+            ),
         )
         return ParameterStack(results=[r] if r is not None else [])
 
     raise ValueError(f"per must be 'series' or 'pooled', got {per!r}.")
 
 
-__all__ = ["fit_resolved", "feature_binding"]
+__all__ = ["fit_resolved", "feature_binding", "output_key"]

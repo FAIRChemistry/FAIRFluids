@@ -130,6 +130,21 @@ class SymbolicModel:
         return tuple(sorted(self.constants))
 
     @property
+    def observation_symbol(self) -> str:
+        """The symbol the model's output goes by in its written equation.
+
+        ``expr`` *is* the property, so the output symbol never appears among
+        the free symbols: the equation lives in ``description`` as
+        ``ln(eta) = ...``, and a document that binds its symbols to axes
+        (v3.3 D12) has to name that left-hand side. Declared under
+        ``metadata["observation_symbol"]``; the property name is the fallback,
+        since inventing a symbol would be a guess about notation.
+        """
+        meta = self.metadata if isinstance(self.metadata, Mapping) else {}
+        symbol = meta.get("observation_symbol")
+        return str(symbol) if symbol else self.property
+
+    @property
     def arg_order(self) -> tuple[str, ...]:
         """Canonical positional order used by every compiled kernel.
 
