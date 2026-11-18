@@ -5,8 +5,10 @@ lands; it is CI-friendly (exit code 0 = all good, 1 = problems).
 
 Checks
 ------
-* every ``_UNIT_LOCAL`` target is a ``qudt:Unit`` whose ``qudt:ucumCode`` set
-  contains the UCUM code we key it by (so ingest ``ucumCode`` == QUDT's);
+* every unit IRI the registry (:mod:`fairfluids.core.units`) hands out for
+  the SI reference units and for its hand-curated parts — the spelling
+  equivalences and the IRI overrides — is a ``qudt:Unit`` whose
+  ``qudt:ucumCode`` set contains the spelling the IRI was looked up by;
 * every ``_QUANTITYKIND_LOCAL`` target is a real ``qudt:QuantityKind``.
 
 The QUDT Turtle files (~4 MB) are downloaded once and cached under
@@ -29,6 +31,8 @@ import urllib.request
 from pathlib import Path
 
 from rdflib import RDF, Graph, URIRef
+
+from fairfluids.core import units as _units
 
 from . import qudt
 
@@ -78,15 +82,29 @@ def _load(path: Path) -> Graph:
 # ---------------------------------------------------------------------------
 
 
+def _curated_units() -> dict[str, str]:
+    """UCUM code -> local name, for the units the registry curates by hand."""
+    codes = set(_units.SI_UNIT.values()) | set(_units.SPELLINGS) | set(_units._IRI_OVERRIDES)
+    out: dict[str, str] = {}
+    for code in codes:
+        curie = _units.qudt_iri(code)
+        if curie is not None:
+            out[code] = curie.split(":", 1)[1]
+    return out
+
+
 def check_units(graph: Graph) -> list[str]:
     problems: list[str] = []
-    for ucum, local in sorted(qudt._UNIT_LOCAL.items()):
+    for ucum, local in sorted(_curated_units().items()):
         iri = URIRef(UNIT_NS + local)
         if not any(graph.triples((iri, None, None))):
             problems.append(f"unit  {ucum!r:14} -> unit:{local}: IRI absent in QUDT")
             continue
+        if ucum in _units._IRI_OVERRIDES:
+            continue  # a deliberate choice of individual, not a ucumCode lookup
+        spelling = _units.SPELLINGS.get(ucum, ucum)
         codes = {str(o) for o in graph.objects(iri, _UCUM_CODE)}
-        if codes and ucum not in codes:
+        if codes and spelling not in codes:
             problems.append(
                 f"unit  {ucum!r:14} -> unit:{local}: ucumCode mismatch (QUDT {sorted(codes)})"
             )
@@ -127,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     unit_problems = check_units(unit_g)
     qk_problems = check_quantitykinds(qk_g)
 
-    n_units = len(qudt._UNIT_LOCAL)
+    n_units = len(_curated_units())
     n_qk = len(qudt._QUANTITYKIND_LOCAL)
     print(f"\nUNITS       : {n_units - len(unit_problems)}/{n_units} verified")
     print(f"QUANTITYKINDS: {n_qk - len(qk_problems)}/{n_qk} verified")

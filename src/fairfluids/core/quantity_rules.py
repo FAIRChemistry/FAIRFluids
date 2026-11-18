@@ -1,36 +1,47 @@
-"""Single source of truth: the ``appliesTo`` obligation per ``QuantityKind``.
+"""Single source of truth: what each ``QuantityKind`` is, one row per kind.
 
-``Dimension.appliesTo`` / ``Condition.appliesTo`` names the compound a
-*component-specific* quantity refers to. Whether that reference is REQUIRED,
-OPTIONAL or FORBIDDEN is a fixed property of the ``QuantityKind`` — documented
-in ``specifications/model3.3.md`` (§ QuantityKind) but *not* machine-readable
-there, because md-models enum members carry no comments. It lives here so that
-both the ingest producer (:mod:`ingest.thermoml.vocab`) and the semantic
-validator (rule ``SS002``) read one table and cannot drift.
+``core.lib.QuantityKind`` is generated from ``specifications/model3.3.md``, and
+md-models enum members carry no attributes. Everything the code needs to know
+*about* a quantity therefore lives in :data:`RULES` — one row for every member,
+read by the ingest producers and by the validator alike, so they cannot drift:
 
-Rules (model3.3.md § QuantityKind). The obligation keys on the quantity
-alone — since v3.3 explicitly independent of the input/output side (D4):
+* **appliesTo** (rule SS002) — whether ``Dimension.appliesTo`` /
+  ``Condition.appliesTo`` must, may or must not name a compound. Since v3.3 it
+  keys on the quantity alone, independent of the input/output side (D4).
+* **group** (SS006/SS007) — the typical role: state variable, property, or
+  measurement parameter. Advisory, except that measurement parameters are only
+  valid as input dimensions or dimension-bound conditions.
+* **molar** (SS008) — whether the value depends on what "one mole" is, so a
+  ``Dimension.molarBasis`` (pseudo-component basis) is meaningful.
+* **reference** (R3.6) — the reference state a writer may assume for a
+  quantity that is undefined without one; ``None`` when none is required.
 
-* Quantities that name **one component** → REQUIRED:
-  mole/mass/volume fraction, molality, molarity, molar/mass concentration,
-  partial pressure, ``activity_coefficient``, ``self_diffusion_coefficient``.
-* **Global** quantities → FORBIDDEN: temperature, pressure, water content
-  (mass/mole), water activity, the measurement parameters (wavelength,
-  frequency, shear rate), and every property not listed above.
-* ``diffusion_coefficient`` optionally names the diffusing species (OPTIONAL).
+The table is complete by construction: ``tests/test_quantity_rules.py`` fails
+for a QuantityKind without a row, so a new kind gets a decision, not a silent
+default. A string that is *not* a QuantityKind (a foreign document's typo)
+still gets the safe defaults: appliesTo FORBIDDEN, no group.
 
-v3.3 also centralises here: the advisory vocabulary groups
-(:func:`quantity_group` — state / property / measurement parameter, consumed
-by SS006/SS007) and the molar-basis allowlist (:func:`may_carry_molar_basis`,
-consumed by SS008).
+Decisions recorded in the table (model3.3.md § QuantityKind):
 
-Everything not listed as REQUIRED or OPTIONAL is FORBIDDEN by default — an
-unrecognised quantity is treated as global, so a stray ``appliesTo`` is flagged
-rather than silently allowed.
+* REQUIRED appliesTo — the composition measures, partial pressure, and the
+  output properties that are one component's (activity, activity and fugacity
+  coefficient, self-diffusion, partial molar quantities: ThermoML names their
+  component on the property itself).
+* OPTIONAL — the diffusing species of a diffusion coefficient; the solute of
+  a solution/dilution/mixing enthalpy, of a Henry or Ostwald coefficient and of
+  a molar conductivity (sources leave it out often enough that REQUIRED would
+  make honest documents invalid); the apparent molar quantities, for which
+  ThermoML names the *solvent* and leaves the solute implied (22 invalid
+  dimensions in one corpus file under REQUIRED).
+* reference — excess quantities to the ideal mixture, apparent molar ones to
+  the pure solvent. Not the process quantities: a transition or reaction
+  enthalpy is referenced to the process, which v3.3 cannot state, so it
+  requires none rather than being given a wrong one.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, Union
 
@@ -43,150 +54,6 @@ class AppliesTo(Enum):
     FORBIDDEN = "forbidden"
     REQUIRED = "required"
     OPTIONAL = "optional"
-
-
-# Component-specific quantities: an ``appliesTo`` compound is mandatory.
-_REQUIRED: frozenset[QuantityKind] = frozenset(
-    {
-        # State / input axes that name one component.
-        QuantityKind.MOLE_FRACTION,
-        QuantityKind.MASS_FRACTION,
-        QuantityKind.VOLUME_FRACTION,
-        QuantityKind.MOLALITY,
-        QuantityKind.MOLARITY,
-        QuantityKind.MOLAR_CONCENTRATION,
-        QuantityKind.MASS_CONCENTRATION,
-        QuantityKind.PARTIAL_PRESSURE,
-        # Component-specific composition measures that are not simplex
-        # fractions (v3.3.2): the denominator is the solvent or the solution.
-        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
-        QuantityKind.MASS_RATIO_SOLUTE_SOLVENT,
-        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
-        # Output properties that name one component.
-        QuantityKind.ACTIVITY_COEFFICIENT,
-        QuantityKind.SELF_DIFFUSION_COEFFICIENT,
-        QuantityKind.ACTIVITY,
-        QuantityKind.FUGACITY_COEFFICIENT,
-        # One component's contribution to a mixture property (v3.3.2).
-        # Partial molar quantities only: in the reference corpus ThermoML names
-        # their component on the property itself, while for the apparent molar
-        # quantities it names the *solvent* instead (`Property/Solvent/RegNum`)
-        # and leaves the solute implied — see _OPTIONAL.
-        QuantityKind.PARTIAL_MOLAR_VOLUME,
-        QuantityKind.PARTIAL_MOLAR_ENTHALPY,
-    }
-)
-
-# Optional: the reference may name the relevant species but need not.
-_OPTIONAL: frozenset[QuantityKind] = frozenset(
-    {
-        QuantityKind.DIFFUSION_COEFFICIENT,
-        # The solute whose dissolution, dilution or mixing was measured.
-        # ThermoML rarely tags it; a hand-authored document can.
-        QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
-        QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
-        QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
-        # The solute whose solubility or conductivity was measured. Sources
-        # report these without naming it often enough that REQUIRED would
-        # make honest documents invalid.
-        QuantityKind.HENRY_CONSTANT_MOLE_FRACTION,
-        QuantityKind.HENRY_CONSTANT_MOLALITY,
-        QuantityKind.HENRY_CONSTANT_CONCENTRATION,
-        QuantityKind.OSTWALD_COEFFICIENT,
-        QuantityKind.MOLAR_CONDUCTIVITY,
-        # An apparent molar quantity is the solute's, and the solute is what
-        # the source leaves implied: of the 836 corpus files carrying these
-        # quantities, one names only the solvent, and REQUIRED would make the
-        # ingest emit 22 invalid dimensions for it. The composition axes still
-        # name the solute, so the information is in the document either way.
-        QuantityKind.APPARENT_MOLAR_VOLUME,
-        QuantityKind.APPARENT_MOLAR_ENTHALPY,
-        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
-    }
-)
-
-
-# Quantities whose value is undefined without a declared reference state (R3.6):
-# excess / relative / apparent quantities. Extend as such quantities are added.
-_REQUIRES_REFERENCE_STATE: frozenset[QuantityKind] = frozenset(
-    {
-        QuantityKind.EXCESS_MOLAR_VOLUME,
-        QuantityKind.EXCESS_MOLAR_ENTHALPY,
-        QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
-        QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
-        # An apparent molar quantity assigns the mixture's whole departure
-        # from the pure solvent to the solute; without that solvent stated,
-        # the number means nothing. A *partial* molar quantity is a
-        # derivative at composition and needs no reference.
-        QuantityKind.APPARENT_MOLAR_VOLUME,
-        QuantityKind.APPARENT_MOLAR_ENTHALPY,
-        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
-    }
-)
-
-# The reference each of them is stated against. Two conventions share one
-# rule, so the writer cannot pick the wrong one: the excess quantities are
-# referenced to the ideal mixture, the apparent molar quantities to the pure
-# solvent. A writer with better knowledge may of course state its own.
-_DEFAULT_REFERENCE_STATE: dict[QuantityKind, str] = {
-    QuantityKind.EXCESS_MOLAR_VOLUME: "ideal mixture",
-    QuantityKind.EXCESS_MOLAR_ENTHALPY: "ideal mixture",
-    QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY: "ideal mixture",
-    QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY: "ideal mixture",
-    QuantityKind.APPARENT_MOLAR_VOLUME: "pure solvent",
-    QuantityKind.APPARENT_MOLAR_ENTHALPY: "pure solvent",
-    QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY: "pure solvent",
-}
-# Not the process quantities: a transition, reaction or dissolution enthalpy
-# is referenced to the process, not to the ideal mixture, and v3.3.1 cannot
-# state which process it was (model3.3.md § QuantityKind). Stamping them with
-# the excess quantities' "ideal mixture" default would assert the wrong one.
-
-
-def _coerce(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityKind]:
-    """Accept a ``QuantityKind``, its serialized string value, or ``None``."""
-    if isinstance(quantity, QuantityKind):
-        return quantity
-    if isinstance(quantity, str):
-        try:
-            return QuantityKind(quantity)
-        except ValueError:
-            return None
-    return None
-
-
-def applies_to_rule(quantity: Union[QuantityKind, str, None]) -> AppliesTo:
-    """Classify the ``appliesTo`` obligation of *quantity*.
-
-    Accepts an enum member, its string value (as it appears in a serialized
-    document), or ``None``. Unknown or ``None`` inputs default to FORBIDDEN.
-    """
-    q = _coerce(quantity)
-    if q in _REQUIRED:
-        return AppliesTo.REQUIRED
-    if q in _OPTIONAL:
-        return AppliesTo.OPTIONAL
-    return AppliesTo.FORBIDDEN
-
-
-def requires_applies_to(quantity: Union[QuantityKind, str, None]) -> bool:
-    """True iff *quantity* REQUIRES an ``appliesTo`` reference."""
-    return applies_to_rule(quantity) is AppliesTo.REQUIRED
-
-
-def forbids_applies_to(quantity: Union[QuantityKind, str, None]) -> bool:
-    """True iff *quantity* FORBIDS an ``appliesTo`` reference."""
-    return applies_to_rule(quantity) is AppliesTo.FORBIDDEN
-
-
-def requires_reference_state(quantity: Union[QuantityKind, str, None]) -> bool:
-    """True iff *quantity* is undefined without a reference state (R3.6)."""
-    return _coerce(quantity) in _REQUIRES_REFERENCE_STATE
-
-
-# ---------------------------------------------------------------------------
-# v3.3: quantity groups (advisory roles) and molar-basis eligibility
-# ---------------------------------------------------------------------------
 
 
 class QuantityGroup(Enum):
@@ -204,116 +71,191 @@ class QuantityGroup(Enum):
     MEASUREMENT_PARAMETER = "measurement_parameter"
 
 
-_STATE: frozenset[QuantityKind] = frozenset(
-    {
-        QuantityKind.TEMPERATURE,
-        QuantityKind.PRESSURE,
-        QuantityKind.MOLE_FRACTION,
-        QuantityKind.MASS_FRACTION,
-        QuantityKind.VOLUME_FRACTION,
-        QuantityKind.MOLALITY,
-        QuantityKind.MOLARITY,
-        QuantityKind.MOLAR_CONCENTRATION,
-        QuantityKind.MASS_CONCENTRATION,
-        QuantityKind.WATER_CONTENT_MASS,
-        QuantityKind.WATER_CONTENT_MOLE,
-        QuantityKind.WATER_ACTIVITY,
-        QuantityKind.PARTIAL_PRESSURE,
-        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
-        QuantityKind.MASS_RATIO_SOLUTE_SOLVENT,
-        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
-    }
-)
+@dataclass(frozen=True)
+class _Rule:
+    applies_to: AppliesTo
+    group: QuantityGroup
+    molar: bool
+    reference: Optional[str]
 
-_MEASUREMENT_PARAMETERS: frozenset[QuantityKind] = frozenset(
-    {
-        QuantityKind.WAVELENGTH,
-        QuantityKind.FREQUENCY,
-        QuantityKind.SHEAR_RATE,
-    }
-)
 
-# Quantities whose numeric value depends on what "one mole" means, and which
-# may therefore carry a ``Dimension.molarBasis`` (pseudo-component basis).
-_MOLAR_QUANTITIES: frozenset[QuantityKind] = frozenset(
-    {
-        QuantityKind.MOLE_FRACTION,
-        QuantityKind.MOLALITY,
-        QuantityKind.MOLARITY,
-        QuantityKind.MOLAR_CONCENTRATION,
-        QuantityKind.WATER_CONTENT_MOLE,
-        QuantityKind.MOLAR_VOLUME,
-        QuantityKind.MOLAR_HEAT_CAPACITY,
-        QuantityKind.MOLAR_ENTHALPY,
-        QuantityKind.MOLAR_ENTROPY,
-        QuantityKind.MOLAR_GIBBS_ENERGY,
-        QuantityKind.EXCESS_MOLAR_VOLUME,
-        QuantityKind.EXCESS_MOLAR_ENTHALPY,
-        QuantityKind.EXCESS_MOLAR_GIBBS_ENERGY,
-        QuantityKind.EXCESS_MOLAR_HEAT_CAPACITY,
-        # Per-mole of what? A process quantity of a pseudo-component mixture
-        # needs the basis as much as the state function does.
-        QuantityKind.MOLAR_ENTHALPY_OF_TRANSITION,
-        QuantityKind.MOLAR_ENTHALPY_OF_VAPORIZATION,
-        QuantityKind.MOLAR_ENTHALPY_OF_SOLUTION,
-        QuantityKind.MOLAR_ENTHALPY_OF_DILUTION,
-        QuantityKind.MOLAR_ENTHALPY_OF_MIXING,
-        QuantityKind.MOLAR_ENTHALPY_OF_REACTION,
-        QuantityKind.MOLAR_ENTROPY_OF_REACTION,
-        QuantityKind.MOLAR_GIBBS_ENERGY_OF_REACTION,
-        QuantityKind.ACTIVITY_COEFFICIENT,
-        QuantityKind.OSMOTIC_COEFFICIENT,
-        # v3.3.2: everything else whose value is per mole.
-        QuantityKind.MOLAR_INTERNAL_ENERGY_OF_REACTION,
-        QuantityKind.AMOUNT_RATIO_SOLUTE_SOLVENT,
-        QuantityKind.SOLUTE_AMOUNT_PER_SOLUTION_MASS,
-        QuantityKind.AMOUNT_DENSITY,
-        QuantityKind.MOLAR_CONDUCTIVITY,
-        QuantityKind.MOLAR_ENTHALPY_FUNCTION,
-        QuantityKind.SECOND_VIRIAL_COEFFICIENT,
-        QuantityKind.THIRD_VIRIAL_COEFFICIENT,
-        QuantityKind.HENRY_CONSTANT_MOLALITY,
-        QuantityKind.HENRY_CONSTANT_CONCENTRATION,
-        QuantityKind.APPARENT_MOLAR_VOLUME,
-        QuantityKind.APPARENT_MOLAR_ENTHALPY,
-        QuantityKind.APPARENT_MOLAR_HEAT_CAPACITY,
-        QuantityKind.PARTIAL_MOLAR_VOLUME,
-        QuantityKind.PARTIAL_MOLAR_ENTHALPY,
-    }
+REQ, OPT, ___ = AppliesTo.REQUIRED, AppliesTo.OPTIONAL, AppliesTo.FORBIDDEN
+STATE, PROP, PARAM = (
+    QuantityGroup.STATE,
+    QuantityGroup.PROPERTY,
+    QuantityGroup.MEASUREMENT_PARAMETER,
 )
+Q = QuantityKind
+
+#: One row per QuantityKind: appliesTo, group, molar basis, reference state.
+RULES: dict[QuantityKind, _Rule] = {
+    Q.ACTIVITY:                              _Rule(REQ, PROP,  molar=False, reference=None),
+    Q.ACTIVITY_COEFFICIENT:                  _Rule(REQ, PROP,  molar=True,  reference=None),
+    Q.AMOUNT_DENSITY:                        _Rule(___, PROP,  molar=True,  reference=None),
+    Q.AMOUNT_RATIO_SOLUTE_SOLVENT:           _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.APPARENT_MOLAR_ENTHALPY:               _Rule(OPT, PROP,  molar=True,  reference="pure solvent"),
+    Q.APPARENT_MOLAR_HEAT_CAPACITY:          _Rule(OPT, PROP,  molar=True,  reference="pure solvent"),
+    Q.APPARENT_MOLAR_VOLUME:                 _Rule(OPT, PROP,  molar=True,  reference="pure solvent"),
+    Q.BOILING_POINT:                         _Rule(___, PROP,  molar=False, reference=None),
+    Q.COMPRESSIBILITY_FACTOR:                _Rule(___, PROP,  molar=False, reference=None),
+    Q.DENSITY:                               _Rule(___, PROP,  molar=False, reference=None),
+    Q.DIFFUSION_COEFFICIENT:                 _Rule(OPT, PROP,  molar=False, reference=None),
+    Q.ELECTRICAL_CONDUCTIVITY:               _Rule(___, PROP,  molar=False, reference=None),
+    Q.EQUILIBRIUM_CONSTANT_MOLE_FRACTION:    _Rule(___, PROP,  molar=False, reference=None),
+    Q.EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE: _Rule(___, PROP,  molar=False, reference=None),
+    Q.ET30:                                  _Rule(___, PROP,  molar=False, reference=None),
+    Q.EUTECTIC_TEMPERATURE:                  _Rule(___, PROP,  molar=False, reference=None),
+    Q.EXCESS_MOLAR_ENTHALPY:                 _Rule(___, PROP,  molar=True,  reference="ideal mixture"),
+    Q.EXCESS_MOLAR_GIBBS_ENERGY:             _Rule(___, PROP,  molar=True,  reference="ideal mixture"),
+    Q.EXCESS_MOLAR_HEAT_CAPACITY:            _Rule(___, PROP,  molar=True,  reference="ideal mixture"),
+    Q.EXCESS_MOLAR_VOLUME:                   _Rule(___, PROP,  molar=True,  reference="ideal mixture"),
+    Q.FREQUENCY:                             _Rule(___, PARAM, molar=False, reference=None),
+    Q.FUGACITY_COEFFICIENT:                  _Rule(REQ, PROP,  molar=False, reference=None),
+    Q.GLASS_TRANSITION_TEMPERATURE:          _Rule(___, PROP,  molar=False, reference=None),
+    Q.HENRY_CONSTANT_CONCENTRATION:          _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.HENRY_CONSTANT_MOLALITY:               _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.HENRY_CONSTANT_MOLE_FRACTION:          _Rule(OPT, PROP,  molar=False, reference=None),
+    Q.INTERFACIAL_TENSION:                   _Rule(___, PROP,  molar=False, reference=None),
+    Q.ISOBARIC_EXPANSION_COEFFICIENT:        _Rule(___, PROP,  molar=False, reference=None),
+    Q.ISOTHERMAL_COMPRESSIBILITY:            _Rule(___, PROP,  molar=False, reference=None),
+    Q.JOULE_THOMSON_COEFFICIENT:             _Rule(___, PROP,  molar=False, reference=None),
+    Q.KAMLET_TAFT_ALPHA:                     _Rule(___, PROP,  molar=False, reference=None),
+    Q.KAMLET_TAFT_BETA:                      _Rule(___, PROP,  molar=False, reference=None),
+    Q.KAMLET_TAFT_PI_STAR:                   _Rule(___, PROP,  molar=False, reference=None),
+    Q.KINEMATIC_VISCOSITY:                   _Rule(___, PROP,  molar=False, reference=None),
+    Q.MASS_CONCENTRATION:                    _Rule(REQ, STATE, molar=False, reference=None),
+    Q.MASS_FRACTION:                         _Rule(REQ, STATE, molar=False, reference=None),
+    Q.MASS_RATIO_SOLUTE_SOLVENT:             _Rule(REQ, STATE, molar=False, reference=None),
+    Q.MELTING_POINT:                         _Rule(___, PROP,  molar=False, reference=None),
+    Q.MOLALITY:                              _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.MOLAR_CONCENTRATION:                   _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.MOLAR_CONDUCTIVITY:                    _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY:                        _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_FUNCTION:               _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_DILUTION:            _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_MIXING:              _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_REACTION:            _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_SOLUTION:            _Rule(OPT, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_TRANSITION:          _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTHALPY_OF_VAPORIZATION:        _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTROPY:                         _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_ENTROPY_OF_REACTION:             _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_GIBBS_ENERGY:                    _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_GIBBS_ENERGY_OF_REACTION:        _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_HEAT_CAPACITY:                   _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_INTERNAL_ENERGY_OF_REACTION:     _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLAR_VOLUME:                          _Rule(___, PROP,  molar=True,  reference=None),
+    Q.MOLARITY:                              _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.MOLE_FRACTION:                         _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.OSMOTIC_COEFFICIENT:                   _Rule(___, PROP,  molar=True,  reference=None),
+    Q.OSTWALD_COEFFICIENT:                   _Rule(OPT, PROP,  molar=False, reference=None),
+    Q.PARTIAL_MOLAR_ENTHALPY:                _Rule(REQ, PROP,  molar=True,  reference=None),
+    Q.PARTIAL_MOLAR_VOLUME:                  _Rule(REQ, PROP,  molar=True,  reference=None),
+    Q.PARTIAL_PRESSURE:                      _Rule(REQ, STATE, molar=False, reference=None),
+    Q.PH:                                    _Rule(___, PROP,  molar=False, reference=None),
+    Q.PRESSURE:                              _Rule(___, STATE, molar=False, reference=None),
+    Q.REFRACTIVE_INDEX:                      _Rule(___, PROP,  molar=False, reference=None),
+    Q.RELATIVE_PERMITTIVITY:                 _Rule(___, PROP,  molar=False, reference=None),
+    Q.SECOND_VIRIAL_COEFFICIENT:             _Rule(___, PROP,  molar=True,  reference=None),
+    Q.SELF_DIFFUSION_COEFFICIENT:            _Rule(REQ, PROP,  molar=False, reference=None),
+    Q.SHEAR_RATE:                            _Rule(___, PARAM, molar=False, reference=None),
+    Q.SOLUTE_AMOUNT_PER_SOLUTION_MASS:       _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.SPECIFIC_HEAT_CAPACITY:                _Rule(___, PROP,  molar=False, reference=None),
+    Q.SPECIFIC_INTERNAL_ENERGY_OF_REACTION:  _Rule(___, PROP,  molar=False, reference=None),
+    Q.SPECIFIC_VOLUME:                       _Rule(___, PROP,  molar=False, reference=None),
+    Q.SPEED_OF_SOUND:                        _Rule(___, PROP,  molar=False, reference=None),
+    Q.SURFACE_TENSION:                       _Rule(___, PROP,  molar=False, reference=None),
+    Q.TEMPERATURE:                           _Rule(___, STATE, molar=False, reference=None),
+    Q.THERMAL_CONDUCTIVITY:                  _Rule(___, PROP,  molar=False, reference=None),
+    Q.THERMAL_DIFFUSIVITY:                   _Rule(___, PROP,  molar=False, reference=None),
+    Q.THERMAL_PRESSURE_COEFFICIENT:          _Rule(___, PROP,  molar=False, reference=None),
+    Q.THERMODYNAMIC_EQUILIBRIUM_CONSTANT:    _Rule(___, PROP,  molar=False, reference=None),
+    Q.THIRD_VIRIAL_COEFFICIENT:              _Rule(___, PROP,  molar=True,  reference=None),
+    Q.VAPOR_PRESSURE:                        _Rule(___, PROP,  molar=False, reference=None),
+    Q.VISCOSITY:                             _Rule(___, PROP,  molar=False, reference=None),
+    Q.VOLUME_FRACTION:                       _Rule(REQ, STATE, molar=False, reference=None),
+    Q.VOLUMETRIC_HEAT_CAPACITY:              _Rule(___, PROP,  molar=False, reference=None),
+    Q.WATER_ACTIVITY:                        _Rule(___, STATE, molar=False, reference=None),
+    Q.WATER_CONTENT_MASS:                    _Rule(___, STATE, molar=False, reference=None),
+    Q.WATER_CONTENT_MOLE:                    _Rule(___, STATE, molar=True,  reference=None),
+    Q.WAVELENGTH:                            _Rule(___, PARAM, molar=False, reference=None),
+}
+
+del REQ, OPT, ___, STATE, PROP, PARAM, Q
+
+
+def _coerce(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityKind]:
+    """Accept a ``QuantityKind``, its serialized string value, or ``None``."""
+    if isinstance(quantity, QuantityKind):
+        return quantity
+    if isinstance(quantity, str):
+        try:
+            return QuantityKind(quantity)
+        except ValueError:
+            return None
+    return None
+
+
+def _rule(quantity: Union[QuantityKind, str, None]) -> Optional[_Rule]:
+    q = _coerce(quantity)
+    if q is None:
+        return None
+    try:
+        return RULES[q]
+    except KeyError:
+        raise LookupError(
+            f"QuantityKind {q.value!r} has no row in core.quantity_rules.RULES; "
+            "add one (appliesTo, group, molar, reference) rather than letting it default"
+        ) from None
+
+
+def applies_to_rule(quantity: Union[QuantityKind, str, None]) -> AppliesTo:
+    """Classify the ``appliesTo`` obligation of *quantity*.
+
+    Accepts an enum member, its string value (as it appears in a serialized
+    document), or ``None``. A string that is no QuantityKind is FORBIDDEN.
+    """
+    rule = _rule(quantity)
+    return rule.applies_to if rule else AppliesTo.FORBIDDEN
+
+
+def requires_applies_to(quantity: Union[QuantityKind, str, None]) -> bool:
+    """True iff *quantity* REQUIRES an ``appliesTo`` reference."""
+    return applies_to_rule(quantity) is AppliesTo.REQUIRED
+
+
+def forbids_applies_to(quantity: Union[QuantityKind, str, None]) -> bool:
+    """True iff *quantity* FORBIDS an ``appliesTo`` reference."""
+    return applies_to_rule(quantity) is AppliesTo.FORBIDDEN
+
+
+def requires_reference_state(quantity: Union[QuantityKind, str, None]) -> bool:
+    """True iff *quantity* is undefined without a reference state (R3.6)."""
+    rule = _rule(quantity)
+    return bool(rule and rule.reference)
+
+
+def default_reference_state(quantity: Union[QuantityKind, str, None]) -> Optional[str]:
+    """The ``standardState`` a writer may assume for *quantity*, or ``None``."""
+    rule = _rule(quantity)
+    return rule.reference if rule else None
 
 
 def quantity_group(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityGroup]:
     """Classify *quantity* into its model3.3.md vocabulary group.
 
-    Unknown or ``None`` inputs return ``None`` (no judgement possible).
+    A string that is no QuantityKind, or ``None``, returns ``None``.
     """
-    q = _coerce(quantity)
-    if q is None:
-        return None
-    if q in _STATE:
-        return QuantityGroup.STATE
-    if q in _MEASUREMENT_PARAMETERS:
-        return QuantityGroup.MEASUREMENT_PARAMETER
-    return QuantityGroup.PROPERTY
+    rule = _rule(quantity)
+    return rule.group if rule else None
 
 
 def is_measurement_parameter(quantity: Union[QuantityKind, str, None]) -> bool:
     """True iff *quantity* is a measurement parameter (wavelength, …)."""
-    return _coerce(quantity) in _MEASUREMENT_PARAMETERS
+    return quantity_group(quantity) is QuantityGroup.MEASUREMENT_PARAMETER
 
 
 def may_carry_molar_basis(quantity: Union[QuantityKind, str, None]) -> bool:
     """True iff a ``molarBasis`` declaration is meaningful on *quantity*."""
-    return _coerce(quantity) in _MOLAR_QUANTITIES
-
-
-def default_reference_state(quantity: Union[QuantityKind, str, None]) -> Optional[str]:
-    """The ``standardState`` a writer may assume for *quantity*, or ``None``.
-
-    Only defined for quantities in :func:`requires_reference_state`, and not
-    for all of them: a process quantity (the enthalpy of a transition, a
-    reaction) is referenced to the process, which v3.3.2 cannot state, so it
-    requires no reference rather than being given a wrong one.
-    """
-    return _DEFAULT_REFERENCE_STATE.get(_coerce(quantity))
+    rule = _rule(quantity)
+    return bool(rule and rule.molar)

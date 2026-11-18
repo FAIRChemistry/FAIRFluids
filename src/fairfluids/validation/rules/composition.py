@@ -21,6 +21,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Iterator, Optional
 
+from fairfluids.core.lib import CompositionClosure, CompositionType
 from fairfluids.core.precision import rounding_budget
 from fairfluids.validation.index import Indexes
 from fairfluids.validation.model import Config, Issue, Severity, json_pointer
@@ -30,8 +31,8 @@ from fairfluids.validation.registry import rule
 # non-fraction measures (molality, molar/mass concentration, partial pressure)
 # do NOT close to 1 and are excluded. The quantity value doubles as the
 # CompositionType value ("mole_fraction" etc.).
-_FRACTIONS = frozenset({"mole_fraction", "mass_fraction", "volume_fraction"})
-_COMPLETE = {None, "complete"}
+_FRACTIONS = frozenset(t.value for t in CompositionType)
+_COMPLETE = {None, CompositionClosure.COMPLETE.value}
 
 
 def _num(value) -> Optional[float]:

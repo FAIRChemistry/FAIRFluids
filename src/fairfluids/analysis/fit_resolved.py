@@ -42,7 +42,6 @@ from .regression.result import FitResult, FittedParameter, GroupKey, ParameterSt
 from .resolve import Axis, ResolvedDataset
 
 ModelLike = Union[str, SymbolicModel]
-_FRACTIONS = frozenset({"mole_fraction", "mass_fraction", "volume_fraction"})
 
 
 def _as_model(model: ModelLike) -> SymbolicModel:

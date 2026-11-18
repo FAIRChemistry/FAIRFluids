@@ -28,6 +28,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any, Optional
 
+from fairfluids.core import units as _units
 from fairfluids.core.lib import QuantityKind
 
 # ---------------------------------------------------------------------------
@@ -99,52 +100,13 @@ APPROXIMATE: frozenset[str] = frozenset(
 )
 
 # ---------------------------------------------------------------------------
-# UCUM code -> QUDT unit local name
+# UCUM code -> QUDT unit: read from the one registry
 # ---------------------------------------------------------------------------
-
-_UNIT_LOCAL: dict[str, str] = {
-    # Units the ThermoML corpus needs that this hand list lacked. Each
-    # local name is read off the generated semantics/qudt_units.json, which
-    # verify_qudt checks against the QUDT vocabulary itself -- never
-    # guessed. QUDT spells two of them with negative exponents; both
-    # spellings are the same UCUM unit, and this table is keyed by the
-    # spelling the ingest emits.
-    "S.m2.mol-1": "S-M2-PER-MOL",
-    "kPa/K": "KiloPA-PER-K",
-    "J/g": "J-PER-GM",
-    "K": "K",
-    "Pa": "PA",
-    "kPa": "KiloPA",
-    "MPa": "MegaPA",
-    "bar": "BAR",
-    "Pa.s": "PA-SEC",
-    "mPa.s": "MilliPA-SEC",
-    "m2/s": "M2-PER-SEC",
-    "kg/m3": "KiloGM-PER-M3",
-    "g/cm3": "GM-PER-CentiM3",
-    "mol/kg": "MOL-PER-KiloGM",
-    "mol/L": "MOL-PER-L",
-    "mol/m3": "MOL-PER-M3",
-    "m3/mol": "M3-PER-MOL",
-    "cm3/mol": "CentiM3-PER-MOL",
-    "J/mol": "J-PER-MOL",
-    "kJ/mol": "KiloJ-PER-MOL",
-    "J.mol-1.K-1": "J-PER-MOL-K",
-    "J.kg-1.K-1": "J-PER-KiloGM-K",
-    "S/m": "S-PER-M",
-    "mS/cm": "MilliS-PER-CentiM",
-    "W.m-1.K-1": "W-PER-M-K",
-    "N/m": "N-PER-M",
-    "mN/m": "MilliN-PER-M",
-    "m/s": "M-PER-SEC",
-    "/K": "PER-K",
-    "/Pa": "PER-PA",
-    # note: 1/kPa (isothermal compressibility) has no QUDT unit individual, so
-    # the ingest still emits the valid UCUM code "/kPa" but it gets no QUDT @id.
-    "1": "UNITLESS",
-    "nm": "NanoM",
-    "MHz": "MegaHZ",
-}
+#
+# This module kept its own hand-written UCUM -> QUDT table, next to the
+# generated and verified semantics/qudt_units.json that nothing here read; the
+# two drifted (S.m2.mol-1 was verified in the generated table and still counted
+# as unmapped 154 times). The unit side now comes from core.units only.
 
 # ---------------------------------------------------------------------------
 # Value -> IRI resolvers (built once from the enum, so keys track lib.py)
@@ -168,10 +130,10 @@ def quantity_iri(quantity: str, *, expanded: bool = False) -> Optional[str]:
 
 def unit_iri(ucum_code: str, *, expanded: bool = False) -> Optional[str]:
     """QUDT IRI for a UCUM code (e.g. ``"Pa.s"``). ``None`` if unmapped."""
-    local = _UNIT_LOCAL.get(ucum_code)
-    if local is None:
+    curie = _units.qudt_iri(ucum_code)
+    if curie is None:
         return None
-    return (PREFIXES["unit"] + local) if expanded else f"unit:{local}"
+    return curie.replace("unit:", PREFIXES["unit"], 1) if expanded else curie
 
 
 # ---------------------------------------------------------------------------
@@ -308,8 +270,8 @@ def coverage(doc: dict) -> dict[str, Any]:
     return {
         "quantities_mapped": sorted(q for q in quantities if q in QUANTITY_TERMS),
         "quantities_unmapped": sorted(q for q in quantities if q not in QUANTITY_TERMS),
-        "units_mapped": sorted(u for u in units if u in _UNIT_LOCAL),
-        "units_unmapped": sorted(u for u in units if u not in _UNIT_LOCAL),
+        "units_mapped": sorted(u for u in units if unit_iri(u) is not None),
+        "units_unmapped": sorted(u for u in units if unit_iri(u) is None),
     }
 
 

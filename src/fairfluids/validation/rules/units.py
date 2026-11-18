@@ -11,12 +11,16 @@ from __future__ import annotations
 
 from typing import Iterator
 
+from fairfluids.core.lib import UncertaintyType
 from fairfluids.validation.index import Indexes
 from fairfluids.validation.model import Config, Issue, Severity, json_pointer
 from fairfluids.validation.registry import rule
 
 # Uncertainty types that describe a coverage interval (need coverageProbability).
-_INTERVAL_TYPES = frozenset({"confidence_interval", "credible_interval"})
+_INTERVAL_TYPES = frozenset(
+    {UncertaintyType.CONFIDENCE_INTERVAL.value, UncertaintyType.CREDIBLE_INTERVAL.value}
+)
+_EXPANDED = UncertaintyType.EXPANDED_UNCERTAINTY.value
 
 
 def iter_by_key(doc, keys: frozenset, path: str = "") -> Iterator[tuple[str, dict]]:
@@ -105,7 +109,7 @@ def unc001_coverage_fields(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     issues: list[Issue] = []
     for path, unc in iter_by_key(doc, _UNC_KEYS):
         utype = unc.get("type")
-        if utype == "expanded_uncertainty" and unc.get("coverageFactor") is None:
+        if utype == _EXPANDED and unc.get("coverageFactor") is None:
             if unc.get("coverageProbability") is None:
                 issues.append(
                     Issue("UNC001", warn, path,

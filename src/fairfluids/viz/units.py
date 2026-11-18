@@ -1,18 +1,13 @@
 """
-Unit conversion for FAIRFluids values, backed by QUDT conversion factors.
+Unit conversion and canonicalisation for FAIRFluids values.
 
-Every unit in ``semantics/qudt_units.json`` (generated from QUDT by
-``semantics/gen_units.py``) carries a multiplier ``m`` and offset ``o`` to its SI
-base (``si = value * m + o``) plus a dimension vector ``d``. Converting between
-two units of the *same* dimension is then::
-
-    value_to = (value_from * m_from + o_from - o_to) / m_to
-
-which handles both scale (Pa.s ↔ mPa.s) and affine (K ↔ °C) conversions, and
-works elementwise on scalars, lists, numpy arrays and pandas Series.
-
-Units are named by their UCUM code (``"K"``, ``"Pa.s"``, ``"kg/m3"``); a few
-convenience aliases (``"°C"``, ``"cP"`` …) are accepted too.
+The conversion itself — QUDT factors, offsets, dimensions, aliases — lives in
+:mod:`fairfluids.core.units`, the one unit registry; this module re-exports it
+(``known``, ``compatible``, ``convert``, ``scale_factor``) and adds what the
+tidy-data side needs on top: one canonical unit per quantity
+(:data:`CANONICAL_UNITS`) and :func:`canonicalize_units` for documents and
+frames. Units are named by their UCUM code (``"K"``, ``"Pa.s"``,
+``"kg/m3"``); friendly aliases (``"°C"``, ``"cP"`` …) are accepted too.
 """
 
 from __future__ import annotations
@@ -22,70 +17,20 @@ import json
 from pathlib import Path
 from typing import Any, Mapping, Optional
 
-_TABLE_PATH = Path(__file__).resolve().parents[1] / "semantics" / "qudt_units.json"
-_UNITS: dict[str, dict] = json.loads(_TABLE_PATH.read_text(encoding="utf-8"))["units"]
-
-# Friendly spellings -> canonical UCUM code present in the table.
-_ALIASES: dict[str, str] = {
-    "°C": "Cel",
-    "degC": "Cel",
-    "C": "Cel",
-    "celsius": "Cel",
-    "mPas": "mPa.s",
-    "cP": "mPa.s",        # 1 cP = 1 mPa.s exactly
-    "cp": "mPa.s",
-    "Pas": "Pa.s",
-    "K-1": "/K",
-}
-
-
-class IncompatibleUnitsError(ValueError):
-    """Raised when two units have different physical dimensions."""
+from fairfluids.core.units import (
+    IncompatibleUnitsError,
+    compatible,
+    convert,
+    known,
+    resolve,
+    scale_factor,
+)
 
 
 def _resolve(code: str) -> tuple[str, dict]:
-    key = _ALIASES.get(code, code)
-    entry = _UNITS.get(key)
-    if entry is None:
-        raise KeyError(f"unknown unit {code!r} (no QUDT ucumCode match)")
-    return key, entry
-
-
-def known(code: str) -> bool:
-    """True if *code* (or an alias) resolves to a QUDT unit."""
-    return _ALIASES.get(code, code) in _UNITS
-
-
-def compatible(a: str, b: str) -> bool:
-    """True if *a* and *b* are convertible (same physical dimension)."""
-    try:
-        return _resolve(a)[1]["d"] == _resolve(b)[1]["d"]
-    except KeyError:
-        return False
-
-
-def scale_factor(from_unit: str, to_unit: str) -> float:
-    """Pure multiplicative factor ``m_from / m_to`` (for scaling uncertainties)."""
-    _, ea = _resolve(from_unit)
-    _, eb = _resolve(to_unit)
-    if ea["d"] != eb["d"]:
-        raise IncompatibleUnitsError(f"{from_unit!r} and {to_unit!r} differ in dimension")
-    return ea["m"] / eb["m"]
-
-
-def convert(value: Any, from_unit: str, to_unit: str) -> Any:
-    """Convert *value* from *from_unit* to *to_unit* (scalar or array-like).
-
-    Raises :class:`IncompatibleUnitsError` if the units differ in dimension and
-    :class:`KeyError` if a unit is unknown.
-    """
-    _, ea = _resolve(from_unit)
-    _, eb = _resolve(to_unit)
-    if ea["d"] != eb["d"]:
-        raise IncompatibleUnitsError(
-            f"cannot convert {from_unit!r} (dim {ea['d']}) to {to_unit!r} (dim {eb['d']})"
-        )
-    return (value * ea["m"] + ea["o"] - eb["o"]) / eb["m"]
+    """``(ucum_code, {m, o, d, iri})`` — kept for callers of the old helper."""
+    unit = resolve(code)
+    return unit.code, {"m": unit.m, "o": unit.o, "d": unit.d, "iri": unit.iri}
 
 
 # ---------------------------------------------------------------------------
@@ -110,7 +55,6 @@ CANONICAL_UNITS: dict[str, str] = {
     "density": "kg/m3",
     "mass_concentration": "kg/m3",
     "viscosity": "Pa.s",
-    "dynamic_viscosity": "Pa.s",
     "kinematic_viscosity": "m2/s",
     "speed_of_sound": "m/s",
     "molality": "mol/kg",
@@ -118,7 +62,7 @@ CANONICAL_UNITS: dict[str, str] = {
     "molar_volume": "m3/mol",
     "excess_molar_volume": "m3/mol",
     "surface_tension": "N/m",
-    "thermal_expansion": "/K",
+    "isobaric_expansion_coefficient": "/K",
     # Dimensionless quantities — no conversion, but listed so the label is tidy.
     "mole_fraction": "1",
     "mass_fraction": "1",

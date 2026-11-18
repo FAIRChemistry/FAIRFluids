@@ -877,6 +877,51 @@ def test_level_does_not_mutate_the_callers_config():
     assert cfg.max_level == 7
 
 
+def _two_datasets() -> dict:
+    import copy
+
+    doc = base_doc()
+    second = copy.deepcopy(doc["dataset"][0])
+    second["datasetID"] = "d2"
+    doc["dataset"].append(second)
+    return doc
+
+
+def test_ref001_series_id_is_document_unique():
+    doc = _two_datasets()  # both datasets carry seriesID "se1"
+    dupes = [i for i in by_code(validate(doc), "REF001") if i.context["scope"] == "series"]
+    assert dupes and dupes[0].context["id"] == "se1"
+
+
+def test_ref001_model_id_is_document_unique():
+    doc = _two_datasets()
+    doc["dataset"][1]["series"][0]["seriesID"] = "se2"
+    for ds in doc["dataset"]:
+        ds["fittedModel"] = [{"modelID": "vft", "name": "vft"}]
+    dupes = [i for i in by_code(validate(doc), "REF001") if i.context["scope"] == "fittedModel"]
+    assert dupes and dupes[0].context["id"] == "vft"
+
+
+def test_ref001_reference_id_is_document_unique():
+    doc = base_doc()
+    doc["externalReference"] = [
+        {"referenceID": "r1", "identifier": "https://example.org/a"},
+        {"referenceID": "r1", "identifier": "https://example.org/b"},
+    ]
+    assert any(
+        i.context["scope"] == "externalReference" for i in by_code(validate(doc), "REF001")
+    )
+
+
+def test_every_id_scope_names_a_real_field():
+    from fairfluids.core import lib
+    from fairfluids.core.identity import ID_SCOPES
+
+    for cls_name, (id_field, scope) in ID_SCOPES.items():
+        assert id_field in getattr(lib, cls_name).model_fields, (cls_name, id_field)
+        assert hasattr(lib, scope), scope
+
+
 @pytest.mark.parametrize("fname", ["ff2.json", "ff.json"])
 def test_shipped_docs_error_free(fname):
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", fname)

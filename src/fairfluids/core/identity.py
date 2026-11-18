@@ -56,28 +56,39 @@ PREFIX = "fairfluids"
 
 _Model = TypeVar("_Model", bound=BaseModel)
 
-#: Field that identifies an object within its container, per class. Classes
-#: absent from this table have no identifier in the schema and are addressed by
-#: a content hash instead. ``tests/test_identity.py`` checks it against
-#: ``core.lib``, so a schema regeneration cannot silently invalidate it.
+#: Every identifier the spec declares unique, with the scope it is unique in
+#: (R1.1): class -> (identifier field, class whose instance bounds the scope).
+#: ``"FAIRFluidsDocument"`` means document-wide. The validator's duplicate
+#: check (REF001) reads this table, and so does :data:`IDENTIFIER_FIELDS`, so
+#: the scope the spec states, the one the validator enforces and the field the
+#: ``@id`` is minted from are one fact. ``tests/test_identity.py`` checks every
+#: entry against ``core.lib``.
+ID_SCOPES: dict[str, tuple[str, str]] = {
+    "Compound": ("compoundID", "FAIRFluidsDocument"),
+    "System": ("systemID", "FAIRFluidsDocument"),
+    "StateSpace": ("stateSpaceID", "FAIRFluidsDocument"),
+    "Method": ("methodID", "FAIRFluidsDocument"),
+    "Derivation": ("derivationID", "FAIRFluidsDocument"),
+    "ExternalReference": ("referenceID", "FAIRFluidsDocument"),
+    "DataSet": ("datasetID", "FAIRFluidsDocument"),
+    "Series": ("seriesID", "FAIRFluidsDocument"),
+    "DataPoint": ("datapointID", "FAIRFluidsDocument"),
+    "FittedModel": ("modelID", "FAIRFluidsDocument"),
+    "Dimension": ("dimensionID", "StateSpace"),
+    "Condition": ("conditionID", "Series"),
+    "Composition": ("compositionID", "Condition"),
+    "CompositionEntry": ("compoundID", "Composition"),
+}
+
+#: Field that identifies an object within its container, per class: the unique
+#: identifiers above, plus fields that name an object without a uniqueness
+#: guarantee. Classes absent from this table have no identifier in the schema
+#: and are addressed by a content hash instead.
 IDENTIFIER_FIELDS: dict[str, str] = {
     "FAIRFluidsDocument": "documentID",
-    "Compound": "compoundID",
-    "System": "systemID",
+    **{cls: id_field for cls, (id_field, _) in ID_SCOPES.items()},
     "Component": "compoundID",
-    "StateSpace": "stateSpaceID",
-    "Dimension": "dimensionID",
-    "DataSet": "datasetID",
-    "Series": "seriesID",
-    "Condition": "conditionID",
-    "Composition": "compositionID",
-    "CompositionEntry": "compoundID",
-    "DataPoint": "datapointID",
     "DimensionValue": "dimensionID",
-    "Method": "methodID",
-    "Derivation": "derivationID",
-    "ExternalReference": "referenceID",
-    "FittedModel": "modelID",
     "FittedParameter": "name",
     "ComponentPurity": "compoundID",
     "MolarBasisConstituent": "compoundID",

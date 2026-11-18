@@ -7,6 +7,7 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
+from fairfluids.core import units
 from fairfluids.core.lib import QuantityKind
 from fairfluids.semantics import qudt
 
@@ -207,16 +208,17 @@ ax_u.axis("off")
 ax_u.text(
     0.5,
     1.02,
-    "UCUM → QUDT unit (curated subset)",
+    "UCUM → QUDT unit (SI reference units)",
     ha="center",
     va="bottom",
     fontsize=14,
     fontweight="semibold",
 )
 
-rows = sorted(qudt._UNIT_LOCAL.items())
+# The SI reference unit of every quantity, as the registry binds it.
+rows = sorted({u: qudt.unit_iri(u) for u in units.SI_UNIT.values() if qudt.unit_iri(u)}.items())
 col_labels = ["UCUM", "QUDT unit"]
-cell_text = [[ucum, f"unit:{local}"] for ucum, local in rows]
+cell_text = [[ucum, iri] for ucum, iri in rows]
 table = ax_u.table(
     cellText=cell_text,
     colLabels=col_labels,

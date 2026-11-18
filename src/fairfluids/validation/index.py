@@ -5,11 +5,15 @@ O(n·rules). It provides the ID-resolution and containment lookups the L1/L3
 rules need, and records duplicate IDs per their declared scope (R1.1):
 
 * document-wide: ``compoundID``, ``systemID``, ``stateSpaceID``, ``methodID``,
-  ``datasetID``, ``derivationID``, ``datapointID`` (document-unique since
-  v3.3 — it is referenced document-wide);
+  ``datasetID``, ``derivationID``, ``referenceID``, ``seriesID``, ``modelID``
+  and ``datapointID`` (document-unique since v3.3 — it is referenced
+  document-wide);
 * per StateSpace: ``dimensionID``;
 * per Series: ``conditionID``;
 * per Composition: ``CompositionEntry.compoundID``.
+
+The scopes are :data:`fairfluids.core.identity.ID_SCOPES`; which top-level
+lists hold the document-unique classes is read from the generated model.
 
 The index follows :mod:`analysis.resolve` as a blueprint but is independent of
 it (no pandas, no ``analysis`` dependency), and is richer: it is scope-aware and
@@ -19,6 +23,7 @@ carries JSON-Pointer paths so rules can point straight at a finding.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -26,6 +31,33 @@ from typing import Any, Optional, Union
 from fairfluids.validation.model import json_pointer
 
 DocLike = Union[Any, dict, str, Path]
+
+
+def _top_level_scopes() -> dict[str, str]:
+    """Top-level list key -> identifier field, for every document-unique class.
+
+    Read from the generated model (which top-level field holds which class)
+    and :data:`core.identity.ID_SCOPES` (which classes are document-unique by
+    which field) — so a define-once list added to the schema is checked for
+    duplicates without anyone remembering to add it here.
+    """
+    from fairfluids.core.identity import ID_SCOPES
+    from fairfluids.core.lib import FAIRFluidsDocument
+
+    out: dict[str, str] = {}
+    for name, info in FAIRFluidsDocument.model_fields.items():
+        annotation = info.annotation
+        text = getattr(annotation, "__forward_arg__", None) or repr(annotation)
+        match = re.fullmatch(r"(?:typing\.)?[Ll]ist\[(?:\w+\.)*(\w+)\]", text)
+        if not match:
+            continue
+        id_field, scope = ID_SCOPES.get(match.group(1), (None, None))
+        if id_field and scope == "FAIRFluidsDocument":
+            out[name] = id_field
+    return out
+
+
+_TOP_LEVEL_SCOPES = _top_level_scopes()
 
 
 def as_dict(doc: DocLike) -> dict:
@@ -129,16 +161,18 @@ class Indexes:
     def _build(self) -> None:
         doc = self.doc
 
-        # Document-wide scopes.
-        for table, key, id_key in (
-            (self.compounds, "compound", "compoundID"),
-            (self.systems, "system", "systemID"),
-            (self.statespaces, "stateSpace", "stateSpaceID"),
-            (self.methods, "method", "methodID"),
-            (self.datasets, "dataset", "datasetID"),
-            (self.derivations, "derivation", "derivationID"),
-        ):
+        # Document-wide scopes of the top-level lists, from core.identity.ID_SCOPES.
+        tables = {
+            "compound": self.compounds,
+            "system": self.systems,
+            "stateSpace": self.statespaces,
+            "method": self.methods,
+            "dataset": self.datasets,
+            "derivation": self.derivations,
+        }
+        for key, id_key in _TOP_LEVEL_SCOPES.items():
             seen: dict[str, list[str]] = {}
+            table = tables.get(key, {})
             for i, obj in enumerate(doc.get(key, []) or []):
                 self._register(table, seen, obj, id_key, json_pointer(key, i))
             self._collect_dupes(key, seen, self.duplicates)
@@ -173,16 +207,24 @@ class Indexes:
         # is document-unique since v3.3 (referenced document-wide), so its
         # duplicate scope is the whole document.
         seen_dp: dict[str, list[str]] = {}
+        # seriesID and modelID are document-unique too (spec, ID_SCOPES): a
+        # Derivation or a fit names them by ID alone, document-wide.
+        seen_series: dict[str, list[str]] = {}
+        seen_models: dict[str, list[str]] = {}
         for dsi, ds in enumerate(doc.get("dataset", []) or []):
-            for fm in ds.get("fittedModel", []) or []:
+            for fmi, fm in enumerate(ds.get("fittedModel", []) or []):
                 mid = fm.get("modelID")
                 if mid is not None:
                     self.fitted_model_ids.add(mid)
+                    seen_models.setdefault(mid, []).append(
+                        json_pointer("dataset", dsi, "fittedModel", fmi)
+                    )
             for sei, series in enumerate(ds.get("series", []) or []):
                 sid = series.get("seriesID")
+                base = json_pointer("dataset", dsi, "series", sei)
                 if sid is not None:
                     self.series_ids.add(sid)
-                base = json_pointer("dataset", dsi, "series", sei)
+                    seen_series.setdefault(sid, []).append(base)
 
                 seen_cond: dict[str, list[str]] = {}
                 for ci, cond in enumerate(series.get("condition", []) or []):
@@ -198,6 +240,8 @@ class Indexes:
                         seen_dp.setdefault(dpid, []).append(base + json_pointer("datapoint", pi))
                         self.datapoint_ids.add(dpid)
         self._collect_dupes("datapoint", seen_dp, self.duplicates)
+        self._collect_dupes("series", seen_series, self.duplicates)
+        self._collect_dupes("fittedModel", seen_models, self.duplicates)
 
     def _index_composition_entries(self, cond: dict, series_base: str, ci: int) -> None:
         """Record per-Composition duplicate entry compoundIDs (R2.5)."""

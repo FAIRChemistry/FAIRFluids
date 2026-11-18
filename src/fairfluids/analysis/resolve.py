@@ -33,12 +33,20 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Union
 
 import pandas as pd
 
+from fairfluids.core.lib import CompositionType, QuantityKind
+
 DocLike = Union[Any, dict, str, Path]
 
 # Quantities used by the regime helpers (matched by QuantityKind value).
 _TEMPERATURE = "temperature"
 _PRESSURE = "pressure"
-_FRACTION_QUANTITIES = frozenset({"mole_fraction", "mass_fraction", "volume_fraction"})
+_FRACTION_QUANTITIES = frozenset(t.value for t in CompositionType)
+# Composition measures normalize_composition can convert to mole fractions.
+_COMPOSITION_MEASURES = _FRACTION_QUANTITIES | {
+    QuantityKind.MOLALITY.value,
+    QuantityKind.MOLAR_CONCENTRATION.value,
+    QuantityKind.MASS_CONCENTRATION.value,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -614,10 +622,7 @@ def _normalize_series_composition(sv: SeriesView, molar_masses: dict) -> None:
     comp_axes = {
         key: ax
         for key, ax in sv.axes.items()
-        if ax.role == "input" and ax.compound and ax.quantity in {
-            "mole_fraction", "mass_fraction", "volume_fraction",
-            "molality", "molar_concentration", "mass_concentration",
-        }
+        if ax.role == "input" and ax.compound and ax.quantity in _COMPOSITION_MEASURES
     }
     if not comp_axes or sv.points.empty:
         return

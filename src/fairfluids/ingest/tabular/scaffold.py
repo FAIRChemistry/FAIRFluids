@@ -22,8 +22,9 @@ from typing import Optional, Union
 
 import pandas as pd
 
-from fairfluids.core.lib import QuantityKind
+from fairfluids.core.lib import CompositionType, QuantityKind
 from fairfluids.core.quantity_rules import AppliesTo, applies_to_rule
+from fairfluids.core.units import SI_UNIT
 
 from .engine import read_table
 from .spec import ColumnSpec, TableSpec
@@ -113,21 +114,12 @@ _HEADER = re.compile(
 )
 
 _QUANTITIES = {q.value for q in QuantityKind}
-_FRACTIONS = {"mole_fraction", "mass_fraction", "volume_fraction"}
+_FRACTIONS = {t.value for t in CompositionType}
 
-#: Quantities for which a missing unit safely means "dimensionless".
-_DIMENSIONLESS = _FRACTIONS | {
-    "refractive_index",
-    "relative_permittivity",
-    "activity_coefficient",
-    "osmotic_coefficient",
-    "water_activity",
-    "ph",
-    "et30",
-    "kamlet_taft_alpha",
-    "kamlet_taft_beta",
-    "kamlet_taft_pi_star",
-}
+#: Quantities for which a missing unit safely means "dimensionless": those
+#: whose SI unit is 1. (ET(30) used to be listed here; it is an energy per
+#: mole, reported in kcal/mol, and a bare number for it is not unitless.)
+_DIMENSIONLESS = {q for q, unit in SI_UNIT.items() if unit == "1"}
 
 #: Quantities that are properties (outputs) rather than state coordinates.
 _STATE = {
