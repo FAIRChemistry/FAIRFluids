@@ -153,6 +153,38 @@ A name with no `compound_names` entry is an error listing it — deciding that
 "Glycolic acid (hydroxyacetic acid)" is the `ga` of the mapping is a judgement,
 and it stays with the person making it.
 
+### A ratio together with a water content
+
+A eutectic solvent is often measured with water in it: "ChCl:urea 1:2,
+w(water) = 0.01". The ratio and the water fraction describe one sample
+together — the ratio fixes the proportions *within* its compounds, the fraction
+is the share of the *whole* sample the other compound holds. Give both, and the
+ingest resolves them exactly (the same resolver as for ThermoML):
+
+```yaml
+compounds:
+  chcl:  {molecularFormula: C5H14ClNO}
+  urea:  {molecularFormula: CH4N2O}
+  water: {molecularFormula: H2O}
+columns:
+  "Molar ratio": {role: composition_ratio, components: [chcl, urea]}
+  "w(water)":    {role: composition, quantity: mass_fraction, compound: water}
+```
+
+For 1:2 at w(water) = 0.01 that stores x(chcl) = 0.3179, x(urea) = 0.6358,
+x(water) = 0.0463; the water entry keeps `sourceBasis: mass_fraction` and
+`sourceValue: 0.01`. A water content stated once for the whole table goes into
+a fixed `composition:` instead of a column. The rules:
+
+- A compound is either in the ratio or given as a fraction, never both.
+- The fractions are shares of the whole, so they need not close to 1 — the
+  ratio states the rest. Fractions above 1 are an error.
+- Fractions that make up the whole sample (w(water) = 1, the end of a dilution
+  series) are that sample: the ratio's compounds are absent.
+- A blank fraction cell leaves the ratio alone.
+- Mass fractions need the molar mass of every compound involved, the ratio's
+  included.
+
 ### A coordinate written outside the columns
 
 Published tables often state a coordinate once, for a whole block of numbers,

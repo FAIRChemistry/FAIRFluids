@@ -288,7 +288,9 @@ class CompositionSpec(BaseModel):
 
     Use this when the mixture is named in a caption rather than in a column
     ("Table 3: glyceline at x_water = 0.2"). Fractions must sum to 1 — the
-    ingest never infers a remainder.
+    ingest never infers a remainder — unless a `composition_ratio` column
+    states the rest: then they are the shares of the compounds outside the
+    ratio (the water content of a eutectic solvent prepared at 1:2).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -485,11 +487,7 @@ class TableSpec(BaseModel):
             raise ValueError(
                 f"`compound_names` maps to undeclared compound(s) {sorted(unknown_names)}"
             )
-        if self.ratio_columns and self.composition_columns:
-            raise ValueError(
-                "the mapping gives both composition fractions and a composition "
-                "ratio — the schema allows exactly one encoding per fact"
-            )
+        self._check_ratio_and_shares()
         for c in self.constants:
             if c.compound and c.compound not in self.compounds:
                 raise ValueError(f"constant refers to undeclared compound {c.compound!r}")
@@ -508,6 +506,28 @@ class TableSpec(BaseModel):
         if self.row_band is not None:
             self._check_row_band(known)
         return self
+
+    def _check_ratio_and_shares(self) -> None:
+        """A ratio and fractions describe one sample together, not twice.
+
+        The ratio fixes the proportions *within* its compounds (a DES at 1:2);
+        fractions — columns or a fixed `composition:` — are *shares of the
+        whole* for the other compounds (its water content). A compound in both
+        would be stated twice. Where the ratio names its compounds per row,
+        the engine checks the same row by row.
+        """
+        shares ={s.compound for s in self.composition_columns.values()}
+        if self.composition:
+            shares |= set(self.composition.entry)
+        for col, s in self.ratio_columns.items():
+            both = sorted(shares & set(s.components or []))
+            if both:
+                raise ValueError(
+                    f"{both} is in the ratio {col!r} and also given as a fraction. "
+                    "The ratio fixes the proportions within its compounds, the "
+                    "fractions are the shares of the other compounds — a compound "
+                    "belongs to one of them"
+                )
 
     def _check_row_band(self, known: set[str]) -> None:
         """The band column must be mapped, and say the same thing twice or once.

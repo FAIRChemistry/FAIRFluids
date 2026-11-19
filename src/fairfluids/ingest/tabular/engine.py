@@ -17,6 +17,7 @@ import logging
 import math
 import re
 import warnings
+from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -24,10 +25,20 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from fairfluids.core.composition_axes import declare_composition_axes
+from fairfluids.core.composition_resolver import (
+    Dropped,
+    MoleFractions,
+    NoComposition,
+    Sample,
+    Scope,
+    Term,
+    resolve_composition,
+)
 from fairfluids.core.identity import assign_ids, mint_identifier
 from fairfluids.core.lib import (
     Component,
     Composition,
+    CompositionClosure,
     CompositionEntry,
     CompositionType,
     Compound,
@@ -84,46 +95,93 @@ def _molar_masses(spec: Any) -> dict[str, Optional[float]]:
     }
 
 
-def _as_mole_fractions(
-    kind: str,
-    values: dict[str, float],
+def _resolved(
+    terms: list[Term],
     molar_masses: dict[str, Optional[float]],
     *,
     where: str,
-) -> dict[str, float]:
-    """Express a closed fraction set as mole fractions.
+    uncertainty_of: Optional[dict[str, Optional[Uncertainty]]] = None,
+    group: tuple[str, ...] = (),
+) -> Optional[Composition]:
+    """The engine's one door to the composition resolver.
 
-    Mass fractions convert exactly with molar masses; a compound without one is
-    an error naming the field to fill, not a guess. Volume fractions would need
-    the pure-component densities, which a mapping does not carry, so they are
-    refused rather than stored as a second normalisation target.
+    The table's own rules are checked before this is called — one basis per
+    composition, fractions only, and the stated fractions close to 1 (the
+    ingest never infers a remainder). Which conversion applies and the
+    invariants of a stored composition are the resolver's, exactly as for
+    ThermoML (audit §7.14). The sample is what the terms name: a mapping may
+    cover several mixtures, and a compound one sample does not name is not in
+    it. *group* names the compounds whose proportions a ratio fixed (their
+    terms are shares within the group, scope ``solvent``).
+
+    A stated uncertainty stays with a value reported as a mole fraction. A
+    converted value does not get it: a u(w) is not a u(x), and propagating it
+    needs the full covariance of the conversion.
     """
-    if kind == CompositionType.MOLE_FRACTION.value:
-        return dict(values)
-    if kind == CompositionType.VOLUME_FRACTION.value:
-        raise TabularIngestError(
+    if not terms:
+        return None
+    components = tuple(dict.fromkeys(t.compound for t in terms))
+    sample = Sample(components, group, {c: molar_masses.get(c) for c in components})
+    result = resolve_composition(terms, sample)
+    if isinstance(result, NoComposition):
+        return None
+    if isinstance(result, Dropped):
+        raise TabularIngestError(_unresolved(result.reason, terms, molar_masses, where=where))
+    if not isinstance(result, MoleFractions):
+        raise TabularIngestError(f"{where}: the composition did not resolve to mole fractions")
+
+    stated = uncertainty_of or {}
+    dropped = sorted(c for c in result.sources if stated.get(c) is not None)
+    if dropped:
+        warnings.warn(
+            f"{where}: the stated {result.sources[dropped[0]].basis} uncertainty of "
+            f"{dropped} is not carried over to the converted mole fractions.",
+            stacklevel=3,
+        )
+    entries = []
+    for cid, x in result.fractions.items():
+        source = result.sources.get(cid)
+        entries.append(
+            CompositionEntry(
+                compoundID=cid,
+                value=x,
+                uncertainty=None if source else stated.get(cid),
+                sourceBasis=source.basis if source else None,
+                sourceValue=source.value if source else None,
+            )
+        )
+    return Composition(
+        type=CompositionType.MOLE_FRACTION,
+        entry=entries,
+        closure=CompositionClosure(result.closure) if result.closure else None,
+    )
+
+
+def _unresolved(
+    reason: str, terms: list[Term], molar_masses: dict[str, Optional[float]], *, where: str
+) -> str:
+    """Why a stated composition cannot be stored, as the fix the mapping needs."""
+    kinds = {t.kind for t in terms}
+    if reason == "needs_density" and CompositionType.VOLUME_FRACTION.value in kinds:
+        return (
             f"{where}: volume fractions cannot be converted to mole fractions "
             "without the pure-component densities. Give the composition as mole "
             "or mass fractions."
         )
-    missing = sorted(c for c, w in values.items() if w > 0 and not molar_masses.get(c))
-    if missing:
-        raise TabularIngestError(
+    # Mass fractions convert with the molar mass of every compound they are
+    # weighed against — next to a ratio, those of the ratio's compounds too.
+    missing = sorted(
+        {t.compound for t in terms if not molar_masses.get(t.compound)}
+        if CompositionType.MASS_FRACTION.value in kinds
+        else set()
+    )
+    if missing and reason in ("missing_molar_mass", "solvent_basis"):
+        return (
             f"{where}: mass fractions are converted to mole fractions, which needs "
             f"the molar mass of {missing}. Add `molecularWeight` or "
             "`molecularFormula` under `compounds:` in the mapping."
         )
-    from fairfluids.core.composition import to_mole_fractions
-
-    present = [c for c, w in values.items() if w > 0]
-    fractions, status = to_mole_fractions(
-        present,
-        {c: (values[c], kind) for c in present},
-        {c: molar_masses.get(c) for c in present},
-    )
-    if fractions is None:
-        raise TabularIngestError(f"{where}: mass fractions did not convert ({status})")
-    return fractions
+    return f"{where}: the composition did not resolve to mole fractions ({reason})"
 
 
 class TabularIngestError(ValueError):
@@ -279,24 +337,103 @@ def _number(value: Any, *, column: str, row: int) -> Optional[float]:
 # ---------------------------------------------------------------------------
 
 
-def _composition_for(
+@dataclass
+class _Shares:
+    """Fractions stated for one sample: shares of the whole."""
+
+    where: str
+    terms: list[Term] = field(default_factory=list)       # the positive ones
+    values: list[float] = field(default_factory=list)     # every stated value
+    uncertainty_of: dict[str, Optional[Uncertainty]] = field(default_factory=dict)
+
+
+def _sample_composition(
     row: pd.Series,
+    spec: Any,
     comp_cols: dict[str, ColumnSpec],
+    ratio_cols: dict[str, ColumnSpec],
     *,
     row_no: int,
     tolerance: float,
     stated: Optional[dict[str, Uncertainty]] = None,
     molar_masses: Optional[dict[str, Optional[float]]] = None,
 ) -> Optional[Composition]:
-    """Build the fixed Composition of one sample from its fraction columns.
+    """The fixed Composition of one sample, from what the mapping states.
 
-    Absence encodes zero (design principle 5): a compound whose fraction is 0 or
-    blank is not written. The fractions must close to 1 — an open composition is
-    reported rather than silently normalised, because guessing the remainder is
-    exactly the kind of fabrication the ingest policy forbids. Mass fractions
-    are converted to mole fractions (the only stored form) with the reported
-    value kept in ``sourceBasis``/``sourceValue``.
+    Fractions — a fixed `composition:` or fraction columns — and a molar ratio
+    may each describe the sample alone, or together: the ratio fixes the
+    proportions within its compounds (a eutectic solvent at 1:2), the
+    fractions are the shares of the whole held by the others (its water
+    content). Absence encodes zero (design principle 5). Fractions without a
+    ratio must close to 1; with one, the ratio states the rest — nothing is
+    inferred either way.
     """
+    mm = molar_masses or {}
+    shares = _fixed_shares(spec) or _column_shares(row, comp_cols, row_no=row_no, stated=stated)
+    group = _ratio_group(row, ratio_cols, spec, row_no=row_no)
+    if shares is not None and not shares.terms:
+        shares = None  # every fraction blank or zero: nothing stated
+    if group is None:
+        if shares is None:
+            return None
+        _check_closure(shares.values, tolerance, where=shares.where)
+        return _resolved(shares.terms, mm, where=shares.where, uncertainty_of=shares.uncertainty_of)
+    y, where = group
+    if shares is None:
+        return _resolved(
+            [Term(c, v, CompositionType.MOLE_FRACTION.value) for c, v in y.items() if v > 0],
+            {},
+            where=where,
+        )
+    return _ratio_with_shares(y, shares, mm, tolerance=tolerance, where=where)
+
+
+def _ratio_with_shares(
+    y: dict[str, float],
+    shares: _Shares,
+    molar_masses: dict[str, Optional[float]],
+    *,
+    tolerance: float,
+    where: str,
+) -> Optional[Composition]:
+    """A ratio's compounds plus shares of the whole held by the others."""
+    both = sorted(set(y) & {t.compound for t in shares.terms})
+    if both:
+        raise TabularIngestError(
+            f"{where}: {both} is in the ratio and also given as a fraction. The "
+            "ratio fixes the proportions within its compounds, the fractions are "
+            "the shares of the other compounds — a compound belongs to one of them"
+        )
+    total = sum(shares.values)
+    budget = rounding_budget(shares.values, floor=tolerance)
+    if total > 1.0 + budget:
+        raise TabularIngestError(
+            f"{shares.where} sum to {total:.6g}, more than the whole sample, which "
+            "leaves nothing for the compounds of the ratio"
+        )
+    if total >= 1.0 - budget:
+        # The shares are the whole sample (pure water at the end of a dilution
+        # series): the ratio's compounds are absent, whatever their proportions.
+        return _resolved(
+            shares.terms, molar_masses, where=shares.where, uncertainty_of=shares.uncertainty_of
+        )
+    members = tuple(c for c, v in y.items() if v > 0)
+    terms = [
+        Term(c, y[c], CompositionType.MOLE_FRACTION.value, Scope.SOLVENT) for c in members
+    ] + shares.terms
+    return _resolved(
+        terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of, group=members
+    )
+
+
+def _column_shares(
+    row: pd.Series,
+    comp_cols: dict[str, ColumnSpec],
+    *,
+    row_no: int,
+    stated: Optional[dict[str, Uncertainty]] = None,
+) -> Optional[_Shares]:
+    """The fractions one row's composition columns state."""
     if not comp_cols:
         return None
 
@@ -314,66 +451,37 @@ def _composition_for(
             "or as an input column."
         )
 
-    reported: dict[str, float] = {}
-    uncertainty_of: dict[str, Optional[Uncertainty]] = {}
-    values: list[float] = []
+    shares = _Shares(where=f"row {row_no}: composition fractions")
     for col, s in comp_cols.items():
         value = _number(row.get(col), column=col, row=row_no)
         if value is None:
             continue
         if value < 0:
             raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
-        values.append(value)
-        if value > 0:
-            reported[s.compound] = value
-            uncertainty_of[s.compound] = (stated or {}).get(col)
+        shares.values.append(value)
+        if value > 0:  # absence encodes zero (design principle 5)
+            shares.terms.append(Term(s.compound, value, kind))
+            shares.uncertainty_of[s.compound] = (stated or {}).get(col)
+    return shares
 
-    if not reported:
+
+def _fixed_shares(spec: Any) -> Optional[_Shares]:
+    """The fractions stated in the mapping rather than in a column."""
+    cs = spec.composition
+    if cs is None or not cs.entry:
         return None
-    where = f"row {row_no}: composition fractions"
-    _check_closure(values, tolerance, where=where)
-    return _mole_fraction_composition(
-        kind, reported, uncertainty_of, molar_masses or {}, where=where
+    return _Shares(
+        where="`composition` fractions",
+        terms=[Term(cid, value, cs.type) for cid, value in cs.entry.items() if value > 0],
+        values=list(cs.entry.values()),
     )
 
 
-def _mole_fraction_composition(
-    kind: str,
-    reported: dict[str, float],
-    uncertainty_of: dict[str, Optional[Uncertainty]],
-    molar_masses: dict[str, Optional[float]],
-    *,
-    where: str,
-) -> Composition:
-    """A mole-fraction Composition from fractions reported in *kind*."""
-    fractions = _as_mole_fractions(kind, reported, molar_masses, where=where)
-    converted = kind != CompositionType.MOLE_FRACTION.value
-    dropped = [c for c, u in uncertainty_of.items() if u is not None] if converted else []
-    if dropped:
-        # A stated u(w) is not a u(x); propagating it needs the full covariance
-        # of the conversion, so it is not attached to the converted value.
-        warnings.warn(
-            f"{where}: the stated {kind} uncertainty of {sorted(dropped)} is not "
-            "carried over to the converted mole fractions.",
-            stacklevel=3,
-        )
-    entries = [
-        CompositionEntry(
-            compoundID=cid,
-            value=fractions[cid],
-            uncertainty=None if converted else uncertainty_of.get(cid),
-            sourceBasis=kind if converted else None,
-            sourceValue=value if converted else None,
-        )
-        for cid, value in reported.items()
-    ]
-    return Composition(type=CompositionType.MOLE_FRACTION, entry=entries)
-
-
-def _composition_from_ratios(
+def _ratio_group(
     row: pd.Series, ratio_cols: dict[str, ColumnSpec], spec: Any, *, row_no: int
-) -> Optional[Composition]:
-    """Build a Composition from a molar ratio cell such as ``"1:8"``.
+) -> Optional[tuple[dict[str, float], str]]:
+    """The proportions a molar ratio cell such as ``"1:8"`` fixes, as mole
+    fractions within its compounds — and where it was read.
 
     Papers on eutectic solvents state the ratio the mixture was prepared at,
     not its mole fractions. Converting is arithmetic (``x_i = r_i / Σr``), so it
@@ -398,18 +506,9 @@ def _composition_from_ratios(
         else:
             names = [row.get(c) for c in s.component_columns or []]
             components = resolve_components(names, spec.compound_names, where=where)
-        fractions = mole_fractions_from_ratio(parts, components)
+        return mole_fractions_from_ratio(parts, components), where
     except RatioError as exc:
         raise TabularIngestError(f"{where}: {exc}") from exc
-
-    entries = [
-        CompositionEntry(compoundID=cid, value=value)
-        for cid, value in fractions.items()
-        if value > 0  # absence encodes zero (design principle 5)
-    ]
-    if not entries:
-        return None
-    return Composition(type=CompositionType.MOLE_FRACTION, entry=entries)
 
 
 def _check_closure(values: list[float], floor: float, *, where: str) -> None:
@@ -650,17 +749,15 @@ def build_document(
         conditions = list(const_conditions)
         if not spec.series.in_situ:
             row_no = int(chunk.index[0]) + 2
-            comp = (
-                _fixed_composition(spec, composition_tolerance)
-                or _composition_for(
-                    first,
-                    comp_cols,
-                    row_no=row_no,
-                    tolerance=composition_tolerance,
-                    stated=stated_uncertainties,
-                    molar_masses=molar_masses,
-                )
-                or _composition_from_ratios(first, ratio_cols, spec, row_no=row_no)
+            comp = _sample_composition(
+                first,
+                spec,
+                comp_cols,
+                ratio_cols,
+                row_no=row_no,
+                tolerance=composition_tolerance,
+                stated=stated_uncertainties,
+                molar_masses=molar_masses,
             )
             if comp is not None:
                 conditions.append(Condition(conditionID="composition", composition=comp))
@@ -839,19 +936,6 @@ def _unique(candidate: str, taken: set[str]) -> str:
         name, n = f"{candidate}_{n}", n + 1
     taken.add(name)
     return name
-
-
-def _fixed_composition(spec: Any, tolerance: float) -> Optional[Composition]:
-    """The composition stated in the mapping rather than in a column."""
-    cs = spec.composition
-    if cs is None or not cs.entry:
-        return None
-    where = "`composition` fractions"
-    _check_closure(list(cs.entry.values()), tolerance, where=where)
-    reported = {cid: value for cid, value in cs.entry.items() if value > 0}
-    return _mole_fraction_composition(
-        cs.type, reported, {}, _molar_masses(spec), where=where
-    )
 
 
 #: How published tables print a value and its uncertainty in one cell.

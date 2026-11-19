@@ -59,7 +59,8 @@ __all__ = [
     "resolve_composition",
 ]
 
-#: Σ within this of 1 counts as closed.
+#: Σ within this of 1 counts as closed — the floor under the rounding budget
+#: of the reported precision (:func:`~fairfluids.core.precision.rounding_budget`).
 CLOSED_TOL = 1e-6
 
 FRACTIONS = frozenset({"mole_fraction", "mass_fraction", "volume_fraction"})
@@ -659,9 +660,13 @@ def _finish(
         return None
     values = list(present.values())
     total = sum(values)
-    if total > 1.0 + rounding_budget(values, CLOSED_TOL):
+    # One budget both ways, the validator's (CMP001): what the reported
+    # precision explains is closed — 0.3333 three times is a complete
+    # equimolar ternary, not a partial one.
+    budget = rounding_budget(values, CLOSED_TOL)
+    if total > 1.0 + budget:
         return Dropped("sum_exceeds_one")
-    closure = None if total >= 1.0 - CLOSED_TOL else "under_determined"
+    closure = None if total >= 1.0 - budget else "under_determined"
     return MoleFractions(
         fractions=present,
         sources={c: s for c, s in sources.items() if c in present},

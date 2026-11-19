@@ -1096,11 +1096,116 @@ def test_a_lookup_may_not_overwrite_a_measurement_column():
         build_document(MEASUREMENTS, spec, related={"t1": formulation})
 
 
-def test_fractions_and_a_ratio_cannot_both_be_given():
+def test_a_compound_in_the_ratio_and_a_fraction_column_is_refused():
+    # betcl is a position of the ratio in every row: stated twice.
     spec = json.loads(json.dumps(RATIO_SPEC))
     spec["columns"]["x_betcl"] = {"role": "composition", "compound": "betcl"}
-    with pytest.raises(ValueError, match="exactly one encoding"):
+    measurements = MEASUREMENTS.assign(x_betcl=[0.1, 0.1, 0.1])
+    with pytest.raises(TabularIngestError, match="belongs to one of them"):
+        build_document(measurements, spec, related={"t1": FORMULATION})
+
+
+def test_a_compound_in_the_ratio_and_the_fixed_composition_is_refused():
+    # Used to pass, and the fixed composition silently won: the ratio column
+    # was never read.
+    spec = json.loads(json.dumps(RATIO_SPEC))
+    spec["composition"] = {"entry": {"betcl": 0.5, "ga": 0.5}}
+    with pytest.raises(TabularIngestError, match="belongs to one of them"):
         build_document(MEASUREMENTS, spec, related={"t1": FORMULATION})
+
+
+def test_a_ratio_naming_a_fraction_column_compound_is_refused_in_the_mapping():
+    with pytest.raises(ValueError, match="belongs to one of them"):
+        load_spec({
+            "compounds": {"chcl": {}, "urea": {}},
+            "columns": {
+                "ratio": {"role": "composition_ratio", "components": ["chcl", "urea"]},
+                "x_urea": {"role": "composition", "compound": "urea"},
+                "rho": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+            },
+        })
+
+
+# --- a ratio together with shares of the whole (a DES and its water) ---------
+
+DES_WATER = {
+    "compounds": {
+        "chcl": {"molecularFormula": "C5H14ClNO"},
+        "urea": {"molecularFormula": "CH4N2O"},
+        "water": {"molecularFormula": "H2O"},
+    },
+    "columns": {
+        "ratio": {"role": "composition_ratio", "components": ["chcl", "urea"]},
+        "w_water": {"role": "composition", "quantity": "mass_fraction", "compound": "water"},
+        "rho": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+    },
+    "constants": [{"quantity": "temperature", "value": 298.15, "unit": "K"}],
+}
+
+
+def _des_water(rows):
+    df = pd.DataFrame(rows, columns=["ratio", "w_water", "rho"])
+    doc = build_document(df, DES_WATER)
+    out = []
+    for ds in doc.dataset:
+        for s in ds.series:
+            comp = next(c.composition for c in s.condition if c.composition)
+            out.append((s.datapoint[0].outputValue[0].value, comp))
+    return doc, dict(out)
+
+
+def test_a_ratio_and_a_water_mass_fraction_resolve_together():
+    # 1 mol of DES at 1:2: M = (139.623 + 2·60.056)/3 = 86.5783 g/mol.
+    # w_water = 0.01 -> m = 86.5783/0.99 = 87.4529 g, n_w = 0.874529/18.015 = 0.048542
+    # x_w = 0.048542/1.048542 = 0.046297; x_chcl = (1/3)/1.048542 = 0.317901
+    doc, comps = _des_water([["1:2", 0.01, 1150.0]])
+    comp = comps[1150.0]
+    x = {e.compoundID: e.value for e in comp.entry}
+    assert x == pytest.approx({"chcl": 0.317901, "urea": 0.635802, "water": 0.046297}, abs=1e-6)
+    source = {e.compoundID: (e.sourceBasis, e.sourceValue) for e in comp.entry}
+    assert source["water"] == ("mass_fraction", 0.01)
+    assert comp.closure is None
+    assert validate(as_dict(doc)).ok()
+
+
+def test_a_ratio_and_a_fixed_water_mole_fraction():
+    # x_water = 0.2; the DES holds 0.8 at 1:2 -> 0.8/3 and 1.6/3
+    spec = json.loads(json.dumps(DES_WATER))
+    del spec["columns"]["w_water"]
+    spec["composition"] = {"type": "mole_fraction", "entry": {"water": 0.2}}
+    df = pd.DataFrame({"ratio": ["1:2"], "rho": [1180.0]})
+    doc = build_document(df, spec)
+    comp = next(c.composition for c in doc.dataset[0].series[0].condition if c.composition)
+    assert {e.compoundID: e.value for e in comp.entry} == pytest.approx(
+        {"chcl": 0.8 / 3, "urea": 1.6 / 3, "water": 0.2}
+    )
+
+
+def test_water_at_a_mass_fraction_of_one_is_pure_water():
+    # The end of a dilution series: the DES is absent, whatever its ratio.
+    _, comps = _des_water([["1:2", 0.5, 1100.0], ["1:2", 1.0, 997.0]])
+    assert {e.compoundID: e.value for e in comps[997.0].entry} == {"water": 1.0}
+    assert {e.compoundID for e in comps[1100.0].entry} == {"chcl", "urea", "water"}
+
+
+def test_a_blank_water_cell_leaves_the_ratio_alone():
+    _, comps = _des_water([["1:2", None, 1210.0]])
+    assert {e.compoundID: e.value for e in comps[1210.0].entry} == pytest.approx(
+        {"chcl": 1 / 3, "urea": 2 / 3}
+    )
+
+
+def test_shares_above_one_next_to_a_ratio_are_refused():
+    with pytest.raises(TabularIngestError, match="leaves nothing"):
+        _des_water([["1:2", 1.2, 1000.0]])
+
+
+def test_a_mass_fraction_next_to_a_ratio_needs_every_molar_mass():
+    spec = json.loads(json.dumps(DES_WATER))
+    spec["compounds"]["chcl"] = {}
+    df = pd.DataFrame({"ratio": ["1:2"], "w_water": [0.01], "rho": [1150.0]})
+    with pytest.raises(TabularIngestError, match=r"molar mass of \['chcl'\]"):
+        build_document(df, spec)
 
 
 # ---------------------------------------------------------------------------

@@ -87,6 +87,16 @@ def test_one_mole_fraction_in_a_ternary_is_kept_partial():
     assert r.closure == "under_determined"
 
 
+def test_a_composition_closed_to_its_reported_precision_is_complete():
+    # 0.3333 three times sums to 0.9999: closed within the rounding budget
+    # (3 x 0.5e-4), as the validator's CMP001 counts it — not partial.
+    r = resolve_composition(
+        [Term(c, 0.3333, "mole_fraction") for c in ("water", "ethanol", "methanol")],
+        _sample("water", "ethanol", "methanol"),
+    )
+    assert r.closure is None
+
+
 def test_mole_fractions_over_one_are_dropped():
     r = resolve_composition(
         [Term("water", 0.7, "mole_fraction"), Term("ethanol", 0.5, "mole_fraction")],
