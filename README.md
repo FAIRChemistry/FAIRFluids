@@ -54,7 +54,7 @@ uv pip install -e ".[all]"    # everything
 Run a one-off without installing into the environment:
 
 ```bash
-uv run fairfluids validate examples/ff2.json
+uv run fairfluids validate examples/synthetic_water_urea_density.json
 uv run --extra bayesian python -c "from fairfluids import analysis"
 ```
 
@@ -168,7 +168,7 @@ and `BayesianDataset.from_resolved` (VFT, η(T,x), posterior/corner plots).
 ```
 src/fairfluids/     the installable package (core, ingest, validation, viz, …)
 tests/              pytest suite
-examples/           example documents (ff.json, ff2.json) + source ThermoML XML
+examples/           synthetic example documents + their ThermoML source (scripts/make_examples.py)
 specifications/     the Markdown spec that generates the schema
 scripts/            maintenance tooling (schema sync check, figures)
 docs/               design docs (validator architecture, best practices)

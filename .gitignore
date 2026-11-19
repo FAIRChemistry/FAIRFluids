@@ -33,3 +33,10 @@ workspaces/
 # Notebook run outputs (posterior draws, derived documents) — regenerated, and
 # may hold corpus-derived data that must not enter git
 notebooks/output/
+
+# Real ThermoML corpus files and documents ingested from them: allowed
+# locally, never in git (audit decision 7.4). The shipped examples are the
+# synthetic ones from scripts/make_examples.py.
+examples/*
+!examples/synthetic_*
+.coverage

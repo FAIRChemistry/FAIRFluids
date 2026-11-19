@@ -137,6 +137,11 @@ def mint_identifier(
 #: Keys that describe the JSON-LD framing rather than the data.
 LD_KEYS = frozenset({"@id", "@type", "@context"})
 
+#: Fields that record *when* something happened rather than *what* it is. They
+#: stay in the document but not in the content hash, or re-ingesting the same
+#: file gives the curation record a new @id every day (audit L2).
+VOLATILE_FIELDS: dict[str, frozenset[str]] = {"Curation": frozenset({"date"})}
+
 #: How many hex characters of the content digest an unidentified object gets.
 _DIGEST_LENGTH = 16
 
@@ -247,7 +252,12 @@ def _stamp_model(
     identifier = getattr(node, field, None) if field else None
     local = _local_part(
         identifier,
-        lambda: node.model_dump(mode="json", by_alias=True, exclude_none=True),
+        lambda: node.model_dump(
+            mode="json",
+            by_alias=True,
+            exclude_none=True,
+            exclude=set(VOLATILE_FIELDS.get(type_name, ())) or None,
+        ),
     )
     minted = minter.mint(type_name, scope, local)
     if "ld_id" in type(node).model_fields and not _is_absolute(node.ld_id):
@@ -318,7 +328,10 @@ def _stamp_dict(
     if "@id" in node and type_name:
         field = IDENTIFIER_FIELDS.get(type_name)
         identifier = node.get(field) if field else None
-        local = _local_part(identifier, lambda: node)
+        volatile = VOLATILE_FIELDS.get(type_name, frozenset())
+        local = _local_part(
+            identifier, lambda: {k: v for k, v in node.items() if k not in volatile}
+        )
         minted = minter.mint(type_name, scope, local)
         if not _is_absolute(node["@id"]):
             node["@id"] = minted

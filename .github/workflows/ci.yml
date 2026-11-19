@@ -24,8 +24,10 @@ jobs:
           enable-cache: true
       - name: Install (all extras)
         run: uv pip install --system -e ".[all,dev]"
-      - name: Run test suite
-        run: pytest tests -q
+      # Coverage is reported, not gated: the number is for finding untested
+      # code, and a threshold would be gamed before it is understood.
+      - name: Run test suite (with coverage report)
+        run: pytest tests -q --cov=fairfluids --cov-report=term-missing:skip-covered
 
   base-install:
     name: base install + CLI
@@ -53,9 +55,17 @@ jobs:
       - name: Shipped examples must validate
         run: |
           fairfluids --help
-          fairfluids info examples/ff2.json
-          fairfluids validate examples/ff2.json
-          fairfluids validate examples/ff.json
+          fairfluids info examples/synthetic_water_urea_density.json
+          fairfluids validate examples/synthetic_water_urea_density.json
+          fairfluids validate examples/synthetic_water_urea_sound_speed.json
+      # A mixture (molality -> mole fractions) must ingest without any extra:
+      # the composition converters once lived in `analysis` and pulled sympy.
+      - name: Ingest a mixture on the bare install
+        run: |
+          fairfluids ingest thermoml examples/synthetic_water_urea_sound_speed.xml -o /tmp/doc.json
+          fairfluids validate /tmp/doc.json
+      - name: Shipped examples are what the generator produces
+        run: python scripts/make_examples.py --check
 
   schema-regen:
     name: generated schema matches spec
@@ -93,7 +103,38 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv pip install --system ruff
-      - run: ruff check src tests scripts
+      - run: ruff check src tests scripts fairfluids-neo4j/src fairfluids-neo4j/tests
       # `ruff format --check` is deliberately not enabled: it would rewrite 61 of
       # 93 files, burying the git history of a codebase that is already
       # consistently hand-formatted. Adopting a formatter is its own decision.
+
+  graph:
+    name: fairfluids-neo4j (unit + integration)
+    runs-on: ubuntu-latest
+    # A throwaway Neo4j, like the `neo4j-test` compose service: the integration
+    # tests refuse any database holding documents they did not create.
+    services:
+      neo4j:
+        image: neo4j:5-community
+        env:
+          NEO4J_AUTH: neo4j/fairfluids-test
+        ports:
+          - "17687:7687"
+        options: >-
+          --health-cmd "curl -fsS http://localhost:7474/ || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+    env:
+      FAIRFLUIDS_NEO4J_TEST_URI: bolt://localhost:17687
+      FAIRFLUIDS_NEO4J_TEST_AUTH: neo4j/fairfluids-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install fairfluids and the adapter
+        run: uv pip install --system -e . -e "fairfluids-neo4j[test]"
+      - name: Adapter tests (projection, loader against the service)
+        working-directory: fairfluids-neo4j
+        run: pytest tests -q

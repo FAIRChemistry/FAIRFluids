@@ -92,6 +92,7 @@ def build_thermoml(
     datasets: list[Dataset],
     *,
     doi: str = "10.0000/test",
+    title: str = "Test",
 ) -> str:
     """Return a ThermoML XML string.
 
@@ -107,12 +108,14 @@ def build_thermoml(
     ds_xml = "".join(_dataset_xml(i, ds) for i, ds in enumerate(datasets, 1))
     return (
         f'<?xml version="1.0"?><DataReport xmlns="{NS}">'
-        f"<Citation><sTitle>Test</sTitle><sDOI>{doi}</sDOI></Citation>"
+        f"<Citation><sTitle>{title}</sTitle><sDOI>{doi}</sDOI></Citation>"
         f"{comp_xml}{ds_xml}</DataReport>"
     )
 
 
-def write_thermoml(path, compounds, datasets, *, doi: str = "10.0000/test") -> str:
+def write_thermoml(
+    path, compounds, datasets, *, doi: str = "10.0000/test", title: str = "Test"
+) -> str:
     """Write a ThermoML fixture to *path* and return the path as a string."""
-    path.write_text(build_thermoml(compounds, datasets, doi=doi), encoding="utf-8")
+    path.write_text(build_thermoml(compounds, datasets, doi=doi, title=title), encoding="utf-8")
     return str(path)

@@ -1,0 +1,3906 @@
+{
+  "documentID": "10.0000/fairfluids-example-density",
+  "version": "3.3",
+  "citation": {
+    "doi": "10.0000/fairfluids-example-density",
+    "title": "Synthetic example data (not measured) - FAIRFluids",
+    "author": [],
+    "identifier": [],
+    "@id": "fairfluids:Citation/38b5569d2d5952c4",
+    "@type": [
+      "fairfluids:Citation"
+    ],
+    "@context": {
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "prov": "http://www.w3.org/ns/prov#",
+      "schema": "https://schema.org/",
+      "unit": "http://qudt.org/vocab/unit/",
+      "doi": "schema:identifier",
+      "title": "schema:name"
+    }
+  },
+  "curation": {
+    "extractionMethod": "thermoml_import",
+    "tool": "FF2 thermoml ingest",
+    "toolVersion": "3.3.2",
+    "sourceHash": "b4c1b3513051f6b2c6604ee34bdcb4a4b0fa296a992ed5e7723ad7e6a20a0b80",
+    "reviewStatus": "unreviewed",
+    "@id": "fairfluids:Curation/6322ff395620ccaf",
+    "@type": [
+      "fairfluids:Curation"
+    ],
+    "@context": {
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "prov": "http://www.w3.org/ns/prov#",
+      "schema": "https://schema.org/",
+      "unit": "http://qudt.org/vocab/unit/"
+    }
+  },
+  "compound": [
+    {
+      "compoundID": "water",
+      "commonName": "water",
+      "molecularFormula": "H2O",
+      "molecularWeight": 18.015,
+      "tag": [],
+      "@id": "fairfluids:Compound/water",
+      "@type": [
+        "fairfluids:Compound"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "compoundID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "compoundID": "urea",
+      "commonName": "urea",
+      "molecularFormula": "CH4N2O",
+      "molecularWeight": 60.056,
+      "tag": [],
+      "@id": "fairfluids:Compound/urea",
+      "@type": [
+        "fairfluids:Compound"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "compoundID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "system": [
+    {
+      "systemID": "system_1",
+      "name": "water",
+      "component": [
+        {
+          "compoundID": "water",
+          "@id": "fairfluids:Component/system_1/water",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "@id": "fairfluids:System/system_1",
+      "@type": [
+        "fairfluids:System"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "systemID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "systemID": "system_2",
+      "name": "water + urea",
+      "component": [
+        {
+          "compoundID": "water",
+          "@id": "fairfluids:Component/system_2/water",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "compoundID": "urea",
+          "@id": "fairfluids:Component/system_2/urea",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "@id": "fairfluids:System/system_2",
+      "@type": [
+        "fairfluids:System"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "systemID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "stateSpace": [
+    {
+      "stateSpaceID": "statespace_1",
+      "name": "temperature, pressure -> density",
+      "inputDimension": [
+        {
+          "dimensionID": "v1",
+          "quantity": "temperature",
+          "unit": {
+            "ucumCode": "K",
+            "name": "kelvin",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_1/v1/K",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_1/v1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "c1",
+          "quantity": "pressure",
+          "unit": {
+            "ucumCode": "kPa",
+            "name": "kilopascal",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_1/c1/kPa",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 1,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_1/c1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "outputDimension": [
+        {
+          "dimensionID": "p1",
+          "quantity": "density",
+          "unit": {
+            "ucumCode": "kg/m3",
+            "name": "kilogram per cubic metre",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_1/p1/kg%2Fm3",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "phase": "liquid",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_1/p1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "@id": "fairfluids:StateSpace/statespace_1",
+      "@type": [
+        "fairfluids:StateSpace"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "stateSpaceID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "stateSpaceID": "statespace_2",
+      "name": "temperature, pressure -> density",
+      "inputDimension": [
+        {
+          "dimensionID": "v1",
+          "quantity": "temperature",
+          "unit": {
+            "ucumCode": "K",
+            "name": "kelvin",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_2/v1/K",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_2/v1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "c1",
+          "quantity": "pressure",
+          "unit": {
+            "ucumCode": "kPa",
+            "name": "kilopascal",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_2/c1/kPa",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 1,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_2/c1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "x_water",
+          "quantity": "mole_fraction",
+          "unit": {
+            "ucumCode": "1",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_2/x_water/1",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 2,
+          "appliesTo": "water",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_2/x_water",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "x_urea",
+          "quantity": "mole_fraction",
+          "unit": {
+            "ucumCode": "1",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_2/x_urea/1",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 3,
+          "appliesTo": "urea",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_2/x_urea",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "outputDimension": [
+        {
+          "dimensionID": "p1",
+          "quantity": "density",
+          "unit": {
+            "ucumCode": "kg/m3",
+            "name": "kilogram per cubic metre",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/statespace_2/p1/kg%2Fm3",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "phase": "liquid",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/statespace_2/p1",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "@id": "fairfluids:StateSpace/statespace_2",
+      "@type": [
+        "fairfluids:StateSpace"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "stateSpaceID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "method": [
+    {
+      "methodID": "method_1",
+      "type": "literature",
+      "name": "Test",
+      "parameter": [],
+      "@id": "fairfluids:Method/method_1",
+      "@type": [
+        "fairfluids:Method"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "methodID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "derivation": [],
+  "dataset": [
+    {
+      "datasetID": "dataset_1",
+      "systemID": "system_1",
+      "stateSpaceID": "statespace_1",
+      "name": "ThermoML dataset 1",
+      "methodID": "method_1",
+      "series": [
+        {
+          "seriesID": "dataset_1_series_1",
+          "condition": [
+            {
+              "conditionID": "cond_c1",
+              "dimensionID": "c1",
+              "quantity": "pressure",
+              "value": 101.325,
+              "unit": {
+                "ucumCode": "kPa",
+                "name": "kilopascal",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_1/dataset_1_series_1/cond_c1/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_1/dataset_1_series_1/cond_c1",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "dataset_1_series_1_p1",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 283.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p1/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 999.84,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p1/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p1",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p2",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 288.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p2/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 999.45,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p2/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p2",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p3",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 293.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p3/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 998.85,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p3/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p3",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p4",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 298.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p4/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 998.01,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p4/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p4",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p5",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 303.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p5/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 996.95,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p5/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p5",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p6",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 308.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p6/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 995.67,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p6/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p6",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p7",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 313.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p7/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 994.16,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p7/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p7",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p8",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 318.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p8/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 992.43,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p8/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p8",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_1_series_1_p9",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 323.15,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p9/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 990.47,
+                  "@id": "fairfluids:DimensionValue/dataset_1/dataset_1_series_1/dataset_1_series_1_p9/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_1/dataset_1_series_1/dataset_1_series_1_p9",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_1/dataset_1_series_1",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "seriesID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "fittedModel": [],
+      "externalReference": [],
+      "@id": "fairfluids:DataSet/dataset_1",
+      "@type": [
+        "fairfluids:DataSet"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "datasetID": {
+          "@type": "@id"
+        },
+        "systemID": {
+          "@type": "@id"
+        },
+        "stateSpaceID": {
+          "@type": "@id"
+        },
+        "methodID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "datasetID": "dataset_2",
+      "systemID": "system_2",
+      "stateSpaceID": "statespace_2",
+      "name": "ThermoML dataset 2",
+      "methodID": "method_1",
+      "series": [
+        {
+          "seriesID": "dataset_2_series_1",
+          "condition": [
+            {
+              "conditionID": "cond_c1",
+              "dimensionID": "c1",
+              "quantity": "pressure",
+              "value": 101.325,
+              "unit": {
+                "ucumCode": "kPa",
+                "name": "kilopascal",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_2/dataset_2_series_1/cond_c1/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_1/cond_c1",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "conditionID": "composition",
+              "composition": {
+                "type": "mole_fraction",
+                "entry": [
+                  {
+                    "compoundID": "water",
+                    "value": 0.98,
+                    "dimensionID": "x_water",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_1/composition/865514dbb2184b7a/water",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "urea",
+                    "value": 0.02,
+                    "dimensionID": "x_urea",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_1/composition/865514dbb2184b7a/urea",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  }
+                ],
+                "@id": "fairfluids:Composition/dataset_2/dataset_2_series_1/composition/865514dbb2184b7a",
+                "@type": [
+                  "fairfluids:Composition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "compositionID": {
+                    "@type": "@id"
+                  }
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_1/composition",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "dataset_2_series_1_p1",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 283.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p1/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1005.04,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p1/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p1",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p2",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 288.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p2/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1004.65,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p2/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p2",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p3",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 293.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p3/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1004.05,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p3/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p3",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p4",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 298.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p4/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1003.21,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p4/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p4",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p5",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 303.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p5/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1002.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p5/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p5",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p6",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 308.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p6/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1000.87,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p6/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p6",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p7",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 313.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p7/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 999.36,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p7/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p7",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p8",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 318.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p8/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 997.63,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p8/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p8",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_1_p9",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 323.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p9/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 995.67,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_1/dataset_2_series_1_p9/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_1/dataset_2_series_1_p9",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_2/dataset_2_series_1",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "seriesID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "seriesID": "dataset_2_series_2",
+          "condition": [
+            {
+              "conditionID": "cond_c1",
+              "dimensionID": "c1",
+              "quantity": "pressure",
+              "value": 101.325,
+              "unit": {
+                "ucumCode": "kPa",
+                "name": "kilopascal",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_2/dataset_2_series_2/cond_c1/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_2/cond_c1",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "conditionID": "composition",
+              "composition": {
+                "type": "mole_fraction",
+                "entry": [
+                  {
+                    "compoundID": "water",
+                    "value": 0.95,
+                    "dimensionID": "x_water",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_2/composition/0e5e6d296167fe23/water",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "urea",
+                    "value": 0.05,
+                    "dimensionID": "x_urea",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_2/composition/0e5e6d296167fe23/urea",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  }
+                ],
+                "@id": "fairfluids:Composition/dataset_2/dataset_2_series_2/composition/0e5e6d296167fe23",
+                "@type": [
+                  "fairfluids:Composition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "compositionID": {
+                    "@type": "@id"
+                  }
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_2/composition",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "dataset_2_series_2_p10",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 283.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p10/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1012.84,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p10/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p10",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p11",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 288.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p11/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1012.45,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p11/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p11",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p12",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 293.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p12/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1011.85,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p12/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p12",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p13",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 298.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p13/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1011.01,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p13/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p13",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p14",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 303.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p14/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1009.95,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p14/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p14",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p15",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 308.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p15/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1008.67,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p15/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p15",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p16",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 313.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p16/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1007.16,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p16/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p16",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p17",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 318.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p17/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1005.43,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p17/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p17",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_2_p18",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 323.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p18/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1003.47,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_2/dataset_2_series_2_p18/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_2/dataset_2_series_2_p18",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_2/dataset_2_series_2",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "seriesID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "seriesID": "dataset_2_series_3",
+          "condition": [
+            {
+              "conditionID": "cond_c1",
+              "dimensionID": "c1",
+              "quantity": "pressure",
+              "value": 101.325,
+              "unit": {
+                "ucumCode": "kPa",
+                "name": "kilopascal",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_2/dataset_2_series_3/cond_c1/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_3/cond_c1",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "conditionID": "composition",
+              "composition": {
+                "type": "mole_fraction",
+                "entry": [
+                  {
+                    "compoundID": "water",
+                    "value": 0.9,
+                    "dimensionID": "x_water",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_3/composition/21168d760ab7a06b/water",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "urea",
+                    "value": 0.1,
+                    "dimensionID": "x_urea",
+                    "@id": "fairfluids:CompositionEntry/dataset_2/dataset_2_series_3/composition/21168d760ab7a06b/urea",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  }
+                ],
+                "@id": "fairfluids:Composition/dataset_2/dataset_2_series_3/composition/21168d760ab7a06b",
+                "@type": [
+                  "fairfluids:Composition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "compositionID": {
+                    "@type": "@id"
+                  }
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_2/dataset_2_series_3/composition",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "dataset_2_series_3_p19",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 283.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p19/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1025.84,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p19/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p19",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p20",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 288.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p20/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1025.45,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p20/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p20",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p21",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 293.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p21/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1024.85,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p21/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p21",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p22",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 298.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p22/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1024.01,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p22/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p22",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p23",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 303.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p23/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1022.95,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p23/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p23",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p24",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 308.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p24/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1021.67,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p24/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p24",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p25",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 313.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p25/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1020.16,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p25/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p25",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p26",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 318.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p26/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1018.43,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p26/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p26",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "dataset_2_series_3_p27",
+              "inputValue": [
+                {
+                  "dimensionID": "v1",
+                  "value": 323.15,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p27/v1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "p1",
+                  "value": 1016.47,
+                  "@id": "fairfluids:DimensionValue/dataset_2/dataset_2_series_3/dataset_2_series_3_p27/p1",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_2/dataset_2_series_3/dataset_2_series_3_p27",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_2/dataset_2_series_3",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "seriesID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "fittedModel": [],
+      "externalReference": [],
+      "@id": "fairfluids:DataSet/dataset_2",
+      "@type": [
+        "fairfluids:DataSet"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "datasetID": {
+          "@type": "@id"
+        },
+        "systemID": {
+          "@type": "@id"
+        },
+        "stateSpaceID": {
+          "@type": "@id"
+        },
+        "methodID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "externalReference": [],
+  "@id": "fairfluids:FAIRFluidsDocument/10.0000%2Ffairfluids-example-density",
+  "@type": [
+    "fairfluids:FAIRFluidsDocument"
+  ],
+  "@context": {
+    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "schema": "https://schema.org/",
+    "unit": "http://qudt.org/vocab/unit/",
+    "documentID": {
+      "@type": "@id"
+    }
+  }
+}

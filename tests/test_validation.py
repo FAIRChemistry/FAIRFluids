@@ -1017,7 +1017,10 @@ def test_every_id_scope_names_a_real_field():
         assert hasattr(lib, scope), scope
 
 
-@pytest.mark.parametrize("fname", ["ff2.json", "ff.json"])
+@pytest.mark.parametrize(
+    "fname",
+    ["synthetic_water_urea_density.json", "synthetic_water_urea_sound_speed.json"],
+)
 def test_shipped_docs_error_free(fname):
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", fname)
     if not os.path.exists(path):

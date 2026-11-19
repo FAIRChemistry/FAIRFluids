@@ -252,3 +252,16 @@ def test_every_class_with_an_id_field_is_accounted_for():
         and any(f.endswith("ID") for f in cls.model_fields)
     }
     assert unmapped == {}
+
+
+def test_the_ingest_date_does_not_change_an_id():
+    """Re-ingesting the same file on another day gave the curation record a
+    new @id (audit L2): the date fed the content hash. It is volatile now."""
+    from fairfluids.core.identity import assign_ids
+    from fairfluids.core.lib import Curation, FAIRFluidsDocument
+
+    def curation_id(day: str) -> str:
+        doc = FAIRFluidsDocument(documentID="d", curation=Curation(date=day, tool="t"))
+        return assign_ids(doc).curation.ld_id
+
+    assert curation_id("2026-11-19") == curation_id("2030-01-01")

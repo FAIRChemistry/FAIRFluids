@@ -189,7 +189,8 @@ def test_property_table_merges_one_quantity_reported_in_two_units():
 
 def test_acceptance_examples_plus_thermoml(tmp_path):
     """≤5 lines: all density vs T for systems containing water."""
-    if not (EXAMPLES / "ff.json").exists():
+    example = EXAMPLES / "synthetic_water_urea_density.json"
+    if not example.exists():
         pytest.skip("examples/ not present")
     path = write_thermoml(
         tmp_path / "density.xml",
@@ -207,7 +208,9 @@ def test_acceptance_examples_plus_thermoml(tmp_path):
     )
     ingested = from_thermoml(path)
 
-    store = DocumentStore.from_folder(EXAMPLES)
+    # the shipped (synthetic) example only: real corpus files may sit in
+    # examples/ locally (gitignored) and must not change what this asserts
+    store = DocumentStore.from_paths([example])
     store = store.extend([ingested])
     table = store.filter(compounds=["water"]).property_table(
         "density", against="temperature"
