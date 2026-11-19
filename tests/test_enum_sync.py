@@ -18,10 +18,12 @@ from fairfluids.core.lib import CompositionClosure, CompositionType, Uncertainty
 
 
 def test_the_mapping_spec_offers_exactly_the_composition_types():
-    from fairfluids.ingest.tabular.spec import CompositionSpec
+    # Every fraction type, plus molality: a basis a mapping may *state*, which
+    # is converted and never stored as a Composition type (audit §7.17).
+    from fairfluids.ingest.tabular.spec import MOLALITY, CompositionSpec
 
     literal = CompositionSpec.model_fields["type"].annotation
-    assert set(get_args(literal)) == {t.value for t in CompositionType}
+    assert set(get_args(literal)) == {t.value for t in CompositionType} | {MOLALITY}
 
 
 def test_the_validator_reads_the_enums():

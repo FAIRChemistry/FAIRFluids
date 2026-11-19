@@ -99,7 +99,7 @@ constants:
 |---|---|
 | `input` | a state coordinate that varies down the table |
 | `output` | a measured property |
-| `composition` | one component's fraction; several make up a mixture |
+| `composition` | one component's fraction — or its molality — in the sample |
 | `composition_ratio` | a molar ratio ("1:8"), converted to mole fractions in code |
 | `uncertainty` | the standard uncertainty of another column |
 | `series_key` | a sample label — distinct values are distinct samples |
@@ -128,6 +128,10 @@ columns:
 
 `components` names the compound at each position of the ratio. Ratios of any
 order work — `1:4:2.5` with three components.
+
+Each entry keeps where it came from: `sourceBasis: amount_ratio` and its own
+part as `sourceValue` (1 and 8 for "1:8"), so the printed ratio can be read back
+from the document — the numbers in the paper, not a computed 0.1111.
 
 This matters more than it looks. A mapping that declares `mole_fraction: 0.1111`
 states the result of a calculation that nobody can check against the paper; a
@@ -184,6 +188,44 @@ a fixed `composition:` instead of a column. The rules:
 - A blank fraction cell leaves the ratio alone.
 - Mass fractions need the molar mass of every compound involved, the ratio's
   included.
+
+### Composition given as a molality
+
+A molality — mol per kg of *solvent* — converts to mole fractions with molar
+masses alone; no density is needed. On one kilogram of solvent the solute
+amounts are the molalities, and the solvent is `1000 / M` mol:
+
+```yaml
+compounds:
+  water: {molecularFormula: H2O}
+  nacl:  {molecularFormula: NaCl}
+columns:
+  "m(NaCl) / mol kg-1": {role: composition, quantity: molality, unit: mol/kg,
+                         compound: nacl}
+```
+
+1 mol/kg NaCl is stored as x(nacl) = 0.017696 with `sourceBasis: molality`,
+`sourceValue: 1.0`, `sourceUnit: mol/kg`; a molality of 0 is the pure solvent.
+A molality fixed for the whole table goes into
+`composition: {type: molality, entry: {nacl: 1.0}}`.
+
+**Which kilogram?** The molality is per kg of the solvent, and the mapping must
+make that unambiguous:
+
+- next to a `composition_ratio`, the ratio's compounds are the solvent — a salt
+  in a eutectic solvent at 1:2 is per kg of the eutectic solvent;
+- otherwise the one declared compound nothing else is stated for;
+- otherwise name it: `solvent: [water]`. A solvent of several compounds needs
+  their proportions, given as a `composition_ratio`.
+
+Only the solvent's molar mass is needed, not the solute's.
+
+**Check the paper's definition.** An amount per kg of *solution* has the same
+unit, mol/kg, and is a different quantity (at 1 mol/kg NaCl the two readings
+differ by about 6 %). Map a column as `molality` only when the paper means per
+kg of solvent; the scaffold proposes it and says so. A molality is a
+composition, so it is not an `input` axis — except for a titration
+(`series.in_situ`), where the axis stays in mol/kg.
 
 ### A coordinate written outside the columns
 

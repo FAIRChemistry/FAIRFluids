@@ -31,6 +31,7 @@ from fairfluids.core.composition_resolver import (
     NoComposition,
     Sample,
     Scope,
+    Source,
     Term,
     resolve_composition,
 )
@@ -72,9 +73,13 @@ from .ratio import (
     parse_ratio,
     resolve_components,
 )
-from .spec import PREPARATION_FIELDS, ColumnSpec, load_spec
+from .spec import MOLALITY, MOLALITY_UNIT, PREPARATION_FIELDS, ColumnSpec, load_spec
 
 logger = logging.getLogger(__name__)
+
+#: ``sourceBasis`` of an entry that comes from a molar ratio cell; its
+#: ``sourceValue`` is the entry's own part of the ratio ("1:2" -> 1 and 2).
+AMOUNT_RATIO = "amount_ratio"
 
 #: Composition columns are fractions; which kind is decided by the quantity.
 #: Whatever the kind, the stored Composition is a mole fraction (the one
@@ -101,7 +106,8 @@ def _resolved(
     *,
     where: str,
     uncertainty_of: Optional[dict[str, Optional[Uncertainty]]] = None,
-    group: tuple[str, ...] = (),
+    solvent: tuple[str, ...] = (),
+    ratio_parts: Optional[dict[str, float]] = None,
 ) -> Optional[Composition]:
     """The engine's one door to the composition resolver.
 
@@ -111,8 +117,14 @@ def _resolved(
     invariants of a stored composition are the resolver's, exactly as for
     ThermoML (audit §7.14). The sample is what the terms name: a mapping may
     cover several mixtures, and a compound one sample does not name is not in
-    it. *group* names the compounds whose proportions a ratio fixed (their
-    terms are shares within the group, scope ``solvent``).
+    it. *solvent* names the compounds a ratio fixed the proportions of (their
+    terms are shares within the group, scope ``solvent``), or the solvent a
+    molality is per kg of.
+
+    Provenance: a converted entry keeps the reported basis and value. An entry
+    that comes from a ratio keeps ``amount_ratio`` and its own part, so "1:2"
+    stays readable from the document as the parts 1 and 2 — printed numbers,
+    not a computed 0.3333.
 
     A stated uncertainty stays with a value reported as a mole fraction. A
     converted value does not get it: a u(w) is not a u(x), and propagating it
@@ -120,15 +132,22 @@ def _resolved(
     """
     if not terms:
         return None
-    components = tuple(dict.fromkeys(t.compound for t in terms))
-    sample = Sample(components, group, {c: molar_masses.get(c) for c in components})
+    components = tuple(dict.fromkeys([*(t.compound for t in terms), *solvent]))
+    sample = Sample(components, solvent, {c: molar_masses.get(c) for c in components})
     result = resolve_composition(terms, sample)
     if isinstance(result, NoComposition):
         return None
     if isinstance(result, Dropped):
-        raise TabularIngestError(_unresolved(result.reason, terms, molar_masses, where=where))
+        raise TabularIngestError(
+            _unresolved(result.reason, terms, molar_masses, where=where, solvent=solvent)
+        )
     if not isinstance(result, MoleFractions):
-        raise TabularIngestError(f"{where}: the composition did not resolve to mole fractions")
+        # Scalars: the resolver would keep a molality it cannot convert as a
+        # condition (as for ThermoML). A mapping stores mole fractions, so it
+        # says what the conversion is missing instead.
+        raise TabularIngestError(
+            _unresolved("not_converted", terms, molar_masses, where=where, solvent=solvent)
+        )
 
     stated = uncertainty_of or {}
     dropped = sorted(c for c in result.sources if stated.get(c) is not None)
@@ -141,6 +160,8 @@ def _resolved(
     entries = []
     for cid, x in result.fractions.items():
         source = result.sources.get(cid)
+        if ratio_parts and cid in ratio_parts:
+            source = Source(AMOUNT_RATIO, ratio_parts[cid])
         entries.append(
             CompositionEntry(
                 compoundID=cid,
@@ -148,6 +169,7 @@ def _resolved(
                 uncertainty=None if source else stated.get(cid),
                 sourceBasis=source.basis if source else None,
                 sourceValue=source.value if source else None,
+                sourceUnit=source.unit if source else None,
             )
         )
     return Composition(
@@ -158,10 +180,29 @@ def _resolved(
 
 
 def _unresolved(
-    reason: str, terms: list[Term], molar_masses: dict[str, Optional[float]], *, where: str
+    reason: str,
+    terms: list[Term],
+    molar_masses: dict[str, Optional[float]],
+    *,
+    where: str,
+    solvent: tuple[str, ...] = (),
 ) -> str:
     """Why a stated composition cannot be stored, as the fix the mapping needs."""
     kinds = {t.kind for t in terms}
+    if MOLALITY in kinds:
+        # A molality counts the kilogram of solvent in moles: that needs the
+        # solvent's molar mass — not a density, and not the solute's.
+        missing = sorted(c for c in solvent if not molar_masses.get(c))
+        if missing:
+            return (
+                f"{where}: molalities are converted to mole fractions, which needs "
+                f"the molar mass of the solvent {missing}. Add `molecularWeight` or "
+                "`molecularFormula` under `compounds:` in the mapping."
+            )
+        return (
+            f"{where}: the molalities did not resolve to mole fractions ({reason}) "
+            f"with the solvent {list(solvent)}"
+        )
     if reason == "needs_density" and CompositionType.VOLUME_FRACTION.value in kinds:
         return (
             f"{where}: volume fractions cannot be converted to mole fractions "
@@ -342,7 +383,8 @@ class _Shares:
     """Fractions stated for one sample: shares of the whole."""
 
     where: str
-    terms: list[Term] = field(default_factory=list)       # the positive ones
+    kind: str = CompositionType.MOLE_FRACTION.value
+    terms: list[Term] = field(default_factory=list)       # positive ones; molality: all
     values: list[float] = field(default_factory=list)     # every stated value
     uncertainty_of: dict[str, Optional[Uncertainty]] = field(default_factory=dict)
 
@@ -373,23 +415,86 @@ def _sample_composition(
     group = _ratio_group(row, ratio_cols, spec, row_no=row_no)
     if shares is not None and not shares.terms:
         shares = None  # every fraction blank or zero: nothing stated
+    if shares is not None and shares.kind == MOLALITY:
+        return _molal_composition(shares, group, spec, mm)
     if group is None:
         if shares is None:
             return None
         _check_closure(shares.values, tolerance, where=shares.where)
         return _resolved(shares.terms, mm, where=shares.where, uncertainty_of=shares.uncertainty_of)
-    y, where = group
+    y, parts, where = group
     if shares is None:
         return _resolved(
             [Term(c, v, CompositionType.MOLE_FRACTION.value) for c, v in y.items() if v > 0],
             {},
             where=where,
+            ratio_parts=parts,
         )
-    return _ratio_with_shares(y, shares, mm, tolerance=tolerance, where=where)
+    return _ratio_with_shares(y, parts, shares, mm, tolerance=tolerance, where=where)
+
+
+def _molal_composition(
+    shares: _Shares,
+    group: Optional[tuple[dict[str, float], dict[str, float], str]],
+    spec: Any,
+    molar_masses: dict[str, Optional[float]],
+) -> Optional[Composition]:
+    """Molalities: amounts per kg of solvent, so the solvent must be known.
+
+    Next to a ratio the ratio's compounds are the solvent (a salt in a
+    eutectic solvent); otherwise :func:`_solvent_of` names it. Converting
+    needs the solvent's molar mass, never a density.
+    """
+    if group is not None:
+        y, parts, where = group
+        both = sorted(set(y) & {t.compound for t in shares.terms})
+        if both:
+            raise TabularIngestError(
+                f"{where}: {both} is in the ratio and also given a molality. Next to "
+                "a molality the ratio describes the solvent, and a molality is an "
+                "amount per kg of the other compounds"
+            )
+        members = tuple(c for c, v in y.items() if v > 0)
+        terms = [
+            Term(c, y[c], CompositionType.MOLE_FRACTION.value, Scope.SOLVENT) for c in members
+        ] + shares.terms
+        return _resolved(
+            terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of,
+            solvent=members, ratio_parts=parts,
+        )
+    return _resolved(
+        shares.terms, molar_masses, where=shares.where,
+        uncertainty_of=shares.uncertainty_of, solvent=_solvent_of(spec, shares),
+    )
+
+
+def _solvent_of(spec: Any, shares: _Shares) -> tuple[str, ...]:
+    """The one compound a molality is per kg of: declared, or else the only
+    declared compound nothing else is stated for."""
+    if spec.solvent:
+        if len(spec.solvent) > 1:
+            raise TabularIngestError(
+                f"{shares.where}: the solvent {spec.solvent} has several compounds, and "
+                "the mapping does not say in which proportions. Give the solvent as a "
+                "composition_ratio; it is then the solvent the molalities refer to."
+            )
+        return tuple(spec.solvent)
+    stated = {s.compound for s in spec.composition_columns.values()}
+    if spec.composition is not None:
+        stated |= set(spec.composition.entry)
+    candidates = [c for c in spec.compounds if c not in stated]
+    if len(candidates) == 1:
+        return (candidates[0],)
+    raise TabularIngestError(
+        f"{shares.where}: a molality is an amount per kg of solvent, and the mapping "
+        f"does not say which compound that is (candidates: {candidates or 'none'}). "
+        "Name it under `solvent:`."
+    )
 
 
 def _ratio_with_shares(
     y: dict[str, float],
+    parts: dict[str, float],
     shares: _Shares,
     molar_masses: dict[str, Optional[float]],
     *,
@@ -422,7 +527,8 @@ def _ratio_with_shares(
         Term(c, y[c], CompositionType.MOLE_FRACTION.value, Scope.SOLVENT) for c in members
     ] + shares.terms
     return _resolved(
-        terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of, group=members
+        terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of,
+        solvent=members, ratio_parts=parts,
     )
 
 
@@ -444,25 +550,43 @@ def _column_shares(
             "a composition has exactly one type"
         )
     kind = kinds.pop()
-    if kind not in _FRACTION_KINDS:
+    if kind not in _FRACTION_KINDS and kind != MOLALITY:
         raise TabularIngestError(
             f"composition columns must be a fraction quantity, got {kind!r}. "
             "Non-fraction measures (molality, concentration) belong in `constants` "
             "or as an input column."
         )
 
-    shares = _Shares(where=f"row {row_no}: composition fractions")
+    molal = kind == MOLALITY
+    shares = _Shares(
+        where=f"row {row_no}: composition {'molalities' if molal else 'fractions'}", kind=kind
+    )
     for col, s in comp_cols.items():
         value = _number(row.get(col), column=col, row=row_no)
         if value is None:
             continue
         if value < 0:
-            raise TabularIngestError(f"row {row_no}, column {col!r}: negative fraction {value}")
+            raise TabularIngestError(
+                f"row {row_no}, column {col!r}: negative {'molality' if molal else 'fraction'} {value}"
+            )
         shares.values.append(value)
-        if value > 0:  # absence encodes zero (design principle 5)
+        if molal:
+            # Zero molality is a statement (the pure solvent), not an absence.
+            shares.terms.append(_molality_term(s.compound, value, s.unit))
+            shares.uncertainty_of[s.compound] = (stated or {}).get(col)
+        elif value > 0:  # absence encodes zero (design principle 5)
             shares.terms.append(Term(s.compound, value, kind))
             shares.uncertainty_of[s.compound] = (stated or {}).get(col)
     return shares
+
+
+def _molality_term(compound: str, value: float, unit: Optional[str]) -> Term:
+    """A molality in mol/kg, whatever unit the mapping states it in."""
+    from fairfluids.core.units import convert
+
+    if unit and unit != MOLALITY_UNIT:
+        value = float(convert(value, unit, MOLALITY_UNIT))
+    return Term(compound, value, MOLALITY, unit=_unit(MOLALITY_UNIT))
 
 
 def _fixed_shares(spec: Any) -> Optional[_Shares]:
@@ -470,8 +594,16 @@ def _fixed_shares(spec: Any) -> Optional[_Shares]:
     cs = spec.composition
     if cs is None or not cs.entry:
         return None
+    if cs.type == MOLALITY:
+        return _Shares(
+            where="`composition` molalities",
+            kind=MOLALITY,
+            terms=[_molality_term(cid, v, cs.unit) for cid, v in cs.entry.items()],
+            values=list(cs.entry.values()),
+        )
     return _Shares(
         where="`composition` fractions",
+        kind=cs.type,
         terms=[Term(cid, value, cs.type) for cid, value in cs.entry.items() if value > 0],
         values=list(cs.entry.values()),
     )
@@ -479,9 +611,10 @@ def _fixed_shares(spec: Any) -> Optional[_Shares]:
 
 def _ratio_group(
     row: pd.Series, ratio_cols: dict[str, ColumnSpec], spec: Any, *, row_no: int
-) -> Optional[tuple[dict[str, float], str]]:
+) -> Optional[tuple[dict[str, float], dict[str, float], str]]:
     """The proportions a molar ratio cell such as ``"1:8"`` fixes, as mole
-    fractions within its compounds — and where it was read.
+    fractions within its compounds, the printed part of each compound, and
+    where it was read.
 
     Papers on eutectic solvents state the ratio the mixture was prepared at,
     not its mole fractions. Converting is arithmetic (``x_i = r_i / Σr``), so it
@@ -506,7 +639,8 @@ def _ratio_group(
         else:
             names = [row.get(c) for c in s.component_columns or []]
             components = resolve_components(names, spec.compound_names, where=where)
-        return mole_fractions_from_ratio(parts, components), where
+        fractions = mole_fractions_from_ratio(parts, components)
+        return fractions, dict(zip(components, parts, strict=True)), where
     except RatioError as exc:
         raise TabularIngestError(f"{where}: {exc}") from exc
 
@@ -654,12 +788,14 @@ def build_document(
     # In-situ composition varies within one sample, so it is an input axis.
     if spec.series.in_situ:
         for col, s in comp_cols.items():
+            # A titration keeps the axis it was run along; a molality keeps its unit.
+            axis_unit = s.unit if s.quantity == MOLALITY and s.unit else "1"
             d = Dimension(
                 dimensionID=_dimension_id(
                     ColumnSpec(
                         role="input",
                         quantity=s.quantity or "mole_fraction",
-                        unit="1",
+                        unit=axis_unit,
                         compound=s.compound,
                     ),
                     col,
@@ -667,7 +803,7 @@ def build_document(
                 ),
                 axisIndex=len(in_dims),
                 quantity=_quantity(s.quantity or "mole_fraction", where=f"column {col!r}"),
-                unit=_unit("1"),
+                unit=_unit(axis_unit),
                 appliesTo=s.compound,
             )
             in_dims.append(d)

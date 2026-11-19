@@ -283,6 +283,25 @@ class SystemSpec(BaseModel):
     description: Optional[str] = None
 
 
+#: Molality — mol per kg of *solvent* — is the one non-fraction composition a
+#: mapping may state: it converts to mole fractions with molar masses alone
+#: (no density). Amount per kg of *solution* is a different quantity with the
+#: same unit, and is not accepted under this name.
+MOLALITY = "molality"
+MOLALITY_UNIT = "mol/kg"
+
+
+def _check_molality_unit(unit: Optional[str], *, where: str) -> None:
+    from fairfluids.core.units import compatible
+
+    if not unit or not compatible(unit, MOLALITY_UNIT):
+        raise ValueError(
+            f"{where}: a molality is stated in mol/kg (or mmol/kg), got {unit!r}. "
+            "Check that the paper means per kg of solvent — an amount per kg of "
+            "solution has the same unit and is a different quantity."
+        )
+
+
 class CompositionSpec(BaseModel):
     """A composition that is fixed for the whole table and stated outside it.
 
@@ -295,13 +314,31 @@ class CompositionSpec(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["mole_fraction", "mass_fraction", "volume_fraction"] = "mole_fraction"
+    type: Literal["mole_fraction", "mass_fraction", "volume_fraction", "molality"] = (
+        "mole_fraction"
+    )
     entry: dict[str, float] = Field(default_factory=dict)
+    unit: Optional[str] = Field(
+        default=None,
+        description="For type 'molality' only: the unit of the entries, mol/kg "
+        "(the default) or mmol/kg. Molality is per kg of *solvent*; see `solvent`.",
+    )
     quote: Optional[str] = Field(
         default=None,
         description="The caption or sentence that states the composition, verbatim. "
         "The PDF-extraction checks require every fraction (or its complement) in it.",
     )
+
+    @model_validator(mode="after")
+    def _check(self) -> "CompositionSpec":
+        if self.type == MOLALITY:
+            _check_molality_unit(self.unit or MOLALITY_UNIT, where="`composition`")
+        elif self.unit not in (None, "1"):
+            raise ValueError(
+                f"`composition` of type {self.type!r} is dimensionless; `unit` is "
+                "only for type 'molality'"
+            )
+        return self
 
 
 class SeriesSpec(BaseModel):
@@ -354,6 +391,15 @@ class TableSpec(BaseModel):
     )
     constants: list[ConstantSpec] = Field(default_factory=list)
     composition: Optional[CompositionSpec] = None
+    solvent: list[str] = Field(
+        default_factory=list,
+        description="For molalities (mol per kg of solvent): the compound(s) the "
+        "kilogram refers to. Needed only when it does not follow from the "
+        "mapping — a composition_ratio is the solvent itself (a salt in a "
+        "eutectic solvent), and otherwise the one declared compound nothing else "
+        "is stated for is taken. A solvent of several compounds needs its "
+        "composition, given as a composition_ratio.",
+    )
     layout: Optional["LayoutSpec"] = Field(
         default=None,
         description="Repairs to the parsed table before anything is read from it: "
@@ -469,7 +515,7 @@ class TableSpec(BaseModel):
                 )
             # The stated unit has to be the column's: converting an uncertainty
             # behind the author's back is how 0.05 K becomes 0.05 °C.
-            if s.role == "composition":
+            if s.role == "composition" and s.quantity != MOLALITY:
                 if u.unit not in (None, "1"):
                     raise ValueError(
                         f"`uncertainties[{col!r}]` gives unit {u.unit!r} for a "
@@ -488,6 +534,7 @@ class TableSpec(BaseModel):
                 f"`compound_names` maps to undeclared compound(s) {sorted(unknown_names)}"
             )
         self._check_ratio_and_shares()
+        self._check_molality()
         for c in self.constants:
             if c.compound and c.compound not in self.compounds:
                 raise ValueError(f"constant refers to undeclared compound {c.compound!r}")
@@ -527,6 +574,54 @@ class TableSpec(BaseModel):
                     "The ratio fixes the proportions within its compounds, the "
                     "fractions are the shares of the other compounds — a compound "
                     "belongs to one of them"
+                )
+
+    def _check_molality(self) -> None:
+        """Molality is a composition, stated per kg of a known solvent."""
+        molal_cols = {
+            c: s for c, s in self.composition_columns.items() if s.quantity == MOLALITY
+        }
+        for col, s in molal_cols.items():
+            _check_molality_unit(s.unit, where=f"column {col!r}")
+        for col, s in self.columns.items():
+            if s.role == "composition" and s.quantity != MOLALITY and s.unit not in (None, "1"):
+                raise ValueError(
+                    f"column {col!r}: a fraction is dimensionless, so `unit` is "
+                    f"'1' or omitted, got {s.unit!r}"
+                )
+            if s.role == "input" and s.quantity == MOLALITY and not self.series.in_situ:
+                # Each molality is a different prepared sample, and a sample's
+                # composition is stored as mole fractions (decision 7.2).
+                raise ValueError(
+                    f"column {col!r} gives a molality as an input axis. Rows of "
+                    "different molality are different samples: declare it "
+                    "`role: composition` with its `compound`, and it is stored as "
+                    "mole fractions. An input axis is only right for a titration "
+                    "(`series.in_situ`)."
+                )
+        molal_fixed = self.composition is not None and self.composition.type == MOLALITY
+        unknown = sorted(set(self.solvent) - set(self.compounds))
+        if unknown:
+            raise ValueError(f"`solvent` names undeclared compound(s) {unknown}")
+        if self.solvent and not (molal_cols or molal_fixed):
+            raise ValueError(
+                "`solvent` is read for molalities only, and the mapping states none"
+            )
+        stated = {s.compound for s in molal_cols.values()}
+        if molal_fixed:
+            stated |= set(self.composition.entry)  # type: ignore[union-attr]
+        both = sorted(stated & set(self.solvent))
+        if both:
+            raise ValueError(
+                f"{both} is given a molality and named as the solvent; a molality "
+                "is an amount per kg of the *other* compounds"
+            )
+        for col, s in self.ratio_columns.items():
+            if self.solvent and s.components and set(self.solvent) != set(s.components):
+                raise ValueError(
+                    f"`solvent` {self.solvent} differs from the compounds of the ratio "
+                    f"{col!r} {s.components}; next to a molality the ratio describes "
+                    "the solvent, so give one or make them agree"
                 )
 
     def _check_row_band(self, known: set[str]) -> None:

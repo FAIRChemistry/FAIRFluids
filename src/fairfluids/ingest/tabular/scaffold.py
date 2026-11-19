@@ -230,6 +230,30 @@ def scaffold_spec(
             columns[name] = ColumnSpec(role="composition", quantity=quantity, compound=cid)
             continue
 
+        # So is a molality — but only per kg of *solvent*, and the header
+        # cannot say whether the paper means that or per kg of solution (same
+        # unit). Proposed, and flagged for the person to check.
+        if quantity == "molality":
+            if not compound or not unit:
+                columns[name] = ColumnSpec(role="ignore")
+                notes.append(
+                    f"{name!r}: a molality needs its `compound` and `unit` (mol/kg) — "
+                    "map it as `role: composition` by hand"
+                )
+                continue
+            cid = _compound_id(compound, seen_compounds)
+            columns[name] = ColumnSpec(
+                role="composition", quantity=quantity, unit=unit, compound=cid,
+                uncertainty=uncertainty_of.get(name),
+            )
+            notes.append(
+                f"{name!r}: mapped as a molality of {cid!r} (per kg of solvent). Check "
+                "the paper: an amount per kg of *solution* has the same unit and is a "
+                "different quantity. Name the solvent under `solvent:` if more than "
+                "one compound is left."
+            )
+            continue
+
         cid = _compound_id(compound, seen_compounds) if compound else None
         if cid is None and applies_to_rule(quantity) is AppliesTo.REQUIRED:
             notes.append(

@@ -347,9 +347,12 @@ def check_declared_values(workspace: Workspace, document: dict) -> CheckResult:
                 anchored(table_id, f"u({const.quantity})", const.uncertainty.value,
                          const.uncertainty.quote)
         if spec.composition is not None:
+            # A fraction may be printed as its complement (x_water = 0.2 for a
+            # glycerol entry of 0.8); a molality has no complement.
+            fractions = spec.composition.type != "molality"
             for compound, value in spec.composition.entry.items():
                 anchored(table_id, f"composition {compound}", value,
-                         spec.composition.quote, complement=True)
+                         spec.composition.quote, complement=fractions)
         for column, unc in spec.uncertainties.items():
             anchored(table_id, f"u({column})", unc.value, unc.quote)
     return CheckResult(

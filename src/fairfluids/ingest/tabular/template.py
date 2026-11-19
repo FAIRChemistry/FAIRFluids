@@ -175,6 +175,14 @@ def build_template_spec(
 
     for q in inputs:
         q = _check_quantity(q)
+        if q == "molality":
+            # Each molality is a different prepared sample: a composition,
+            # stored as mole fractions — not an axis to vary along.
+            raise TemplateError(
+                "molality is a composition, not an input axis: give the compounds "
+                "and fill their molalities into composition columns, declared "
+                "`quantity: molality` with `unit: mol/kg`."
+            )
         unit = units.get(q, DEFAULT_UNITS.get(q, "1"))
         columns[header_for(q, unit=unit)] = ColumnSpec(role="input", quantity=q, unit=unit)
 

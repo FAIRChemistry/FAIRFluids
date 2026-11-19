@@ -271,3 +271,12 @@ def test_template_for_a_ternary_mixture(tmp_path):
         "glycerol": 0.50,
         "water": 0.25,
     }
+
+
+def test_a_template_refuses_molality_as_an_input_axis():
+    from fairfluids.ingest.tabular.template import TemplateError, build_template_spec
+
+    with pytest.raises(TemplateError, match="composition"):
+        build_template_spec(
+            properties=["density"], inputs=["temperature", "molality"], compounds=["nacl"]
+        )
