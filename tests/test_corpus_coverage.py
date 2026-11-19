@@ -40,20 +40,26 @@ pytestmark = pytest.mark.skipif(not FILES, reason=f"ThermoML corpus not found at
 
 @pytest.fixture(scope="module")
 def scan():
-    from fairfluids.ingest.thermoml.builder import build_document
-    from fairfluids.ingest.thermoml.parser import parse
+    from fairfluids.ingest.thermoml import ingest_thermoml
 
     parse_failures = []
     over_one = []          # (file, series, Σ) — must stay empty
-    n_ok = n_multi = 0
+    invalid = []           # (file, first ERROR) — writers produce ERROR-free documents
+    n_ok = n_multi = n_dropped = 0
 
     for f in FILES:
         name = os.path.basename(f)
         try:
-            doc = build_document(parse(f))
+            doc, report = ingest_thermoml(f)
         except Exception as exc:  # noqa: BLE001 — we want the file name in the report
             parse_failures.append((name, repr(exc)))
             continue
+        # A dropped series is a mixture the ingest could not resolve: it counts
+        # against coverage. Counting only the survivors made every new drop
+        # *raise* the coverage figure.
+        n_dropped += len(report.series_dropped)
+        if not report.ok():
+            invalid.append((name, str(report.validation.errors()[0])))
         sysmap = {s.systemID: [c.compoundID for c in s.component] for s in doc.system}
         for ds in doc.dataset:
             comps = sysmap.get(ds.systemID, [])
@@ -77,6 +83,8 @@ def scan():
         "over_one": over_one,
         "n_ok": n_ok,
         "n_multi": n_multi,
+        "n_dropped": n_dropped,
+        "invalid": invalid,
     }
 
 
@@ -90,9 +98,15 @@ def test_no_composition_exceeds_one(scan):
 
 
 def test_mole_fraction_coverage_floor(scan):
-    n_ok, n_multi = scan["n_ok"], scan["n_multi"]
-    coverage = n_ok / n_multi if n_multi else 1.0
+    n_ok, n_multi, n_dropped = scan["n_ok"], scan["n_multi"], scan["n_dropped"]
+    total = n_multi + n_dropped
+    coverage = n_ok / total if total else 1.0
     assert coverage >= COVERAGE_FLOOR, (
         f"mole-fraction coverage {coverage:.3f} < floor {COVERAGE_FLOOR} "
-        f"({n_ok}/{n_multi} multi-component series complete)"
+        f"({n_ok}/{total} multi-component series complete; {n_dropped} dropped)"
     )
+
+
+def test_every_ingested_document_validates(scan):
+    """The invariant every writer owes: no validator ERROR."""
+    assert not scan["invalid"], f"documents with validator ERRORs: {scan['invalid'][:5]}"

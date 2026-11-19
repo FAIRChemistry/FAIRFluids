@@ -202,3 +202,39 @@ def str003_unknown_fields(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
                     )
                 )
     return issues
+
+
+# ---------------------------------------------------------------------------
+# STR004 — identifiers follow the spec's Identifier pattern (L1)
+# ---------------------------------------------------------------------------
+
+
+@rule("STR004", level=1, severity=Severity.WARNING)
+def str004_identifier_pattern(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Every identifier matches ``^[a-z][a-z0-9_-]*$`` (model3.3.md § Identifier).
+
+    Checked where an identifier is *defined* (core.identity.ID_SCOPES); a
+    reference to it is held to the definition by the REF rules. A WARNING for
+    now, and ``documentID`` is left out: the ThermoML ingest uses the DOI there,
+    the graph keys documents by it, and the spec's own examples ('T', a UUID)
+    break the pattern — an open schema decision (architecture audit §7.7).
+    """
+    from fairfluids.core.identity import ID_SCOPES, IDENTIFIER_PATTERN
+
+    sev = cfg.severity_for("STR004", Severity.WARNING)
+    issues: list[Issue] = []
+    for cls_name, (id_field, _scope) in ID_SCOPES.items():
+        for node in idx.nodes_of(cls_name):
+            value = node.value.get(id_field)
+            if isinstance(value, str) and not IDENTIFIER_PATTERN.match(value):
+                issues.append(
+                    Issue(
+                        "STR004",
+                        sev,
+                        node.pointer + json_pointer(id_field),
+                        f"{cls_name}.{id_field} {value!r} is not an Identifier "
+                        "(lowercase, starting with a letter: ^[a-z][a-z0-9_-]*$)",
+                        {"class": cls_name, "field": id_field, "value": value},
+                    )
+                )
+    return issues

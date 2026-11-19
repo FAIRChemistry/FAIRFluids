@@ -27,6 +27,7 @@ from typing import Any, Optional, Union
 
 import pandas as pd
 
+from fairfluids.core.identity import IDENTIFIER_PATTERN
 from fairfluids.core.lib import MethodType, QuantityKind
 
 from .spec import ColumnSpec, TableSpec
@@ -333,7 +334,7 @@ def _clean(value: Any) -> Optional[str]:
 
 
 #: compoundID is an Identifier — anything else in that column is a stray note.
-_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_-]*$")
+_IDENTIFIER = IDENTIFIER_PATTERN
 
 
 def _apply_compounds(spec: TableSpec, sheet: Optional[pd.DataFrame]) -> None:

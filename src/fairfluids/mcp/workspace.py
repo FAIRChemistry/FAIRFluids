@@ -33,6 +33,9 @@ import json
 import os
 import re
 import shutil
+import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterator, Optional
@@ -73,9 +76,57 @@ def _read_json(path: Path, default: Any = None) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def _write_json(path: Path, data: Any) -> None:
+def _atomic_write_text(path: Path, text: str) -> None:
+    """Write *text* so a reader sees the old file or the new one, never half.
+
+    The MCP server runs tool calls on a thread pool, so two calls can write the
+    same workspace at once; a plain ``write_text`` interrupted or overlapped
+    left a truncated JSON file that broke every later read of the workspace.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def _write_json(path: Path, data: Any) -> None:
+    _atomic_write_text(path, json.dumps(data, indent=2, ensure_ascii=False))
+
+
+# One re-entrant lock per workspace directory, shared by every thread of the
+# process; plus an advisory file lock where the platform has one, so a second
+# server process on the same workspace waits too.
+_LOCKS: dict[str, threading.RLock] = {}
+_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def _workspace_lock(path: Path) -> Iterator[None]:
+    key = str(path.resolve())
+    with _LOCKS_GUARD:
+        lock = _LOCKS.setdefault(key, threading.RLock())
+    with lock:
+        handle = None
+        try:
+            try:
+                import fcntl
+
+                path.mkdir(parents=True, exist_ok=True)
+                handle = open(path / ".lock", "a")  # noqa: SIM115 — held for the block
+                fcntl.flock(handle, fcntl.LOCK_EX)
+            except ImportError:  # no fcntl (Windows): the thread lock still holds
+                handle = None
+            yield
+        finally:
+            if handle is not None:
+                handle.close()  # releases the flock
 
 
 @dataclass
@@ -121,6 +172,10 @@ class Workspace:
         elif not ws.path.is_dir():
             raise FileNotFoundError(f"no workspace named {name!r} under {base}")
         return ws
+
+    def locked(self):
+        """Hold the workspace lock for a read-modify-write (re-entrant)."""
+        return _workspace_lock(self.path)
 
     @classmethod
     def list_all(cls, *, root: Optional[Path] = None) -> list[str]:
@@ -173,34 +228,35 @@ class Workspace:
         time, so the parser stays unaware of workspaces and two files can both
         contain a "Table 1" without colliding.
         """
-        sid = slugify(source.source_id)
-        source.source_id = sid
+        with self.locked():
+            sid = slugify(source.source_id)
+            source.source_id = sid
 
-        namespaced = []
-        for table in tables:
-            table = dict(table)
-            table["table_id"] = f"{sid}_{table['table_id']}"
-            table["source"] = sid
-            namespaced.append(table)
+            namespaced = []
+            for table in tables:
+                table = dict(table)
+                table["table_id"] = f"{sid}_{table['table_id']}"
+                table["source"] = sid
+                namespaced.append(table)
 
-        source.n_tables = len(namespaced)
-        source.n_chars = len(markdown)
+            source.n_tables = len(namespaced)
+            source.n_chars = len(markdown)
 
-        self.parsed_dir(sid).mkdir(parents=True, exist_ok=True)
-        self.markdown_path(sid).write_text(markdown, encoding="utf-8")
-        _write_json(self.parsed_dir(sid) / "tables.json", namespaced)
+            self.parsed_dir(sid).mkdir(parents=True, exist_ok=True)
+            _atomic_write_text(self.markdown_path(sid), markdown)
+            _write_json(self.parsed_dir(sid) / "tables.json", namespaced)
 
-        # Replacing a source keeps its position. Order decides which file is
-        # primary, and re-parsing the article must not quietly promote the
-        # supporting information to stand for the whole document.
-        sources = self.sources()
-        at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
-        if at is None:
-            sources.append(source)
-        else:
-            sources[at] = source
-        self._write_sources(sources)
-        return source
+            # Replacing a source keeps its position. Order decides which file is
+            # primary, and re-parsing the article must not quietly promote the
+            # supporting information to stand for the whole document.
+            sources = self.sources()
+            at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
+            if at is None:
+                sources.append(source)
+            else:
+                sources[at] = source
+            self._write_sources(sources)
+            return source
 
     def add_table(self, table: dict, source_id: str) -> dict:
         """Add a table that was derived rather than parsed, keeping its origin.
@@ -210,32 +266,34 @@ class Workspace:
         them: the pieces are what the parser actually produced, and the round
         trip still has to be able to find every value in one of them.
         """
-        sid = slugify(source_id)
-        tables = self.tables(sid)
-        at = next((i for i, t in enumerate(tables) if t["table_id"] == table["table_id"]), None)
-        if at is None:
-            tables.append(table)
-        else:
-            tables[at] = table
-        _write_json(self.parsed_dir(sid) / "tables.json", tables)
+        with self.locked():
+            sid = slugify(source_id)
+            tables = self.tables(sid)
+            at = next((i for i, t in enumerate(tables) if t["table_id"] == table["table_id"]), None)
+            if at is None:
+                tables.append(table)
+            else:
+                tables[at] = table
+            _write_json(self.parsed_dir(sid) / "tables.json", tables)
 
-        sources = self.sources()
-        for source in sources:
-            if source.source_id == sid:
-                source.n_tables = len(tables)
-        self._write_sources(sources)
-        return table
+            sources = self.sources()
+            for source in sources:
+                if source.source_id == sid:
+                    source.n_tables = len(tables)
+            self._write_sources(sources)
+            return table
 
     def set_no_data_reason(self, source_id: str, reason: Optional[str]) -> Optional[Source]:
         """Record (or clear) why a source contributes nothing to ingest."""
-        sid = slugify(source_id)
-        sources = self.sources()
-        at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
-        if at is None:
-            return None
-        sources[at].no_data_reason = reason or None
-        self._write_sources(sources)
-        return sources[at]
+        with self.locked():
+            sid = slugify(source_id)
+            sources = self.sources()
+            at = next((i for i, s in enumerate(sources) if s.source_id == sid), None)
+            if at is None:
+                return None
+            sources[at].no_data_reason = reason or None
+            self._write_sources(sources)
+            return sources[at]
 
     def purge_source_files(self, source_id: str) -> dict:
         """Delete a source's parsed text, tables and mappings, keeping its slot.
@@ -258,9 +316,10 @@ class Workspace:
 
     def drop_source(self, source_id: str) -> dict:
         """Remove a source and everything derived from it."""
-        removed = self.purge_source_files(source_id)
-        self._write_sources([s for s in self.sources() if s.source_id != removed["source"]])
-        return removed
+        with self.locked():
+            removed = self.purge_source_files(source_id)
+            self._write_sources([s for s in self.sources() if s.source_id != removed["source"]])
+            return removed
 
     # -- parsed artifacts -------------------------------------------------
 
@@ -299,8 +358,7 @@ class Workspace:
 
     def write_mapping(self, table_id: str, spec_yaml: str) -> Path:
         path = self.mapping_path(table_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(spec_yaml, encoding="utf-8")
+        _atomic_write_text(path, spec_yaml)
         return path
 
     def clear_mapping(self, table_id: str) -> bool:
@@ -338,11 +396,25 @@ class Workspace:
         return False
 
     def next_fragment_id(self, kind: str) -> str:
+        """The next free ``<kind>_<n>``. Only meaningful under :meth:`locked`
+        — :meth:`store_new_fragment` is the race-free way to use it."""
         existing = {f.fragmentID for f in self.fragments()}
         n = 1
         while f"{kind}_{n}" in existing:
             n += 1
         return f"{kind}_{n}"
+
+    def store_new_fragment(self, kind: str, make: Any, fragment_id: Optional[str] = None) -> Fragment:
+        """Allocate a fragment id and write the fragment in one locked step.
+
+        Two concurrent ``register_extraction`` calls used to both read
+        ``compound_1`` as free and both write it — one fact silently replaced
+        the other. *make* turns the id into the Fragment to store.
+        """
+        with self.locked():
+            fragment = make(fragment_id or self.next_fragment_id(kind))
+            self.write_fragment(fragment)
+            return fragment
 
     # -- outputs ----------------------------------------------------------
 

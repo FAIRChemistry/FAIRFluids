@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from copy import deepcopy
 from enum import Enum
 from typing import Any, Callable, Optional, TypeVar
@@ -96,6 +97,42 @@ IDENTIFIER_FIELDS: dict[str, str] = {
     "UnitDefinition": "ucumCode",
     "KeyValue": "name",
 }
+
+#: The spec's Identifier type (model3.3.md § Identifier): lowercase, starting
+#: with a letter, no whitespace, path separators or quotes.
+IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
+
+
+def mint_identifier(
+    text: Any,
+    *,
+    prefix: str = "x",
+    taken: Optional[set[str]] = None,
+) -> str:
+    """A spec-conforming Identifier derived from *text* — the one minting rule
+    every writer uses.
+
+    Lowercased; every run of characters other than ``a-z0-9`` becomes ``_``
+    (hyphens too — the rule the ThermoML ingest has always used, so corpus
+    IDs such as ``n_hexane`` stay what they were). A result that
+    does not start with a letter — the ``1-butanol`` and ``1-hexyl-3-methyl-
+    imidazolium`` of a ThermoML compound list — gets ``prefix`` and ``_`` in
+    front, so the name stays readable (``c_1_butanol``). With *taken*, a
+    collision gets ``_2``, ``_3`` … and the result is added to the set.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "_", str(text or "").strip().lower()).strip("_")
+    if not slug:
+        slug = prefix
+    elif not slug[0].isalpha():
+        slug = f"{prefix}_{slug}"
+    if taken is not None:
+        base, n = slug, 2
+        while slug in taken:
+            slug = f"{base}_{n}"
+            n += 1
+        taken.add(slug)
+    return slug
+
 
 #: Keys that describe the JSON-LD framing rather than the data.
 LD_KEYS = frozenset({"@id", "@type", "@context"})

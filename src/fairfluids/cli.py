@@ -131,19 +131,31 @@ def _cmd_template(args: argparse.Namespace) -> int:
 
 
 def _cmd_ingest_thermoml(args: argparse.Namespace) -> int:
-    from fairfluids.ingest.thermoml import convert
+    from fairfluids.ingest.thermoml import ingest_thermoml
 
     if not args.input.exists():
         print(f"error: file not found: {args.input}", file=sys.stderr)
         return EXIT_USAGE
 
-    doc = convert(args.input, fetch_from_pubchem=args.pubchem)
-    payload = json.dumps(doc, indent=2, ensure_ascii=False)
+    # Validated and accounted for: what was dropped (and why) goes to stderr,
+    # and validator ERRORs make the exit code non-zero — the document is still
+    # written, so it can be inspected.
+    doc, report = ingest_thermoml(args.input, fetch_from_pubchem=args.pubchem)
+    payload = json.dumps(
+        doc.model_dump(mode="json", by_alias=True, exclude_none=True),
+        indent=2,
+        ensure_ascii=False,
+    )
     if args.out:
         args.out.write_text(payload, encoding="utf-8")
-        print(f"wrote {args.out}")
+        print(f"wrote {args.out}", file=sys.stderr)
     else:
         print(payload)
+    print(f"{args.input.name}: {report.summary()}", file=sys.stderr)
+    if not report.ok():
+        for issue in report.validation.errors()[:20]:
+            print(f"  {issue}", file=sys.stderr)
+        return EXIT_INVALID
     return EXIT_OK
 
 

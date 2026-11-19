@@ -292,8 +292,18 @@ Reading `x1 = 0.25` is a judgement, so it is declared once and applied by code:
 ```
 
 That yields two `Series` — two prepared mixtures, three temperatures each. The
-declared fractions are the only numbers a model types anywhere in this pipeline,
-which is why `check_declared_values` holds them against the header text.
+declared fractions are typed by a model, which is why `check_declared_values`
+holds them against the header text.
+
+They are not the only typed numbers. A pressure held for the whole table
+(`constants`), a composition stated in a caption (`composition`) and a
+footnote's uncertainty (`uncertainties`) are typed too, so each carries a
+`quote`. The check requires three things of every one of them: the quote is
+there, the quote is found in the paper, and the number is printed in the quote
+(compared as a number, so `5e-5` matches "5 × 10⁻⁵"; a composition may state
+the complement instead). A fact recorded with `register_extraction` is held to
+the same rule: every number in its payload must stand in its quote, or it is
+not stored.
 
 ### Recording a fact
 

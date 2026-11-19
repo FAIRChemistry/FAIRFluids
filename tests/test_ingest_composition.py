@@ -7,7 +7,7 @@ the reconstructed mole fractions are correct and sum to 1 (never > 1).
 import pytest
 
 from fairfluids.analysis import resolve
-from fairfluids.ingest.thermoml import from_thermoml
+from fairfluids.ingest.thermoml import from_thermoml, ingest_thermoml
 from fixtures_thermoml import Dataset, Term, write_thermoml
 
 # Common compounds (nOrgNum, name, formula).
@@ -373,8 +373,12 @@ def test_mixed_basis_composition_drops_series(tmp_path):
             )
         ],
     )
-    doc = from_thermoml(path)
-    assert doc.dataset[0].series == []  # unresolvable -> dropped
+    doc, report = ingest_thermoml(path, validate=False)
+    # unresolvable -> dropped, and the dataset with it: no empty shell, but an
+    # account of what was lost and why
+    assert doc.dataset == []
+    assert [d.reason for d in report.series_dropped] == ["mixed_basis"]
+    assert [d.reason for d in report.datasets_dropped] == ["all_series_dropped"]
 
 
 def test_no_scalar_fraction_conditions_emitted(tmp_path):
@@ -454,8 +458,9 @@ def test_oversaturated_composition_drops_series(tmp_path):
             )
         ],
     )
-    doc = from_thermoml(path)
-    assert doc.dataset[0].series == []  # Σ=1.187 → dropped
+    doc, report = ingest_thermoml(path, validate=False)
+    assert doc.dataset == []  # Σ=1.187 → dropped, and reported
+    assert report.series_dropped and report.lost_anything
 
 
 def test_solubility_output_infers_solute_appliesto(tmp_path):

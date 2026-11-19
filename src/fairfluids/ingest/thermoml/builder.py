@@ -33,7 +33,7 @@ from datetime import date
 from typing import Any, Optional
 
 from fairfluids.core.composition_axes import declare_composition_axes
-from fairfluids.core.identity import assign_ids
+from fairfluids.core.identity import mint_identifier
 from fairfluids.core.lib import (
     Author,
     Citation,
@@ -68,6 +68,7 @@ from fairfluids.core.quantity_rules import (
     requires_reference_state,
 )
 from fairfluids.enrichment.formula import molar_mass_from_formula
+from fairfluids.ingest.report import DatasetDrop, IngestReport, SeriesDrop, finalize
 
 from . import vocab
 from .parser import (
@@ -143,11 +144,6 @@ def _clean_doi(doi: Optional[str]) -> Optional[str]:
                 doi = doi.split(marker)[-1]
                 break
     return doi or None
-
-
-def _safe_slug(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
-    return slug or "x"
 
 
 def _parse_authors(author_text: str) -> list[Author]:
@@ -274,19 +270,20 @@ class _Builder:
         self.comp_dropped: Counter = Counter()   # drop reason -> count
         self.comp_scalar: Counter = Counter()    # non-fraction basis kept scalar -> count
         self.comp_unsupported: Counter = Counter()  # out-of-scope comp term -> datasets dropped
+        # The same account as a value the caller gets back (ingest.report).
+        self.report = IngestReport()
+        self._source_dataset: Any = None
 
     # -- compounds ---------------------------------------------------------
 
     def build_compounds(self) -> None:
         used: set[str] = set()
         for rc in self.raw.compounds:
-            base = _safe_slug(rc.common_name or f"compound_{rc.org_num}")
-            cid = base
-            i = 2
-            while cid in used:
-                cid = f"{base}_{i}"
-                i += 1
-            used.add(cid)
+            # The shared rule (core.identity): "1-butanol" -> "c_1_butanol", so
+            # an Identifier starts with a letter as the spec requires.
+            cid = mint_identifier(
+                rc.common_name or f"compound_{rc.org_num}", prefix="c", taken=used
+            )
             self.compound_id_by_org[rc.org_num] = cid
 
             # ThermoML values are authoritative; PubChem fills the gaps (notably
@@ -456,6 +453,7 @@ class _Builder:
         return None
 
     def build_dataset(self, ds: RawDataset) -> None:
+        self._source_dataset = ds.dataset_number
         # Out-of-scope *process-state* compositions ("Initial/Final … of solute")
         # describe a reaction/mixing endpoint, not the equilibrium composition
         # this model targets. Disregard the whole dataset (with a warning) unless
@@ -471,6 +469,9 @@ class _Builder:
             if unsupported:
                 for basis in unsupported:
                     self.comp_unsupported[basis] += 1
+                self.report.datasets_dropped.append(
+                    DatasetDrop(ds.dataset_number, "out_of_scope_composition")
+                )
                 logger.warning(
                     "dataset %s carries out-of-scope process-state composition "
                     "(%s); disregarding (model targets equilibrium data; pass "
@@ -575,6 +576,9 @@ class _Builder:
             logger.warning(
                 "Dataset %s has no mappable properties; skipping", ds.dataset_number
             )
+            self.report.datasets_dropped.append(
+                DatasetDrop(ds.dataset_number, "no_mappable_property")
+            )
             return
 
         # Series first: the composition coordinates of the signature are only
@@ -584,6 +588,14 @@ class _Builder:
             ds, ds_id, state_var_dim, comp_var, comp_con,
             ratio_var, ratio_con, con_dim, prop_dim,
         )
+        if not series:
+            # Every series was dropped (unresolvable composition): writing the
+            # DataSet, its StateSpace, System and Method anyway left a shell
+            # that validated clean and hid the loss.
+            self.report.datasets_dropped.append(
+                DatasetDrop(ds.dataset_number, "all_series_dropped")
+            )
+            return
         comp_dims = declare_composition_axes(series, axis)
 
         ss_id = f"statespace_{len(self.state_spaces) + 1}"
@@ -971,6 +983,7 @@ class _Builder:
         """
         reason = status or "mixed_basis"
         self.comp_dropped[reason] += 1
+        self.report.series_dropped.append(SeriesDrop(self._source_dataset, reason))
         logger.debug(
             "composition unresolvable to mole fractions (%s); dropping series. "
             "bases=%s compounds=%s",
@@ -1326,7 +1339,10 @@ class _Builder:
             method=self.methods,
             dataset=self.datasets,
         )
-        return assign_ids(doc)
+        self.report.composition_complete = self.comp_complete
+        self.report.composition_partial = Counter(self.comp_partial)
+        self.report.composition_scalar = Counter(self.comp_scalar)
+        return doc
 
 
 # ---------------------------------------------------------------------------
@@ -1365,12 +1381,35 @@ def build_document(
     ``resolve_nonequilibrium_composition`` opts in to resolving out-of-scope
     process-state compositions ("Initial/Final … of solute") instead of
     disregarding them; off by default (the model targets equilibrium data).
+    Use :func:`build_document_with_report` to also get what was dropped.
     """
-    return _Builder(
+    doc, _report = build_document_with_report(
         raw,
         fetch_from_pubchem=fetch_from_pubchem,
         resolve_nonequilibrium_composition=resolve_nonequilibrium_composition,
-    ).build()
+        validate=False,
+    )
+    return doc
+
+
+def build_document_with_report(
+    raw: RawThermoML,
+    *,
+    fetch_from_pubchem: bool = False,
+    resolve_nonequilibrium_composition: bool = False,
+    source_path: Any = None,
+    validate: bool = True,
+) -> tuple[FAIRFluidsDocument, IngestReport]:
+    """Build the document and the :class:`~fairfluids.ingest.report.IngestReport`
+    of what was written, kept partial or dropped — and, with *validate*, the
+    validator's verdict on the result."""
+    builder = _Builder(
+        raw,
+        fetch_from_pubchem=fetch_from_pubchem,
+        resolve_nonequilibrium_composition=resolve_nonequilibrium_composition,
+    )
+    doc = builder.build()
+    return finalize(doc, builder.report, source_path=source_path, validate=validate)
 
 
 def build_document_dict(

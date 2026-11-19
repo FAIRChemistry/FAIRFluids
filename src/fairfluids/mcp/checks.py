@@ -286,44 +286,76 @@ def check_duplicates(document: dict) -> CheckResult:
 
 
 def check_declared_values(workspace: Workspace, document: dict) -> CheckResult:
-    """Numbers the mapping *declares* must be supported by the table's header.
+    """Every number the mapping *declares* must stand in the source.
 
-    A wide table's composition comes from reading "x1 = 0.25" in the header, and
-    that reading is the one place where a person types a number into the
-    mapping. So each declared coordinate is checked against the header it claims
-    to interpret — a mistyped or invented coordinate is caught here.
+    A mapping copies cell values, which the round trip checks. The numbers a
+    model *types* into it are what no other check sees:
+
+    * a wide table's coordinates, read from headers such as "x1 = 0.25" —
+      checked against that header (the complement 0.75 counts);
+    * constants held for the whole table (pressure, a molality), a fixed
+      composition stated in a caption, and uncertainties from footnotes — each
+      needs its ``quote``, the quote must be found in the parsed source, and
+      the number must be printed in the quote.
     """
     from fairfluids.ingest.tabular import load_spec
 
-    from .anchors import _numbers
+    from .anchors import _numbers, number_in_quote, verify_across
 
+    texts = workspace.texts(None)
     findings: list[dict] = []
     checked = 0
+
+    def anchored(table_id: str, what: str, value: Any, quote: Optional[str], *,
+                 complement: bool = False) -> None:
+        nonlocal checked
+        checked += 1
+        if not quote:
+            findings.append({"table": table_id, "issue": f"{what} = {value} has no quote"})
+            return
+        _found_in, check = verify_across(quote, texts)
+        if not check.verified:
+            findings.append({"table": table_id,
+                             "issue": f"{what}: the quote is not in the source ({check.reason})"})
+        elif not number_in_quote(value, quote, complement=complement):
+            findings.append({"table": table_id,
+                             "issue": f"{what} = {value} is not printed in its quote"})
+
     for table_id in workspace.mapped_tables():
         spec = load_spec(workspace.mapping_path(table_id))
-        if spec.reshape is None:
-            continue
-        for header, coordinates in spec.reshape.columns.items():
-            in_header = set(_numbers(header))
-            for name, value in coordinates.items():
-                checked += 1
-                if not _numbers(str(value)):
-                    continue
-                token = _numbers(str(value))[0]
-                # A complement (0.75 from "x1 = 0.25") is legitimate and cannot
-                # be read off the header, so only a stated value is required.
-                if token not in in_header and _complement_token(value) not in in_header:
-                    findings.append(
-                        {
-                            "table": table_id,
-                            "column": header,
-                            "issue": f"{name} = {value} is not supported by the header text",
-                        }
-                    )
+        if spec.reshape is not None:
+            for header, coordinates in spec.reshape.columns.items():
+                in_header = set(_numbers(header))
+                for name, value in coordinates.items():
+                    checked += 1
+                    if not _numbers(str(value)):
+                        continue
+                    token = _numbers(str(value))[0]
+                    # A complement (0.75 from "x1 = 0.25") is legitimate and
+                    # cannot be read off the header; only a stated value is required.
+                    if token not in in_header and _complement_token(value) not in in_header:
+                        findings.append(
+                            {
+                                "table": table_id,
+                                "column": header,
+                                "issue": f"{name} = {value} is not supported by the header text",
+                            }
+                        )
+        for const in spec.constants:
+            anchored(table_id, f"constant {const.quantity}", const.value, const.quote)
+            if const.uncertainty is not None:
+                anchored(table_id, f"u({const.quantity})", const.uncertainty.value,
+                         const.uncertainty.quote)
+        if spec.composition is not None:
+            for compound, value in spec.composition.entry.items():
+                anchored(table_id, f"composition {compound}", value,
+                         spec.composition.quote, complement=True)
+        for column, unc in spec.uncertainties.items():
+            anchored(table_id, f"u({column})", unc.value, unc.quote)
     return CheckResult(
         "declared_values",
         not findings,
-        f"{checked} declared coordinate(s) checked against their column headers",
+        f"{checked} typed number(s) in the mapping checked against the source",
         findings,
     )
 

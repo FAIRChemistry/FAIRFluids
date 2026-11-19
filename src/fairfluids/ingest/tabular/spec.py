@@ -220,6 +220,12 @@ class ConstantSpec(BaseModel):
         description="The uncertainty of the fixed value, as the table's footnote "
         "states it — 'u(P) = 0.5 kPa' for a pressure held at 101.325 kPa.",
     )
+    quote: Optional[str] = Field(
+        default=None,
+        description="Where the paper states the value, verbatim ('measured at "
+        "101.325 kPa'). The PDF-extraction checks require it: a number typed "
+        "into a mapping must stand in the source.",
+    )
 
 
 class CompoundSpec(BaseModel):
@@ -289,6 +295,11 @@ class CompositionSpec(BaseModel):
 
     type: Literal["mole_fraction", "mass_fraction", "volume_fraction"] = "mole_fraction"
     entry: dict[str, float] = Field(default_factory=dict)
+    quote: Optional[str] = Field(
+        default=None,
+        description="The caption or sentence that states the composition, verbatim. "
+        "The PDF-extraction checks require every fraction (or its complement) in it.",
+    )
 
 
 class SeriesSpec(BaseModel):

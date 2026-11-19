@@ -16,11 +16,12 @@ meaning, and the similarity threshold is high.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-from typing import Optional
+from typing import Any, Optional
 
 #: Below this ratio a quote is not considered present. High on purpose: at 0.90
 #: a short quote can differ by a digit, which is exactly the failure this guards.
@@ -235,3 +236,94 @@ def _candidate_offsets(needle: str, haystack: str, *, limit: int = 64) -> list[i
         offsets.append(at - offset_in_needle)
         at = haystack.find(rarest, at + 1)
     return offsets
+
+
+# ---------------------------------------------------------------------------
+# Typed numbers must stand in their quote
+# ---------------------------------------------------------------------------
+
+
+_PRINTED_NUMBER = re.compile(
+    r"(?P<mantissa>\d+(?:[.,]\d+)?)"
+    r"(?:\s*(?:[eE](?P<e>[-+\u2212]?\d+)"
+    r"|[x\u00d7\u00b7*]\s*10\s*\^?\s*(?:\{\s*)?(?P<p>[-+\u2212\u207b]?[\d\u2070-\u2079\u00b9\u00b2\u00b3]+)))?"
+)
+_SUPERSCRIPT = str.maketrans("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207b", "0123456789-")
+
+
+def printed_numbers(text: str) -> list[float]:
+    """Every number printed in *text*, as a value: ``0.50``, ``5e-5``,
+    ``1.2 × 10−4`` and ``3·10^5`` all read as the number they denote."""
+    out: list[float] = []
+    for m in _PRINTED_NUMBER.finditer(text or ""):
+        mantissa = float(m.group("mantissa").replace(",", "."))
+        exponent = m.group("e") or m.group("p")
+        if exponent:
+            exponent = exponent.translate(_SUPERSCRIPT).replace("\u2212", "-")
+            try:
+                mantissa *= 10.0 ** int(exponent)
+            except ValueError:
+                pass
+        out.append(mantissa)
+    return out
+
+
+def number_in_quote(value: Any, quote: Optional[str], *, complement: bool = False) -> bool:
+    """True when *value* is one of the numbers printed in *quote*.
+
+    The one test every number a model types into an extraction has to pass:
+    a quote that merely exists in the paper proves nothing about the number
+    stored next to it. Compared as numbers, so ``0.50`` is ``0.5`` and
+    ``5e-5`` is ``0.00005`` — but ``333`` is not ``353``. With *complement*,
+    ``1 − value`` also counts: a composition states one fraction and implies
+    the other.
+    """
+    if quote is None or value is None or isinstance(value, bool):
+        return False
+    try:
+        target = abs(float(value))
+    except (TypeError, ValueError):
+        return False
+    candidates = [target]
+    if complement:
+        candidates.append(abs(1.0 - target))
+    printed = printed_numbers(quote)
+    return any(
+        math.isclose(c, n, rel_tol=1e-9, abs_tol=1e-15) for c in candidates for n in printed
+    )
+
+
+def unanchored_numbers(
+    payload: Any,
+    quote: Optional[str],
+    *,
+    exempt: frozenset[str] = frozenset(),
+    percent: frozenset[str] = frozenset(),
+    path: str = "",
+) -> list[str]:
+    """Paths of every number in *payload* (recursively) that *quote* does not print.
+
+    A field named in *percent* is defined in percent by its payload; a source
+    that prints it as a fraction (purity 0.98 for 98 %) anchors it as well —
+    that one scaling, and no other conversion, is accepted.
+    """
+    out: list[str] = []
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if key in exempt:
+                continue
+            sub = f"{path}.{key}" if path else key
+            if key in percent and isinstance(value, (int, float)) and not isinstance(value, bool):
+                if not (number_in_quote(value, quote) or number_in_quote(value / 100.0, quote)):
+                    out.append(sub)
+                continue
+            out += unanchored_numbers(value, quote, exempt=exempt, percent=percent, path=sub)
+    elif isinstance(payload, list):
+        for i, value in enumerate(payload):
+            out += unanchored_numbers(
+                value, quote, exempt=exempt, percent=percent, path=f"{path}[{i}]"
+            )
+    elif isinstance(payload, (int, float)) and not isinstance(payload, bool):
+        if not number_in_quote(payload, quote):
+            out.append(path)
+    return out

@@ -24,7 +24,7 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from fairfluids.core.composition_axes import declare_composition_axes
-from fairfluids.core.identity import assign_ids
+from fairfluids.core.identity import assign_ids, mint_identifier
 from fairfluids.core.lib import (
     Component,
     Composition,
@@ -152,10 +152,8 @@ def read_table(source: Union[str, Path, pd.DataFrame], *, sheet: str = "data") -
 
 
 def _slug(text: Any, fallback: str = "x") -> str:
-    s = re.sub(r"[^a-z0-9_-]+", "_", str(text or "").lower()).strip("_")
-    if not s:
-        return fallback
-    return s if s[0].isalpha() else f"{fallback}_{s}"
+    """An Identifier from *text*: the shared rule, :func:`core.identity.mint_identifier`."""
+    return mint_identifier(text, prefix=fallback)
 
 
 def _unit(ucum: str) -> UnitDefinition:

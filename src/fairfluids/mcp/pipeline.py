@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-from .anchors import verify_across
+from .anchors import unanchored_numbers, verify_across
 from .assemble import AssemblyError, assemble, promoted_status
 from .checks import run_all
 from .fragments import Anchor, Fragment, FragmentError, validate_payload
@@ -1250,16 +1250,42 @@ def register_extraction(
             "stored": False,
         }
 
-    fragment = Fragment(
-        fragmentID=fragment_id or workspace.next_fragment_id(kind),
-        kind=kind,  # type: ignore[arg-type]
-        payload=clean_payload,
-        anchor=Anchor(quote=quote, source=found_in, page=page, section=section),
-        anchor_check=check.as_dict(),
-        extractor=extractor,
-        confidence=confidence,
+    # The quote exists in the paper — but that proves nothing about the numbers
+    # stored next to it. Every number in the payload must be printed in the
+    # quote. pubChemID is an identifier resolve_compound looked up, not a
+    # measurement; a molecularWeight that came with it is PubChem's too.
+    exempt = {"pubChemID"}
+    if kind == "compound" and clean_payload.get("pubChemID") is not None:
+        exempt.add("molecularWeight")
+    # A purity is stored in percent (PurityPayload); a paper printing the mass
+    # fraction 0.98 anchors 98 %.
+    percent = frozenset({"value"}) if kind == "purity" else frozenset()
+    unanchored = unanchored_numbers(
+        clean_payload, quote, exempt=frozenset(exempt), percent=percent
     )
-    workspace.write_fragment(fragment)
+    if unanchored:
+        return {
+            "error": "numbers in the payload are not printed in the quote",
+            "fields": unanchored,
+            "hint": "Quote the sentence that states each number, written as the "
+                    "paper writes it (decimal, same digits).",
+            "stored": False,
+        }
+
+    # Id allocation and write under one lock: parallel calls each get their own.
+    fragment = workspace.store_new_fragment(
+        kind,
+        lambda fid: Fragment(
+            fragmentID=fid,
+            kind=kind,  # type: ignore[arg-type]
+            payload=clean_payload,
+            anchor=Anchor(quote=quote, source=found_in, page=page, section=section),
+            anchor_check=check.as_dict(),
+            extractor=extractor,
+            confidence=confidence,
+        ),
+        fragment_id,
+    )
     return {
         "fragmentID": fragment.fragmentID,
         "kind": kind,

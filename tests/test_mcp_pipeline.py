@@ -1080,3 +1080,91 @@ def test_a_spreadsheet_supplement_does_not_go_through_mineru(tmp_path):
         root=tmp_path / "ws",
     )
     assert mapped["n_datapoints"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Typed numbers must stand in the source (audit H3)
+# ---------------------------------------------------------------------------
+
+
+def test_a_payload_number_the_quote_does_not_print_is_refused(mapped):
+    """The quote proved only that it exists; the purity next to it was free."""
+    result = p.register_extraction(
+        WS, "purity", {"compoundID": "chcl", "value": 97.0},
+        "Choline chloride (ChCl, mass fraction purity 0.98)", root=mapped,
+    )
+    assert not result["stored"] and result["fields"] == ["value"]
+
+
+def test_a_purity_printed_as_a_fraction_anchors_its_percent(mapped):
+    result = p.register_extraction(
+        WS, "purity", {"compoundID": "chcl", "value": 98.0},
+        "Choline chloride (ChCl, mass fraction purity 0.98)", root=mapped,
+    )
+    assert result["stored"], result
+
+
+def _check_spec(parsed, **extra):
+    from fairfluids.mcp.checks import check_declared_values
+
+    spec = json.loads(json.dumps(DENSITY_SPEC))
+    spec.update(extra)
+    assert "error" not in p.map_table(WS, "paper_t1", spec, root=parsed)
+    return check_declared_values(Workspace.open(WS, root=parsed), {})
+
+
+def test_a_constant_without_a_quote_fails_the_check(parsed):
+    result = _check_spec(parsed, constants=[
+        {"quantity": "pressure", "value": 101.325, "unit": "kPa"}])
+    assert not result.passed
+    assert any("has no quote" in f["issue"] for f in result.findings)
+
+
+def test_an_uncertainty_must_be_printed_in_its_footnote(parsed):
+    quote = "with a combined standard uncertainty of 5e-5 g cm-3"
+    good = _check_spec(parsed, uncertainties={"density": {"value": 5e-5, "unit": "g/cm3", "quote": quote}})
+    assert good.passed, good.findings
+    bad = _check_spec(parsed, uncertainties={"density": {"value": 5e-4, "unit": "g/cm3", "quote": quote}})
+    assert not bad.passed
+    assert any("not printed in its quote" in f["issue"] for f in bad.findings)
+
+
+def test_a_quote_that_is_not_in_the_paper_fails(parsed):
+    result = _check_spec(parsed, uncertainties={
+        "density": {"value": 5e-5, "unit": "g/cm3",
+                    "quote": "an uncertainty of 5e-5 that nobody wrote"}})
+    assert not result.passed
+    assert any("not in the source" in f["issue"] for f in result.findings)
+
+
+# ---------------------------------------------------------------------------
+# Concurrency (audit H16)
+# ---------------------------------------------------------------------------
+
+
+def test_parallel_extractions_never_overwrite_each_other(mapped):
+    """The MCP server runs tools on a thread pool. Two register_extraction calls
+    used to both pick compound_1, and one fact replaced the other."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    quote = "Densities were measured with an Anton Paar DMA 4500 M vibrating-tube densimeter"
+
+    def register(i):
+        return p.register_extraction(
+            WS, "method", {"type": "experimental", "name": f"instrument {i}"}, quote,
+            root=mapped,
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(register, range(24)))
+    ids = [r["fragmentID"] for r in results]
+    assert all(r["stored"] for r in results)
+    assert len(set(ids)) == 24
+    stored = {f.payload["name"] for f in Workspace.open(WS, root=mapped).fragments(kind="method")}
+    assert {f"instrument {i}" for i in range(24)} <= stored
+
+
+def test_workspace_writes_leave_no_partial_files(mapped):
+    ws = Workspace.open(WS, root=mapped)
+    leftovers = [p_ for p_ in ws.path.rglob("*.tmp")]
+    assert not leftovers

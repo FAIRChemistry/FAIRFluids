@@ -124,7 +124,10 @@ def test_clean_document_ok():
     )
     report = validate(doc)
     assert report.ok()
-    assert len(report) == 0
+    # The fixture uses the spec's own example dimensionID 'T', which the spec's
+    # lowercase Identifier pattern rejects — open decision, audit §7.7. Until
+    # it is taken, that one STR004 warning is not a defect of this document.
+    assert [i for i in report.issues if i.code != "STR004"] == []
 
 
 # ---------------------------------------------------------------------------
@@ -1294,3 +1297,26 @@ def test_mth001_method_parameter_collision():
 
     doc["method"][0]["parameter"] = [{"name": "wavelength", "value": "589.3"}]
     assert "MTH001" not in codes(validate(doc))  # wavelength is not a declared axis
+
+
+def test_str004_flags_an_identifier_that_breaks_the_pattern():
+    doc = base_doc()
+    doc["compound"].append({"compoundID": "1_butanol"})
+    found = [i for i in by_code(validate(doc), "STR004") if i.context["value"] == "1_butanol"]
+    assert found and found[0].severity is Severity.WARNING
+
+
+def test_the_thermoml_ingest_mints_pattern_conforming_compound_ids(tmp_path):
+    from fairfluids.ingest.thermoml import from_thermoml
+    from fixtures_thermoml import Dataset, Term, write_thermoml
+
+    path = write_thermoml(
+        tmp_path / "il.xml",
+        [(1, "1-hexyl-3-methylimidazolium chloride", None), (2, "water", "H2O")],
+        [Dataset(components=[1, 2], constraints=[("Temperature, K", None, 298.15)],
+                 variables=[Term("Mole fraction", 1)], rows=[([0.2], 1100.0)])],
+    )
+    doc = from_thermoml(path)
+    ids = [c.compoundID for c in doc.compound]
+    assert ids == ["c_1_hexyl_3_methylimidazolium_chloride", "water"]
+    assert not by_code(validate(doc), "STR004")
