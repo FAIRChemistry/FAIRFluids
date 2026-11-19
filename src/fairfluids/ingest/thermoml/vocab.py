@@ -16,10 +16,11 @@ matched on the substring after the comma.
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from fairfluids.core.lib import LitType, MethodType, Phase, QuantityKind, UnitDefinition
 from fairfluids.core.quantity_rules import requires_applies_to as _requires_applies_to
+from fairfluids.core.units import si_unit
 
 logger = logging.getLogger(__name__)
 
@@ -485,27 +486,32 @@ def dimensionless() -> UnitDefinition:
     return UnitDefinition(ucumCode="1", name="dimensionless")
 
 
-def unit_for(thermoml_name: str) -> UnitDefinition:
+def unit_for(thermoml_name: str, quantity: Any = None) -> UnitDefinition:
     """Build a :class:`UnitDefinition` from a ThermoML ``"Quantity, unit"`` string.
 
-    Falls back to a UnitDefinition carrying the raw label with no UCUM code
-    rather than dropping the information, mirroring the source converter.
+    ThermoML names a dimensionless quantity without a unit part ("Mole
+    fraction", "(Relative) activity", "Compressibility factor"). With the
+    *quantity* given, that is read off the unit registry: a quantity whose SI
+    unit is ``1`` and whose name states no unit gets ``1``. Before, three hand
+    lists in the builder decided this, and every dimensionless kind they missed
+    got its *name* as a unit label with no UCUM code — and lost its column in
+    the graph. A unit that *is* stated but unknown stays a warning with the raw
+    label: guessing ``1`` for a "%" would be a silent factor of 100.
     """
-    unit_str = (
-        thermoml_name.split(",", 1)[1].strip()
-        if "," in thermoml_name
-        else thermoml_name.strip()
-    )
-    if not unit_str:
-        return dimensionless()
+    stated = thermoml_name.split(",", 1)[1].strip() if "," in thermoml_name else ""
+    if not stated:
+        if quantity is None or si_unit(quantity) == "1":
+            return dimensionless()
+        logger.warning("No unit stated for dimensional %r (%r)", quantity, thermoml_name)
+        return UnitDefinition(name=thermoml_name.strip())
 
-    canonical = _canonical_unit(unit_str)
+    canonical = _canonical_unit(stated)
     if canonical:
         ucum, name = _UNIT_MAP[canonical]
         return UnitDefinition(ucumCode=ucum, name=name)
 
-    logger.warning("No UCUM mapping for unit %r (from %r)", unit_str, thermoml_name)
-    return UnitDefinition(name=unit_str)
+    logger.warning("No UCUM mapping for unit %r (from %r)", stated, thermoml_name)
+    return UnitDefinition(name=stated)
 
 
 # ---------------------------------------------------------------------------

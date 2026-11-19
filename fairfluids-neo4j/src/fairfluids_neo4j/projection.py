@@ -896,6 +896,7 @@ def _point_value_specs(
     output_dimensions: list[tuple[DimensionIR, int]],
     fixed_conditions: dict[str, ConditionIR],
     skip_dimension_ids: frozenset[str] = frozenset(),
+    optional_dimension_ids: frozenset[str] = frozenset(),
 ) -> list[_ValueSpec]:
     point_inputs = {value.dimensionID: value for value in datapoint.inputValue}
     if len(point_inputs) != len(datapoint.inputValue):
@@ -935,6 +936,10 @@ def _point_value_specs(
                 f"series {series_id!r}"
             )
         if condition is None and value is None:
+            if dimension.dimensionID in optional_dimension_ids:
+                # A composition axis kept raw after a failed normalization:
+                # this point simply does not report that component.
+                continue
             raise ProjectionError(
                 f"datapoint {datapoint.datapointID!r} has no coordinate for "
                 f"input dimension {dimension.dimensionID!r}"
@@ -1660,6 +1665,9 @@ def project_document(
                             }
                         )
                         comp_derivation_logged = True
+                raw_composition = point_comp_failed or (
+                    point_comp is None and series_comp_failed
+                )
                 specs = _point_value_specs(
                     doc_id,
                     series.seriesID,
@@ -1671,11 +1679,11 @@ def project_document(
                     # molarity without density) keeps its coordinate as a raw
                     # StateValue in its own quantity, rather than vanishing.
                     skip_dimension_ids=(
-                        frozenset()
-                        if point_comp_failed or (point_comp is None and series_comp_failed)
-                        else comp_input_ids
+                        frozenset() if raw_composition else comp_input_ids
                     )
                     | unitless_outputs,
+                    # raw fallback: only the axes this point actually values
+                    optional_dimension_ids=comp_input_ids if raw_composition else frozenset(),
                 )
                 for spec in specs:
                     if spec.derivation_id:

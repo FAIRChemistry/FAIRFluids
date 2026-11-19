@@ -443,3 +443,27 @@ def test_uncertainties_reach_the_value_nodes_in_the_canonical_unit():
     second = by_point[points[1]["datapointID"]]
     assert second["uncertainty"] == pytest.approx(0.02 * second["value"])
     assert second["uncertaintyRelative"] == 0.02 and second["coverageFactor"] == 2.0
+
+
+def test_the_raw_fallback_skips_an_axis_the_point_does_not_value():
+    """Found by the 1000-file test load (je034183r): when normalization fails
+    and the composition axes are kept raw, an axis this point does not report
+    must be skipped, not treated as a missing coordinate."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["inputDimension"] = [
+        d for d in space["inputDimension"] if d["dimensionID"] not in ("x_fluid", "x_water")
+    ] + [
+        {"dimensionID": "c_fluid", "axisIndex": 2, "quantity": "molar_concentration",
+         "appliesTo": "fluid", "unit": {"ucumCode": "mol/L"}},
+        {"dimensionID": "c_water", "axisIndex": 3, "quantity": "molar_concentration",
+         "appliesTo": "water", "unit": {"ucumCode": "mol/L"}},
+    ]
+    for s in document["dataset"][0]["series"]:
+        s["condition"] = [c for c in s["condition"] if c.get("composition") is None]
+        for point in s["datapoint"]:
+            point["inputValue"].append({"dimensionID": "c_fluid", "value": 0.5})
+
+    projection = project_document(document)  # must not raise
+    dims = {row["props"]["dimensionId"] for row in projection.state_values}
+    assert "c_fluid" in dims and "c_water" not in dims

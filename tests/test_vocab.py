@@ -235,3 +235,38 @@ def test_the_reaction_equilibrium_constant_keeps_its_unstated_dimension():
     survives, the value has no scale, and the graph skips the column."""
     unit = vocab.unit_for("Equilibrium constant in terms of partial pressure, kPa^n")
     assert unit.ucumCode is None and unit.name == "kPa^n"
+
+
+# -- units of dimensionless quantities (found by the 1000-file graph load) ----
+
+
+@pytest.mark.parametrize("name,quantity", [
+    ("(Relative) activity", "activity"),
+    ("Mass ratio of solute to solvent", "mass_ratio_solute_solvent"),
+    ("Amount ratio of solute to solvent", "amount_ratio_solute_solvent"),
+    ("Compressibility factor", "compressibility_factor"),
+    ("Ostwald coefficient", "ostwald_coefficient"),
+    ("Mole fraction", "mole_fraction"),
+])
+def test_a_dimensionless_quantity_named_without_a_unit_gets_1(name, quantity):
+    """ThermoML names these without a unit part; the unit used to become the
+    quantity's name with no UCUM code, and the column was lost in the graph."""
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.ingest.thermoml.vocab import unit_for
+
+    assert unit_for(name, QuantityKind(quantity)).ucumCode == "1"
+
+
+def test_a_stated_but_unknown_unit_is_never_guessed_as_1():
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.ingest.thermoml.vocab import unit_for
+
+    unit = unit_for("Mass fraction, %", QuantityKind.MASS_FRACTION)
+    assert unit.ucumCode is None and unit.name == "%"  # a guess would be ×100
+
+
+def test_a_dimensional_quantity_without_a_unit_is_not_made_dimensionless():
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.ingest.thermoml.vocab import unit_for
+
+    assert unit_for("Density", QuantityKind.DENSITY).ucumCode is None

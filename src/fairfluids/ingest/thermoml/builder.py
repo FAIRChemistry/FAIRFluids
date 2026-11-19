@@ -407,22 +407,9 @@ class _Builder:
             if standard_state is not None:
                 reference_state = ReferenceState(standardState=standard_state)
 
-        # Fractions and other pure numbers are dimensionless; everything else
-        # takes its unit from the ThermoML "Quantity, unit" string.
-        if quantity in (
-            QuantityKind.MOLE_FRACTION,
-            QuantityKind.MASS_FRACTION,
-            QuantityKind.VOLUME_FRACTION,
-            QuantityKind.ACTIVITY_COEFFICIENT,
-            QuantityKind.OSMOTIC_COEFFICIENT,
-            QuantityKind.REFRACTIVE_INDEX,
-            QuantityKind.RELATIVE_PERMITTIVITY,
-            QuantityKind.PH,
-            QuantityKind.WATER_ACTIVITY,
-        ):
-            unit = vocab.dimensionless()
-        else:
-            unit = vocab.unit_for(source_term)
+        # The unit comes from the "Quantity, unit" string; a dimensionless
+        # quantity named without one gets 1 (decided by the unit registry).
+        unit = vocab.unit_for(source_term, quantity)
 
         return Dimension(
             dimensionID=dimension_id,
@@ -642,14 +629,7 @@ class _Builder:
                 if vocab.requires_applies_to(quantity)
                 else None
             )
-            if quantity in (
-                QuantityKind.MOLE_FRACTION,
-                QuantityKind.MASS_FRACTION,
-                QuantityKind.VOLUME_FRACTION,
-            ):
-                unit = vocab.dimensionless()
-            else:
-                unit = vocab.unit_for(c.type_string)
+            unit = vocab.unit_for(c.type_string, quantity)
 
             conditions.append(
                 Condition(
@@ -1032,10 +1012,7 @@ class _Builder:
             if quantity == QuantityKind.MOLALITY:
                 solvent_molality[compound] = value
                 return
-        if quantity in _FRACTION_QUANTITIES:
-            unit = vocab.dimensionless()
-        else:
-            unit = vocab.unit_for(type_string)
+        unit = vocab.unit_for(type_string, quantity)
         entries[compound] = (value, quantity.value, unit)
 
     def _mole_fraction_composition(
