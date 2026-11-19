@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 import time
 from dataclasses import dataclass, field
@@ -25,6 +26,25 @@ class FileResult:
     written_rows: int | None = None
     error: str | None = None
     elapsed_seconds: float | None = None
+    # What did not reach the graph although the file loaded: series/datasets
+    # the ingest dropped (IngestReport) and columns/compositions the projection
+    # could not store (GraphProjection.skipped). Both used to reach only logs.
+    ingest_dropped: dict[str, int] = field(default_factory=dict)
+    projection_skipped: list[dict[str, Any]] = field(default_factory=list)
+    projection_version: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "path": self.path,
+            "status": self.status,
+            "documentId": self.document_id,
+            "writtenRows": self.written_rows,
+            "error": self.error,
+            "elapsedSeconds": self.elapsed_seconds,
+            "ingestDropped": self.ingest_dropped,
+            "projectionSkipped": self.projection_skipped,
+            "projectionVersion": self.projection_version,
+        }
 
 
 @dataclass
@@ -49,18 +69,46 @@ class BatchSummary:
             "skipped": self.skipped,
             "totalWrittenRows": self.total_written_rows,
             "elapsedSeconds": round(self.elapsed_seconds, 3),
-            "results": [
-                {
-                    "path": item.path,
-                    "status": item.status,
-                    "documentId": item.document_id,
-                    "writtenRows": item.written_rows,
-                    "error": item.error,
-                    "elapsedSeconds": item.elapsed_seconds,
-                }
-                for item in self.results
-            ],
+            "results": [item.as_dict() for item in self.results],
         }
+
+
+#: The fairfluids release this projection is written against.
+MIN_FAIRFLUIDS = (3, 3, 2)
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    parts = []
+    for piece in str(text).split("."):
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts)
+
+
+def read_journal(path: Path) -> dict[str, dict[str, Any]]:
+    """The last journal line per source path (a JSONL file, one line per file)."""
+    done: dict[str, dict[str, Any]] = {}
+    if not path.exists():
+        return done
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue  # a line cut off by a crash is simply redone
+        done[entry.get("path", "")] = entry
+    return done
+
+
+def _append_journal(path: Path, result: "FileResult") -> None:
+    """Append one line and make it durable before the next file starts: a
+    crash (or a reboot, as on 2026-11-19) loses at most the file in flight."""
+    with open(path, "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(result.as_dict(), sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
 
 
 def default_ff2_root() -> Path:
@@ -70,22 +118,42 @@ def default_ff2_root() -> Path:
 
 
 def ensure_ff2_importable(ff2_root: Path | None = None) -> Path:
-    """Ensure ``fairfluids.ingest.thermoml`` is importable, return the FF2 root used."""
+    """Make ``fairfluids`` (>= the version this projection is written for)
+    importable, and return the FF2 root used.
 
+    An installed ``fairfluids`` is used when it is recent enough. Otherwise the
+    sibling source tree is put *first* on ``sys.path`` — it used to be
+    appended, so any stale installed copy silently won. Which one is used, and
+    its version, is logged.
+    """
     root = (ff2_root or default_ff2_root()).resolve()
-    # Prefer an installed ``fairfluids``; fall back to the sibling source tree.
-    src_str = str(root / "src")
-    if src_str not in sys.path:
-        sys.path.append(src_str)
     try:
-        import numpy  # noqa: F401
+        import fairfluids
+
+        if _version_tuple(getattr(fairfluids, "__version__", "0")) >= MIN_FAIRFLUIDS:
+            LOGGER.info("using installed fairfluids %s", fairfluids.__version__)
+            return root
+        LOGGER.warning(
+            "installed fairfluids %s is older than %s; using the source tree at %s",
+            fairfluids.__version__, ".".join(map(str, MIN_FAIRFLUIDS)), root,
+        )
+        for name in [m for m in sys.modules if m == "fairfluids" or m.startswith("fairfluids.")]:
+            del sys.modules[name]
+    except ImportError:
+        pass
+    src_str = str(root / "src")
+    if src_str in sys.path:
+        sys.path.remove(src_str)
+    sys.path.insert(0, src_str)
+    try:
+        import fairfluids  # noqa: F401
         import fairfluids.ingest.thermoml  # noqa: F401
     except ImportError as exc:
         raise ImportError(
-            "Cannot import fairfluids.ingest.thermoml. Install FAIRFluids, e.g.\n"
-            f"  pip install -e {root}\n"
-            "when using the fairfluids-neo4j virtual environment."
+            "Cannot import fairfluids.ingest.thermoml. Install it into this "
+            f"environment (pip install -e {root}, or the [ff2] extra)."
         ) from exc
+    LOGGER.info("using fairfluids %s from %s", fairfluids.__version__, src_str)
     return root
 
 
@@ -118,14 +186,30 @@ def load_thermoml_directory(
     include_unreviewed: bool = False,
     progress_every: int = 25,
     on_file_loaded: Callable[[FileResult], None] | None = None,
+    journal: Path | None = None,
+    resume: bool = False,
 ) -> BatchSummary:
     ensure_ff2_importable(ff2_root)
-    from fairfluids.ingest.thermoml import from_thermoml
+    from fairfluids.ingest.thermoml import ingest_thermoml
+
+    from .cypher import PROJECTION_VERSION
 
     files = discover_xml_files(directory, recursive=recursive)
     discovered = len(files)
     if skip:
         files = files[skip:]
+    if resume:
+        if journal is None:
+            raise ValueError("--resume needs --journal")
+        # Done means: loaded by *this* projection version. A file loaded by an
+        # older projection, or one that failed, is attempted again.
+        done = {
+            path for path, entry in read_journal(journal).items()
+            if entry.get("status") == "loaded"
+            and entry.get("projectionVersion") == PROJECTION_VERSION
+        }
+        files = [f for f in files if str(f) not in done]
+        LOGGER.info("resuming: %d file(s) already loaded per %s", len(done), journal)
     if limit is not None:
         files = files[:limit]
     skipped = discovered - len(files)
@@ -140,9 +224,10 @@ def load_thermoml_directory(
         for index, xml_path in enumerate(files, start=1):
             file_started = time.monotonic()
             try:
-                document = from_thermoml(
+                document, ingest_report = ingest_thermoml(
                     xml_path,
                     fetch_from_pubchem=fetch_from_pubchem,
+                    validate=False,
                 )
                 summary: LoadSummary = loader.load(
                     document,
@@ -158,6 +243,9 @@ def load_thermoml_directory(
                     document_id=summary.document_id,
                     written_rows=summary.written_rows,
                     elapsed_seconds=time.monotonic() - file_started,
+                    ingest_dropped=dict(ingest_report.drop_reasons()),
+                    projection_skipped=summary.skipped,
+                    projection_version=PROJECTION_VERSION,
                 )
             except Exception as exc:
                 failed += 1
@@ -170,8 +258,12 @@ def load_thermoml_directory(
                 LOGGER.error("Failed to load %s: %s", xml_path, exc)
                 if not continue_on_error:
                     results.append(result)
+                    if journal is not None:
+                        _append_journal(journal, result)
                     raise
             results.append(result)
+            if journal is not None:
+                _append_journal(journal, result)
             if on_file_loaded is not None:
                 on_file_loaded(result)
             if progress_every > 0 and index % progress_every == 0:
@@ -262,7 +354,17 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--report",
         type=Path,
-        help="Write a JSON summary to this file.",
+        help="Write a JSON summary to this file (at the end of the run).",
+    )
+    parser.add_argument(
+        "--journal",
+        type=Path,
+        help="Append one JSON line per file as it finishes (durable; survives a crash).",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Skip files the --journal records as loaded by this projection version.",
     )
     parser.add_argument(
         "--progress-every",
@@ -295,6 +397,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             init_schema=not args.no_init_schema,
             fetch_from_pubchem=args.fetch_from_pubchem,
             progress_every=args.progress_every,
+            journal=args.journal,
+            resume=args.resume,
         )
         payload = summary.as_dict()
         print(json.dumps(payload, indent=2, sort_keys=True))

@@ -14,6 +14,13 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 
+#: Version of the shared-node key scheme (System, FluidIdentity). Part of every
+#: key, so a change of what a key hashes can never silently merge or split nodes
+#: across a partly reloaded graph: old and new keys simply differ.
+#: v2 (2026-11-19): component roles left the System key (two papers that
+#: annotate solvent/solute differently describe the same mixture).
+KEY_SCHEME = "v2"
+
 # Reported mole fractions typically carry 3–4 decimals. Binning at 4 keeps
 # 0.3000 and 0.30004 together and still separates 0.30 from 0.31.
 COMPOSITION_DECIMALS = 4
@@ -49,7 +56,7 @@ def fluid_identity_key(
     phase_token = (phase or "").strip().lower()
     signature = f"{system_key}|{composition}|phase={phase_token}"
     digest = hashlib.sha256(signature.encode("utf-8")).hexdigest()
-    return f"fluid:{digest}"
+    return f"fluid:{KEY_SCHEME}:{digest}"
 
 
 def composition_signature(
@@ -69,6 +76,7 @@ def composition_signature(
 
 
 __all__ = [
+    "KEY_SCHEME",
     "COMPOSITION_DECIMALS",
     "bin_fraction",
     "composition_signature",

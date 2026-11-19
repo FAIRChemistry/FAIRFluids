@@ -28,3 +28,24 @@ services:
       retries: 18
       start_period: 60s
 
+
+  # Throwaway instance for the integration tests (`--profile test`). It never
+  # shares a volume or a port with the corpus instance above: the tests used
+  # to run against the live graph, swept its orphans and leaked documents.
+  #   docker compose --profile test up -d neo4j-test
+  #   FAIRFLUIDS_NEO4J_TEST_URI=bolt://localhost:17687 pytest -m integration
+  neo4j-test:
+    profiles: ["test"]
+    image: neo4j:5-community
+    container_name: fairfluids-neo4j-test
+    ports:
+      - "127.0.0.1:17474:7474"
+      - "127.0.0.1:17687:7687"
+    environment:
+      # A local, throwaway test credential — not the corpus instance's.
+      NEO4J_AUTH: "${NEO4J_TEST_AUTH:-neo4j/fairfluids-test}"
+      NEO4J_server_memory_pagecache_size: "256M"
+      NEO4J_server_memory_heap_initial__size: "256M"
+      NEO4J_server_memory_heap_max__size: "768M"
+    tmpfs:
+      - /data

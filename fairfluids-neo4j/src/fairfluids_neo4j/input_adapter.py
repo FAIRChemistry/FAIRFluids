@@ -139,6 +139,7 @@ class ConditionIR(_IRModel):
     # (p = p_sat at each point's T) instead of by a number.
     constraint: str | None = None
     phase: str | None = None
+    uncertainty: dict[str, Any] | None = None  # of a fixed scalar value
 
     @model_validator(mode="after")
     def _validate_shape(self) -> "ConditionIR":
@@ -171,6 +172,7 @@ class DimensionValueIR(_IRModel):
     limitType: str | None = None
     reportedDigits: int | None = None
     derivationID: str | None = None  # v3.3 (D8): this one value is derived
+    uncertainty: dict[str, Any] | None = None  # projected onto the value node
 
 
 class DerivationIR(_IRModel):

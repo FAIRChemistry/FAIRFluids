@@ -36,10 +36,9 @@ NOT_PROJECTED: dict[str, set[str]] = {
     "Compound": {"selfies"},
     "Dimension": {"domain"},
     "Method": {"parameter"},
-    # GAP: no uncertainty is projected anywhere (audit H, "Unsicherheiten").
+    # GAP: the uncertainty of a fixed composition entry is not projected
+    # (values and scalar conditions carry theirs since projection v4).
     "CompositionEntry": {"uncertainty"},
-    "Condition": {"uncertainty"},
-    "DimensionValue": {"uncertainty"},
     "Derivation": {"externalSource", "parameter", "qualityMetric", "software", "softwareVersion"},
     "Series": {"externalReference", "preparation", "sampleStorage"},
     # GAP: dataset-level curation is invisible to the review gate.

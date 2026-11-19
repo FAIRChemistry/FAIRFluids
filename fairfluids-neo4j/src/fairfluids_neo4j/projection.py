@@ -21,7 +21,7 @@ from .canonicalize import (
     canonicalize_with_metadata,
     ucum_scalar_factor,
 )
-from .identity import bin_fraction, composition_signature, fluid_identity_key
+from .identity import KEY_SCHEME, bin_fraction, composition_signature, fluid_identity_key
 from .input_adapter import (
     CompositionEntryIR,
     CompositionIR,
@@ -92,9 +92,19 @@ class GraphProjection:
     fluid_components: list[dict[str, Any]] = field(default_factory=list)
     series_fluids: list[dict[str, Any]] = field(default_factory=list)
     datapoint_fluids: list[dict[str, Any]] = field(default_factory=list)
+    # What the projection could not store, with the reason: reported by the
+    # loader, never written to the graph. A skip used to reach only the log,
+    # so a batch report said "loaded" for a document that lost columns.
+    skipped: list[dict[str, Any]] = field(default_factory=list)
+
+    _NOT_BATCHES = frozenset({"skipped"})
 
     def batches(self) -> dict[str, list[dict[str, Any]]]:
-        return {item.name: getattr(self, item.name) for item in fields(self)}
+        return {
+            item.name: getattr(self, item.name)
+            for item in fields(self)
+            if item.name not in self._NOT_BATCHES
+        }
 
     def counts(self) -> dict[str, int]:
         return {name: len(rows) for name, rows in self.batches().items()}
@@ -106,6 +116,14 @@ class NormalizedComposition:
     converted: bool
     operation_name: str
     source_representation: str
+    # Set when the fractions do not close to one by design: the source states
+    # some components and leaves the rest unknown (v3.3 CompositionClosure).
+    # A missing component is then unknown, not absent.
+    closure: str | None = None
+
+
+class _UnderDetermined(CompositionNormalizationError):
+    """The stated fractions are fine; the remainder cannot be attributed."""
 
 
 @dataclass(frozen=True)
@@ -120,6 +138,49 @@ class _ValueSpec:
     limit_type: str | None = None
     reported_digits: int | None = None
     derivation_id: str | None = None  # v3.3 (D8): this single value is derived
+    uncertainty: dict[str, Any] | None = None
+
+
+def _uncertainty_props(
+    unc: dict[str, Any] | None, value: float, source_ucum: str | None, target_ucum: str
+) -> dict[str, Any]:
+    """An Uncertainty as value-node properties, in the value's canonical unit.
+
+    The magnitude is scaled like the value but without the offset (an
+    uncertainty is a difference: ±0.1 °C is ±0.1 K). A relative uncertainty
+    becomes u_r·|x| and keeps its reported figure. Where the conversion changes
+    dimension (a molarity read as molality needs density), the magnitude is not
+    converted and only the type and coverage are kept.
+    """
+    if not unc:
+        return {}
+    props: dict[str, Any] = {
+        "uncertaintyType": _enum_value(unc.get("type")),
+        "coverageProbability": unc.get("coverageProbability"),
+        "coverageFactor": unc.get("coverageFactor"),
+        "uncertaintyRelative": unc.get("relativeValue"),
+    }
+    try:
+        factor = ucum_scalar_factor(source_ucum, target_ucum, is_difference=True)
+    except UnitConversionError:
+        factor = None
+    if factor is None:
+        return props
+    scale = abs(factor.scale)
+
+    def _scaled(key: str) -> float | None:
+        raw = unc.get(key)
+        return None if raw is None else abs(float(raw)) * scale
+
+    symmetric = _scaled("value")
+    if symmetric is None and unc.get("relativeValue") is not None:
+        symmetric = abs(float(unc["relativeValue"]) * value) * scale
+    props.update(
+        uncertainty=symmetric,
+        uncertaintyLower=_scaled("lowerValue"),
+        uncertaintyUpper=_scaled("upperValue"),
+    )
+    return props
 
 
 def _enum_value(value: Any) -> str | None:
@@ -141,16 +202,16 @@ def _system_identity(
 ) -> tuple[str, str]:
     if not system.component:
         raise ProjectionError(f"system {system.systemID!r} has no components")
-    tokens: list[str] = []
-    for component in system.component:
-        identity, _ = _compound_identity(doc_id, compounds[component.compoundID])
-        role = (_enum_value(component.role) or "").strip().lower()
-        if role and role != "unspecified":
-            identity = f"{identity}|role={role}"
-        tokens.append(identity)
-    signature = "||".join(sorted(tokens))
+    # Membership only. Roles (solvent, solute) are how one paper describes the
+    # mixture, not what the mixture is: they used to be part of the key, so two
+    # papers on the same mixture split its System and FluidIdentity. They now
+    # travel per document on the DECLARES_SYSTEM edge.
+    tokens = sorted(
+        {_compound_identity(doc_id, compounds[c.compoundID])[0] for c in system.component}
+    )
+    signature = "||".join(tokens)
     digest = hashlib.sha256(signature.encode("utf-8")).hexdigest()
-    return f"sha256:{digest}", signature
+    return f"system:{KEY_SCHEME}:{digest}", signature
 
 
 def make_system_key(
@@ -243,7 +304,7 @@ def _complete_fraction(
         elif len(missing) == 1:
             target = missing[0]
         else:
-            raise CompositionNormalizationError(
+            raise _UnderDetermined(
                 "composition is under-determined; an explicit impliedComponent "
                 "or exactly one missing system component is required"
             )
@@ -461,9 +522,20 @@ def normalize_composition(
             basis = next(iter(bases))
             values = {key: pair[0] for key, pair in entries.items()}
             if basis == "mole_fraction":
-                fractions, completed = _complete_fraction(
-                    values, component_ids, implied
-                )
+                declared = _enum_value(getattr(composition, "closure", None))
+                if declared and declared != "complete":
+                    # The document says it is partial (v3.3): project what it
+                    # states, as stated. Completing or rescaling would invent.
+                    return _partial(values, component_ids, declared, source)
+                try:
+                    fractions, completed = _complete_fraction(
+                        dict(values), component_ids, implied
+                    )
+                except _UnderDetermined:
+                    # Two or more components unreported and no marker: the
+                    # ingest keeps such a composition as under-determined, and
+                    # so does the graph — instead of dropping the coordinate.
+                    return _partial(values, component_ids, "under_determined", source)
                 operation = (
                     "expand_implied_component"
                     if completed
@@ -534,6 +606,34 @@ def normalize_composition(
         source_representation=json.dumps(
             source, sort_keys=True, separators=(",", ":"), default=str
         ),
+    )
+
+
+def _partial(
+    values: dict[str, float],
+    component_ids: list[str],
+    closure: str,
+    source: dict[str, Any],
+) -> NormalizedComposition:
+    """The stated mole fractions of a composition that does not close."""
+    unknown = set(values) - set(component_ids)
+    if unknown:
+        raise CompositionNormalizationError(
+            f"composition references non-system compounds: {sorted(unknown)}"
+        )
+    total = sum(values.values())
+    if total > 1.0 + _ROUNDING_TOLERANCE:
+        raise CompositionNormalizationError(
+            f"composition fractions sum to {total}, greater than one"
+        )
+    return NormalizedComposition(
+        fractions={k: v for k, v in values.items() if v > _ZERO_TOLERANCE},
+        converted=False,
+        operation_name="mole_fraction_partial",
+        source_representation=json.dumps(
+            source, sort_keys=True, separators=(",", ":"), default=str
+        ),
+        closure=closure,
     )
 
 
@@ -847,6 +947,7 @@ def _point_value_specs(
             limit_type = None
             reported_digits = None
             is_fixed = True
+            uncertainty = condition.uncertainty
         else:
             assert value is not None
             source_value = float(value.value)
@@ -854,6 +955,7 @@ def _point_value_specs(
             limit_type = value.limitType
             reported_digits = value.reportedDigits
             is_fixed = False
+            uncertainty = value.uncertainty
         specs.append(
             _ValueSpec(
                 kind="state",
@@ -869,6 +971,7 @@ def _point_value_specs(
                 limit_type=limit_type,
                 reported_digits=reported_digits,
                 derivation_id=(value.derivationID if value is not None else None),
+                uncertainty=uncertainty,
             )
         )
 
@@ -892,6 +995,7 @@ def _point_value_specs(
                 limit_type=value.limitType,
                 derivation_id=value.derivationID,
                 reported_digits=value.reportedDigits,
+                uncertainty=value.uncertainty,
             )
         )
     return specs
@@ -975,6 +1079,12 @@ def project_document(
                 "identitySignature": signature,
                 "name": system.name,
                 "description": system.description,
+                # this paper's roles, as "compoundIdentity=role"
+                "roles": sorted(
+                    f"{compound_identities[c.compoundID]}={_enum_value(c.role)}"
+                    for c in system.component
+                    if _enum_value(c.role) and _enum_value(c.role) != "unspecified"
+                ),
             }
         )
         for component in system.component:
@@ -982,7 +1092,6 @@ def project_document(
                 {
                     "systemKey": system_key,
                     "compoundIdentityKey": compound_identities[component.compoundID],
-                    "role": _enum_value(component.role),
                 }
             )
 
@@ -1157,6 +1266,10 @@ def project_document(
                     dimension.dimensionID,
                     dimension.unit.name,
                 )
+                projection.skipped.append(
+                    {"docId": doc_id, "dimensionId": dimension.dimensionID,
+                     "what": "property", "reason": f"unit {dimension.unit.name!r} has no UCUM code"}
+                )
                 unitless.add(dimension.dimensionID)
                 continue
             try:
@@ -1177,6 +1290,10 @@ def project_document(
                     doc_id,
                     dimension.dimensionID,
                     error,
+                )
+                projection.skipped.append(
+                    {"docId": doc_id, "dimensionId": dimension.dimensionID,
+                     "what": "property", "reason": str(error)}
                 )
                 unitless.add(dimension.dimensionID)
                 continue
@@ -1249,16 +1366,22 @@ def project_document(
             # density-dependent, non-closing) must not abort the whole document:
             # skip the composition axis for this series and keep its T/p/property
             # data. The FF2 ingest drops such compositions per series too.
+            series_comp_failed = False
             try:
                 composition = _series_composition(series, system, compounds)
             except CompositionNormalizationError as exc:
                 LOGGER.warning(
-                    "series %s/%s composition skipped: %s",
+                    "series %s/%s composition not normalized: %s",
                     doc_id,
                     series.seriesID,
                     exc,
                 )
+                projection.skipped.append(
+                    {"docId": doc_id, "seriesId": series.seriesID,
+                     "what": "composition", "reason": str(exc)}
+                )
                 composition = None
+                series_comp_failed = True
             comp_condition = next(
                 (
                     condition.composition
@@ -1278,9 +1401,8 @@ def project_document(
                             # readings of one sample are different numbers, and
                             # under UNDER_DETERMINED a missing component is
                             # unknown rather than absent.
-                            "closure": _enum_value(
-                                getattr(comp_condition, "closure", None)
-                            ),
+                            "closure": composition.closure
+                            or _enum_value(getattr(comp_condition, "closure", None)),
                             "waterBasis": _enum_value(
                                 getattr(comp_condition, "waterBasis", None)
                             ),
@@ -1289,6 +1411,7 @@ def project_document(
                 if composition.converted:
                     projection.composition_derivations.append(
                         {
+                            "docId": doc_id,
                             "seriesKey": series_key,
                             "derivationKey": (
                                 f"derivation:{doc_id}:{series.seriesID}:composition"
@@ -1443,6 +1566,7 @@ def project_document(
                 # reaches T, p and x. Both channels run through the same Rule 2
                 # normalization. Absence stays absence: zero fractions were dropped
                 # during normalization, so they get no node.
+                point_comp_failed = False
                 try:
                     point_comp = (
                         _point_composition(
@@ -1458,13 +1582,19 @@ def project_document(
                     )
                 except CompositionNormalizationError as exc:
                     LOGGER.warning(
-                        "series %s/%s point %s composition skipped: %s",
+                        "series %s/%s point %s composition not normalized: %s",
                         doc_id,
                         series.seriesID,
                         datapoint.datapointID,
                         exc,
                     )
                     point_comp = None
+                    point_comp_failed = True
+                    projection.skipped.append(
+                        {"docId": doc_id, "seriesId": series.seriesID,
+                         "datapointId": datapoint.datapointID,
+                         "what": "composition", "reason": str(exc)}
+                    )
                 if point_comp is not None:
                     _record_fluid(
                         system_key=system_keys[dataset.systemID],
@@ -1517,6 +1647,7 @@ def project_document(
                     ):
                         projection.composition_derivations.append(
                             {
+                                "docId": doc_id,
                                 "seriesKey": series_key,
                                 "derivationKey": (
                                     f"derivation:{doc_id}:{series.seriesID}"
@@ -1536,7 +1667,15 @@ def project_document(
                     input_dimensions,
                     output_dimensions,
                     fixed_conditions,
-                    skip_dimension_ids=comp_input_ids | unitless_outputs,
+                    # A composition that could not become mole fractions (a
+                    # molarity without density) keeps its coordinate as a raw
+                    # StateValue in its own quantity, rather than vanishing.
+                    skip_dimension_ids=(
+                        frozenset()
+                        if point_comp_failed or (point_comp is None and series_comp_failed)
+                        else comp_input_ids
+                    )
+                    | unitless_outputs,
                 )
                 for spec in specs:
                     if spec.derivation_id:
@@ -1570,6 +1709,9 @@ def project_document(
                         "appliesTo": spec.dimension.appliesTo,
                         "limitType": _enum_value(spec.limit_type),
                         "reportedDigits": spec.reported_digits,
+                        **_uncertainty_props(
+                            spec.uncertainty, spec.value, spec.ucum, converted.ucum
+                        ),
                     }
                     row = {
                         "docId": doc_id,

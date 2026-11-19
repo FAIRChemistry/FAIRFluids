@@ -10,6 +10,13 @@ from test_projection import _composed_document
 
 pytestmark = pytest.mark.integration
 
+#: Every document these tests create; anything else in the database means it
+#: is not a throwaway test instance.
+TEST_DOCUMENT_IDS = frozenset(
+    {"fairfluids-neo4j-integration-test", "paper-a", "paper-b", "v33-integration-test",
+     "10.0000/journal-a", "10.0000/journal-b"}
+)
+
 
 def integration_document() -> dict:
     return {
@@ -133,14 +140,41 @@ def integration_document() -> dict:
 
 
 def _config_or_skip() -> Neo4jConfig:
-    env_file = Path(__file__).parents[1] / ".env"
+    """Connect to the *test* instance only.
+
+    The tests used to read the corpus instance's ``.env``: every unload swept
+    orphans across the whole corpus, a failing test leaked its documents into
+    it, and ``property_table`` queries saw thousands of documents. Now they need
+    ``FAIRFLUIDS_NEO4J_TEST_URI`` (see the ``neo4j-test`` service in
+    docker-compose.yml), and refuse a database holding documents they did not
+    create.
+    """
+    import os
+
+    uri = os.getenv("FAIRFLUIDS_NEO4J_TEST_URI")
+    if not uri:
+        pytest.skip("set FAIRFLUIDS_NEO4J_TEST_URI to a throwaway Neo4j (neo4j-test service)")
+    user, _, password = os.getenv(
+        "FAIRFLUIDS_NEO4J_TEST_AUTH", "neo4j/fairfluids-test"
+    ).partition("/")
+    config = Neo4jConfig(uri=uri, user=user, password=password, database="neo4j")
     try:
-        config = Neo4jConfig.from_env(env_file if env_file.exists() else None)
         with Neo4jConnection(config) as connection:
             connection.verify_connectivity()
-        return config
+            foreign = connection.query(
+                "MATCH (d:Document) WHERE NOT d.documentId IN $ours "
+                "RETURN count(d) AS n",
+                {"ours": list(TEST_DOCUMENT_IDS)},
+            )[0]["n"]
     except Exception as exc:
-        pytest.skip(f"Neo4j integration instance is unavailable: {exc}")
+        pytest.skip(f"Neo4j test instance is unavailable: {exc}")
+    if foreign:
+        pytest.fail(
+            f"refusing to run: the test database holds {foreign} document(s) the "
+            "tests did not create — FAIRFLUIDS_NEO4J_TEST_URI must not point at a "
+            "real graph"
+        )
+    return config
 
 
 def test_idempotent_load_and_worked_query():
@@ -308,6 +342,13 @@ def test_v33_document_loads_with_its_composition_and_derivation():
     document["curation"] = {"reviewStatus": "auto_validated"}
     with Neo4jConnection(config) as connection:
         loader = Neo4jLoader(config, connection)
+        try:
+            _check_v33_load(connection, loader, document)
+        finally:
+            loader.unload(document["documentID"])
+
+
+def _check_v33_load(connection, loader, document) -> None:
         loader.load(document)
 
         counts = connection.query(
@@ -362,3 +403,80 @@ def test_v33_document_loads_with_its_composition_and_derivation():
             "MATCH (d:Derivation {docId: $docId}) RETURN count(d) AS n",
             {"docId": document["documentID"]},
         )[0] == {"n": 0}
+
+
+def test_a_load_is_marked_complete_and_unload_leaves_nothing_owned():
+    """v4 projection: every owned node carries docId; the Document says
+    'complete' only after its last batch; unloading deletes label by label and
+    leaves no node of the document behind."""
+    from fairfluids_neo4j.cypher import OWNED_LABELS, PROJECTION_VERSION
+    from test_projection_v33 import v33_document
+
+    config = _config_or_skip()
+    document = v33_document("v33-integration-test")
+    document["curation"] = {"reviewStatus": "auto_validated"}
+    with Neo4jConnection(config) as connection:
+        loader = Neo4jLoader(config, connection)
+        try:
+            loader.load(document)
+            state = connection.query(
+                "MATCH (d:Document {documentId: $docId}) "
+                "RETURN d.loadState AS s, d.projectionVersion AS v",
+                {"docId": document["documentID"]},
+            )[0]
+            assert state == {"s": "complete", "v": PROJECTION_VERSION}
+            unowned = connection.query(
+                "MATCH (:Document {documentId: $docId})-[*1..6]->(n) "
+                "WHERE any(l IN labels(n) WHERE l IN $owned) AND n.docId IS NULL "
+                "RETURN count(DISTINCT n) AS n",
+                {"docId": document["documentID"], "owned": list(OWNED_LABELS)},
+            )[0]["n"]
+            assert unowned == 0, "an owned node lacks docId"
+        finally:
+            loader.unload(document["documentID"])
+        left = connection.query(
+            "MATCH (n {docId: $docId}) RETURN count(n) AS n",
+            {"docId": document["documentID"]},
+        )[0]["n"]
+        assert left == 0
+
+
+def test_a_batch_journal_lets_an_interrupted_run_resume(tmp_path):
+    """The 2026-11-19 reload died with the machine and left only a log: the
+    report was written at the end. The journal is written per file, and
+    --resume skips what this projection version already loaded."""
+    import sys
+
+    from fairfluids_neo4j.thermoml_batch import load_thermoml_directory, read_journal
+
+    config = _config_or_skip()
+    ff2_tests = Path(__file__).resolve().parents[2] / "tests"
+    sys.path.insert(0, str(ff2_tests))
+    from fixtures_thermoml import Dataset, Term, write_thermoml
+
+    corpus = tmp_path / "corpus"
+    corpus.mkdir()
+    for name in ("a", "b"):
+        write_thermoml(
+            corpus / f"{name}.xml",
+            [(3, "water", "H2O"), (5, "ethanol", "C2H6O")],
+            [Dataset(components=[3, 5], constraints=[("Temperature, K", None, 298.15)],
+                     variables=[Term("Mole fraction", 5)], rows=[([0.2], 990.0)])],
+            doi=f"10.0000/journal-{name}",
+        )
+    journal = tmp_path / "run.jsonl"
+    try:
+        first = load_thermoml_directory(
+            corpus, config, journal=journal, include_unreviewed=True, limit=1
+        )
+        assert first.loaded == 1
+        assert len(read_journal(journal)) == 1
+        second = load_thermoml_directory(
+            corpus, config, journal=journal, resume=True, include_unreviewed=True
+        )
+        assert second.attempted == 1 and second.loaded == 1  # only the other file
+        assert {e["status"] for e in read_journal(journal).values()} == {"loaded"}
+    finally:
+        with Neo4jLoader(config) as loader:
+            for doc_id in ("10.0000/journal-a", "10.0000/journal-b"):
+                loader.unload(doc_id)

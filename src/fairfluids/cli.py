@@ -244,10 +244,14 @@ def _cmd_graph_load(args: argparse.Namespace) -> int:
         from fairfluids_neo4j.driver import Neo4jConfig
         from fairfluids_neo4j.loader import Neo4jLoader
         from fairfluids_neo4j.review import ReviewGateError
-    except ImportError:
+    except ModuleNotFoundError as exc:
+        if exc.name and exc.name.split(".")[0] != "fairfluids_neo4j":
+            raise  # the adapter is there but one of *its* imports is broken
+        # fairfluids-neo4j is a sibling project, not a PyPI extra.
+        repo = Path(__file__).resolve().parents[2] / "fairfluids-neo4j"
         print(
-            "error: graph commands need the fairfluids-neo4j extra.\n"
-            "  pip install -e fairfluids-neo4j",
+            "error: graph commands need the fairfluids-neo4j adapter in this "
+            f"environment:\n  pip install -e {repo}",
             file=sys.stderr,
         )
         return EXIT_USAGE

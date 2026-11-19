@@ -23,8 +23,26 @@ def test_graph_load_without_adapter_is_a_usage_error(monkeypatch):
 
     def _blocked(name, *args, **kwargs):
         if name.startswith("fairfluids_neo4j"):
-            raise ImportError("blocked")
+            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", _blocked)
     assert main(["graph", "load", "doc.json"]) == 2
+
+
+def test_a_broken_import_inside_the_adapter_is_not_reported_as_missing(monkeypatch):
+    """Any ImportError used to read as "not installed", hiding a real bug."""
+    import builtins
+
+    import pytest
+
+    real_import = builtins.__import__
+
+    def _broken(name, *args, **kwargs):
+        if name.startswith("fairfluids_neo4j"):
+            raise ModuleNotFoundError("No module named 'ucumvert'", name="ucumvert")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _broken)
+    with pytest.raises(ModuleNotFoundError, match="ucumvert"):
+        main(["graph", "load", "doc.json"])

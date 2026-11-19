@@ -300,12 +300,18 @@ class GraphQuery:
 
 
 def _convert_columns(frame: "pd.DataFrame", units: dict[str, str]) -> "pd.DataFrame":
-    """Best-effort unit conversion using viz.units when installed."""
+    """Convert columns with ``fairfluids.viz.convert_units``.
 
+    Only called when the caller asked for units. Without ``fairfluids`` that
+    request cannot be honoured, and returning the frame unconverted — what this
+    used to do — hands back numbers in a unit the caller did not ask for.
+    """
     try:
         from fairfluids.viz import convert_units
-    except ImportError:
-        return frame
+    except ImportError as exc:
+        raise ImportError(
+            "unit conversion needs fairfluids (pip install 'fairfluids-neo4j[ff2]')"
+        ) from exc
     return convert_units(frame, units)
 
 

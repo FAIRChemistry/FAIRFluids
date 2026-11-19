@@ -5,7 +5,7 @@ from __future__ import annotations
 # Neo4j Community supports property uniqueness constraints but not NODE KEY.
 # Composite UNIQUE plus mandatory IDs in DocumentIR provides the same uniqueness
 # guarantee required by the projection contract.
-SCHEMA_STATEMENTS: tuple[str, ...] = (
+SCHEMA_STATEMENTS_BASE: tuple[str, ...] = (
     """
     CREATE CONSTRAINT compound_inchikey IF NOT EXISTS
       FOR (c:Compound) REQUIRE c.inchikey IS UNIQUE
@@ -100,7 +100,8 @@ SET d.version = row.version,
     d.doi = row.doi,
     d.title = row.title,
     d.publicationYear = row.publicationYear,
-    d.reviewStatus = row.reviewStatus
+    d.reviewStatus = row.reviewStatus,
+    d.loadState = 'loading'
 """
 
 MERGE_IDENTIFIED_COMPOUNDS = """
@@ -139,14 +140,14 @@ MERGE (s:System {systemKey: row.systemKey})
 SET s.name = coalesce(s.name, row.name),
     s.description = coalesce(s.description, row.description)
 MERGE (doc)-[r:DECLARES_SYSTEM {systemId: row.systemId}]->(s)
+SET r.roles = row.roles
 """
 
 MERGE_SYSTEM_COMPONENTS = """
 UNWIND $rows AS row
 MATCH (s:System {systemKey: row.systemKey})
 MATCH (c:Compound {identityKey: row.compoundIdentityKey})
-MERGE (s)-[r:HAS_COMPONENT]->(c)
-SET r.role = row.role
+MERGE (s)-[:HAS_COMPONENT]->(c)
 """
 
 MERGE_METHODS = """
@@ -279,7 +280,7 @@ MATCH (dp:DataPoint {
 })
 MATCH (u:Unit {ucumCode: row.props.ucum})
 MERGE (sv:StateValue {valueKey: row.valueKey})
-SET sv += row.props
+SET sv += row.props, sv.docId = row.docId
 MERGE (dp)-[r:AT]->(sv)
 SET r.isFixed = row.isFixed,
     r.dimensionIndex = row.dimensionIndex
@@ -296,7 +297,7 @@ MATCH (dp:DataPoint {
 MATCH (u:Unit {ucumCode: row.props.ucum})
 MATCH (c:Compound {identityKey: row.compoundIdentityKey})
 MERGE (sv:StateValue {valueKey: row.valueKey})
-SET sv += row.props
+SET sv += row.props, sv.docId = row.docId
 MERGE (dp)-[r:AT]->(sv)
 SET r.isFixed = row.isFixed
 MERGE (sv)-[:IN_UNIT]->(u)
@@ -312,7 +313,7 @@ MATCH (dp:DataPoint {
 })
 MATCH (u:Unit {ucumCode: row.props.ucum})
 MERGE (pv:PropValue {valueKey: row.valueKey})
-SET pv += row.props
+SET pv += row.props, pv.docId = row.docId
 MERGE (dp)-[:MEASURED]->(pv)
 MERGE (pv)-[:IN_UNIT]->(u)
 """
@@ -392,7 +393,8 @@ MATCH (s:Series {seriesKey: row.seriesKey})
 MERGE (d:Derivation {derivationKey: row.derivationKey})
 SET d.operationType = 'unit_conversion',
     d.operationName = row.operationName,
-    d.sourceRepresentation = row.sourceRepresentation
+    d.sourceRepresentation = row.sourceRepresentation,
+    d.docId = row.docId
 MERGE (s)-[:DERIVED_BY]->(d)
 """
 
@@ -409,7 +411,8 @@ OPTIONAL MATCH (sourceProp:PropValue {valueKey: row.sourceValueKey})
 MERGE (d:Derivation {derivationKey: row.derivationKey})
 SET d.operationType = 'unit_conversion',
     d.operationName = row.operationName,
-    d.sourceDatapoint = [row.sourceDatapoint]
+    d.sourceDatapoint = [row.sourceDatapoint],
+    d.docId = row.docId
 MERGE (target)-[:DERIVED_BY]->(d)
 MERGE (d)-[:SOURCE_DATAPOINT]->(sourceDp)
 FOREACH (_ IN CASE WHEN sourceState IS NULL THEN [] ELSE [1] END |
@@ -433,7 +436,8 @@ OPTIONAL MATCH (sourceProp:PropValue {valueKey: row.sourceValueKey})
 MERGE (d:Derivation {derivationKey: row.derivationKey})
 SET d.operationType = 'unit_conversion',
     d.operationName = row.operationName,
-    d.sourceDatapoint = [row.sourceDatapoint]
+    d.sourceDatapoint = [row.sourceDatapoint],
+    d.docId = row.docId
 MERGE (target)-[:DERIVED_BY]->(d)
 MERGE (d)-[:SOURCE_DATAPOINT]->(sourceDp)
 FOREACH (_ IN CASE WHEN sourceState IS NULL THEN [] ELSE [1] END |
@@ -503,6 +507,8 @@ OPTIONAL MATCH (c:Compound {unmergedIdentity: true, sourceDocId: $docId})
 DETACH DELETE der1, der2, der3, der4, val, dp, s, ds, m, dim, ss, c, d
 """
 
+# Sweep order matters: an orphaned FluidIdentity still points at its System,
+# so fluids go first (loader.unload) or the System survives one more reload.
 DELETE_ORPHAN_SYSTEMS = """
 MATCH (sys:System)
 WHERE NOT (sys)<-[:DECLARES_SYSTEM]-() AND NOT (sys)<-[:OF_SYSTEM]-()
@@ -573,3 +579,72 @@ __all__ = [
     "WORKED_QUERY",
     "WRITE_QUERIES",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Document ownership (v4 projection): every node a document owns carries its
+# docId, so unloading is one indexed delete per label in bounded transactions
+# — not one traversal whose row count is the product of a document's values,
+# derivations, methods and dimensions (that query hit the transaction memory
+# limit on large documents and left the old subgraph in place).
+# ---------------------------------------------------------------------------
+
+#: Bumped whenever what a load writes changes; stored on the Document.
+PROJECTION_VERSION = "4"
+
+#: Labels whose nodes belong to exactly one document, leaves first.
+OWNED_LABELS: tuple[str, ...] = (
+    "StateValue",
+    "PropValue",
+    "DataPoint",
+    "Derivation",
+    "Series",
+    "DataSet",
+    "Dimension",
+    "StateSpace",
+    "Method",
+)
+
+OWNED_DOC_ID_INDEXES: tuple[str, ...] = tuple(
+    f"CREATE INDEX {label.lower()}_doc IF NOT EXISTS FOR (n:{label}) ON (n.docId)"
+    for label in OWNED_LABELS
+)
+
+
+def delete_owned(label: str) -> str:
+    """Delete one label's nodes of a document, 2000 per transaction.
+
+    Auto-commit only (``CALL … IN TRANSACTIONS``): run with
+    ``Neo4jConnection.execute``, never inside an explicit transaction.
+    """
+    if label not in OWNED_LABELS:
+        raise ValueError(f"{label!r} is not a document-owned label")
+    return (
+        f"MATCH (n:{label} {{docId: $docId}}) "
+        "CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 2000 ROWS"
+    )
+
+
+DELETE_UNMERGED_COMPOUNDS = """
+MATCH (c:Compound {unmergedIdentity: true, sourceDocId: $docId})
+DETACH DELETE c
+"""
+
+DELETE_DOCUMENT_NODE = """
+MATCH (d:Document {documentId: $docId})
+DETACH DELETE d
+"""
+
+MARK_LOAD_COMPLETE = """
+MATCH (d:Document {documentId: $docId})
+SET d.loadState = 'complete',
+    d.projectionVersion = $projectionVersion,
+    d.loadedAt = datetime()
+"""
+
+DOCUMENT_PROJECTION_VERSION = """
+MATCH (d:Document {documentId: $docId})
+RETURN d.projectionVersion AS projectionVersion, d.loadState AS loadState
+"""
+
+SCHEMA_STATEMENTS: tuple[str, ...] = SCHEMA_STATEMENTS_BASE + OWNED_DOC_ID_INDEXES

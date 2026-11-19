@@ -380,3 +380,66 @@ def test_a_henry_constant_keeps_the_scale_it_was_measured_on():
         if r["dimensionId"].startswith("kh_")
     }
     assert units == {"kh_x": "kPa", "kh_m": "kPa.kg/mol"}
+
+
+def test_a_skipped_property_is_reported_not_only_logged():
+    document = v33_document()
+    document["stateSpace"][0]["outputDimension"].append(
+        {"dimensionID": "lambda", "axisIndex": 1, "quantity": "thermal_conductivity",
+         "unit": {"name": "W/m/K"}}
+    )
+    projection = project_document(document)
+    assert {(row["what"], row["dimensionId"]) for row in projection.skipped} == {
+        ("property", "lambda")
+    }
+    assert "skipped" not in projection.batches()  # reported, never written
+
+
+def test_a_molarity_without_density_keeps_its_coordinate():
+    """A molar concentration cannot become a mole fraction without the
+    solution density. It used to vanish — neither x nor c reached the graph.
+    It now stays a StateValue in its own quantity, and the loss of the mole
+    fraction is reported."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space["inputDimension"] = [
+        d for d in space["inputDimension"] if d["dimensionID"] not in ("x_fluid", "x_water")
+    ] + [{"dimensionID": "c_fluid", "axisIndex": 2, "quantity": "molar_concentration",
+          "appliesTo": "fluid", "unit": {"ucumCode": "mol/L"}}]
+    series = document["dataset"][0]["series"]
+    for s in series:
+        s["condition"] = [c for c in s["condition"] if c.get("composition") is None]
+        for point in s["datapoint"]:
+            point["inputValue"].append({"dimensionID": "c_fluid", "value": 0.5})
+
+    projection = project_document(document)
+    c_values = [
+        row for row in projection.state_values
+        if row["props"].get("dimensionId") == "c_fluid"
+    ]
+    assert c_values, "the molarity coordinate was dropped"
+    assert any(row["what"] == "composition" for row in projection.skipped)
+
+
+def test_uncertainties_reach_the_value_nodes_in_the_canonical_unit():
+    """No uncertainty was projected at all. It now rides on the value node,
+    scaled like the value — without the offset, being a difference — and a
+    relative one becomes u_r·|x|."""
+    document = v33_document()
+    eta_unit = document["stateSpace"][0]["outputDimension"][0]["unit"]["ucumCode"]
+    assert eta_unit == "mPa.s"
+    points = [p for s in document["dataset"][0]["series"] for p in s["datapoint"]]
+    points[0]["outputValue"][0]["uncertainty"] = {
+        "type": "standard_uncertainty", "value": 2.0}            # mPa.s
+    points[1]["outputValue"][0]["uncertainty"] = {
+        "type": "expanded_uncertainty", "relativeValue": 0.02, "coverageFactor": 2.0}
+
+    projection = project_document(document)
+    by_point = {row["datapointId"]: row["props"] for row in projection.prop_values}
+    first = by_point[points[0]["datapointID"]]
+    assert first["ucum"] == "Pa.s"
+    assert first["uncertainty"] == pytest.approx(2.0e-3)
+    assert first["uncertaintyType"] == "standard_uncertainty"
+    second = by_point[points[1]["datapointID"]]
+    assert second["uncertainty"] == pytest.approx(0.02 * second["value"])
+    assert second["uncertaintyRelative"] == 0.02 and second["coverageFactor"] == 2.0

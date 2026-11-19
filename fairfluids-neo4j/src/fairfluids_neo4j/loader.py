@@ -13,9 +13,16 @@ from pydantic import BaseModel
 
 from .cypher import (
     DELETE_DOCUMENT,
+    DELETE_DOCUMENT_NODE,
     DELETE_ORPHAN_FLUIDS,
     DELETE_ORPHAN_SYSTEMS,
+    DELETE_UNMERGED_COMPOUNDS,
+    DOCUMENT_PROJECTION_VERSION,
+    MARK_LOAD_COMPLETE,
+    OWNED_LABELS,
+    PROJECTION_VERSION,
     WRITE_QUERIES,
+    delete_owned,
 )
 from .driver import Neo4jConfig, Neo4jConnection
 from .input_adapter import DocumentIR, load_document
@@ -35,6 +42,8 @@ class LoadSummary:
     written_rows: int
     review_status: str = "unreviewed"
     replaced: bool = False
+    # what the projection could not store, with reasons (GraphProjection.skipped)
+    skipped: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -44,6 +53,7 @@ class LoadSummary:
             "writtenRows": self.written_rows,
             "reviewStatus": self.review_status,
             "replaced": self.replaced,
+            "skipped": self.skipped,
         }
 
 
@@ -97,11 +107,25 @@ class Neo4jLoader:
         self.connection.init_schema()
 
     def unload(self, document_id: str) -> None:
-        """Delete one document's owned subgraph, then drop orphan shared nodes."""
+        """Delete one document's owned subgraph, then drop orphan shared nodes.
 
-        self.connection.execute(DELETE_DOCUMENT, {"docId": document_id})
-        self.connection.execute(DELETE_ORPHAN_SYSTEMS)
+        A document loaded by this projection version (every owned node carries
+        ``docId``) is deleted label by label in bounded transactions. One loaded
+        by an older adapter lacks ``docId`` on its values and derivations, so it
+        still goes through the legacy traversal.
+        """
+        params = {"docId": document_id}
+        state = self.connection.query(DOCUMENT_PROJECTION_VERSION, params)
+        if state and state[0].get("projectionVersion") is None:
+            self.connection.execute(DELETE_DOCUMENT, params)  # legacy subgraph
+        else:
+            for label in OWNED_LABELS:
+                self.connection.execute(delete_owned(label), params)
+            self.connection.execute(DELETE_UNMERGED_COMPOUNDS, params)
+            self.connection.execute(DELETE_DOCUMENT_NODE, params)
+        # fluids before systems: an orphaned fluid keeps its System referenced
         self.connection.execute(DELETE_ORPHAN_FLUIDS)
+        self.connection.execute(DELETE_ORPHAN_SYSTEMS)
 
     def load(
         self,
@@ -135,6 +159,12 @@ class Neo4jLoader:
                 continue
             LOGGER.debug("Writing %d %s rows", len(rows), name)
             written_rows += self.connection.execute_batch(query, rows)
+        # Last statement: until it runs, the Document says 'loading', so a load
+        # that died half-way is visible as such instead of looking complete.
+        self.connection.execute(
+            MARK_LOAD_COMPLETE,
+            {"docId": document.documentID, "projectionVersion": PROJECTION_VERSION},
+        )
 
         system_keys = {row["systemId"]: row["systemKey"] for row in projection.systems}
         return LoadSummary(
@@ -144,6 +174,7 @@ class Neo4jLoader:
             written_rows=written_rows,
             review_status=status,
             replaced=replaced,
+            skipped=list(projection.skipped),
         )
 
     def load_directory(

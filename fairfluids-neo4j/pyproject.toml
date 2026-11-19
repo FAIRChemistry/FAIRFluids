@@ -15,6 +15,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# The ThermoML batch loader and unit-converting queries need fairfluids itself.
+# The loader core does not: it reads foreign JSON through its own IR.
+ff2 = [
+    "fairfluids>=3.3.2",
+]
 test = [
     "pytest>=8",
     "pytest-cov",

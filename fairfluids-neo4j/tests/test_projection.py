@@ -3,8 +3,6 @@ import json
 
 import pytest
 import yaml
-from pydantic import BaseModel
-
 from fairfluids_neo4j.input_adapter import (
     CompositionIR,
     DocumentIR,
@@ -16,6 +14,7 @@ from fairfluids_neo4j.projection import (
     normalize_composition,
     project_document,
 )
+from pydantic import BaseModel
 
 
 def example_document(document_id: str = "doc-a") -> dict:
@@ -320,7 +319,7 @@ def test_rounding_composition_is_normalized_not_rejected():
     assert nc.fractions["fluid"] == pytest.approx(0.4001 / 1.0001)
 
 
-def test_unnormalizable_composition_skips_series_not_document():
+def test_an_under_determined_composition_is_projected_partial():
     # Ternary system; the first series gives only one of three mole fractions
     # with no impliedComponent -> under-determined. It must not abort the load.
     doc = {
@@ -350,11 +349,15 @@ def test_unnormalizable_composition_skips_series_not_document():
         ]}],
     }
     projection = project_document(doc)  # must not raise
-    # The bad series contributes its datapoint/property but no composition;
-    # the good series contributes a full composition.
+    # The under-determined series keeps what it states — x_a = 0.4 — marked
+    # under_determined, instead of losing its composition coordinate (the
+    # FF2 ingest keeps such a composition the same way). It is not completed
+    # or rescaled: b and c are unknown, not absent.
     assert {row["datapointId"] for row in projection.datapoints} == {"p1", "p2"}
-    good_points = {row["datapointId"] for row in projection.composition_state_values}
-    assert good_points == {"p2"}
+    points = {row["datapointId"] for row in projection.composition_state_values}
+    assert points == {"p1", "p2"}
+    partial = [row for row in projection.series_composition if row["closure"] == "under_determined"]
+    assert [(row["fraction"]) for row in partial] == [0.4]
     assert len(projection.prop_values) == 2
 
 
@@ -833,3 +836,26 @@ def test_document_carries_review_status_and_doi():
     doc = projection.documents[0]
     assert doc["reviewStatus"] == "auto_validated"
     assert doc["doi"] == "10.example/paper-a"
+
+
+def test_roles_do_not_split_a_system_but_are_kept_per_document():
+    """Two papers on the same mixture, one annotating roles and one not, used
+    to get two Systems (and so two FluidIdentities) for one fluid. The key is
+    membership only, versioned; each paper's roles ride on its own edge."""
+    from fairfluids_neo4j.identity import KEY_SCHEME
+
+    with_roles = example_document("paper-roles")
+    without_roles = copy.deepcopy(with_roles)
+    without_roles["documentID"] = "paper-plain"
+    for component in without_roles["system"][0]["component"]:
+        component.pop("role", None)
+
+    key = make_system_key(with_roles, "xy")
+    assert key == make_system_key(without_roles, "xy")
+    assert key.startswith(f"system:{KEY_SCHEME}:")
+
+    rows = project_document(with_roles).systems
+    assert any(role.endswith("=solute") for role in rows[0]["roles"])
+    assert project_document(without_roles).systems[0]["roles"] == []
+    fluids = {row["fluidKey"] for row in project_document(with_roles).fluid_identities}
+    assert all(f.startswith(f"fluid:{KEY_SCHEME}:") for f in fluids)

@@ -1,8 +1,26 @@
 # Example Cypher queries
 
-Written against the graph produced by `fairfluids-neo4j`. All quantities are
-canonical (lowercase, SI): temperature in `K`, pressure in `kPa`, viscosity in
-`Pa.s`, density in `kg/m3`, mole fraction in `1`. Queries target Neo4j 5.
+Written against the graph produced by `fairfluids-neo4j` (projection version
+4). Every quantity has one canonical unit — mostly SI, with deliberate
+exceptions chosen to match the corpus: temperature in `K`, pressure in `kPa`,
+viscosity in `Pa.s`, density in `kg/m3`, mole fraction in `1`, frequency in
+`MHz`, wavelength in `nm` (`canonicalize.CANONICAL_UNITS`). Queries target
+Neo4j 5.
+
+Since projection version 4:
+
+* every node a document owns carries `docId`; a `Document` has
+  `loadState` (`loading` until its last batch is in, then `complete`),
+  `projectionVersion` and `loadedAt` — filter `loadState = 'complete'` to skip a
+  load that died half-way;
+* a `StateValue`/`PropValue` may carry `uncertainty` (or `uncertaintyLower` /
+  `uncertaintyUpper`) in the value's canonical unit, plus `uncertaintyType`,
+  `coverageProbability`, `coverageFactor`, `uncertaintyRelative`;
+* a `HAS_COMPOSITION` edge with `closure = 'under_determined'` is a partial
+  composition: the components it does not name are unknown, not absent;
+* `System` and `FluidIdentity` keys are versioned (`system:v2:…`) and hash
+  membership only; each paper's component roles are on its
+  `(:Document)-[:DECLARES_SYSTEM {roles}]->(:System)` edge.
 
 ## Schema at a glance
 

@@ -79,7 +79,9 @@ Each `StateValue` and `PropValue` carries canonical `value` and `ucum`
 properties, plus `originalValue` and `originalUcum`. UCUM conversion is handled
 by `ucumvert`, with a small maintained fallback for the contract's common units.
 Conversions that need state, such as molarity to molality, fail unless the same
-data point provides density and the component provides molecular weight.
+data point provides density and the component provides molecular weight. A
+composition that cannot become mole fractions that way keeps its coordinate as
+a raw `StateValue` in its own quantity, and the loss is reported (see below).
 
 Pressure is stored in `kPa`, an SI-prefixed UCUM unit, to preserve the worked
 retrieval contract where one bar is queried as approximately `100`.
@@ -91,15 +93,31 @@ composite `UNIQUE` constraints for method and data-point identity, while
 Pydantic validation requires all key properties before a write. This preserves
 the required uniqueness and remains runnable on the requested Community image.
 
+## Batch loads
+
+```bash
+python -m fairfluids_neo4j.thermoml_batch CORPUS_DIR --include-unreviewed \
+    --journal run.jsonl --report run.json
+# after a crash or reboot: the same command plus --resume
+```
+
+`--journal` appends one durable JSON line per file as it finishes — with the
+series/datasets the ingest dropped and the columns/compositions the projection
+could not store — so an interrupted run loses at most the file in flight.
+`--resume` skips files the journal records as loaded by the current projection
+version.
+
 ## Tests
 
 ```bash
-pytest
+pytest -m "not integration"                       # pure projection, no database
+docker compose --profile test up -d neo4j-test    # throwaway instance, tmpfs
+FAIRFLUIDS_NEO4J_TEST_URI=bolt://127.0.0.1:17687 pytest -m integration
 ```
 
-The integration test automatically skips when Neo4j is unavailable. After
-running `./install.sh`, it executes the condition-expansion worked query against
-the Docker instance and verifies idempotent reloads.
+The integration tests never use `.env` (the corpus instance). They need
+`FAIRFLUIDS_NEO4J_TEST_URI`, skip without it, and refuse to run against a
+database that holds documents they did not create.
 
 ## Neo4j Browser troubleshooting
 
