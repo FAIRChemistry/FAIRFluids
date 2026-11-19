@@ -39,6 +39,14 @@ class DatasetDrop:
     reason: str
 
 
+@dataclass(frozen=True)
+class Note:
+    """Something written, but read with a judgement the user should know of."""
+
+    source_dataset: Any
+    reason: str
+
+
 @dataclass
 class IngestReport:
     """The account of one ingest: what was written, kept partial, or dropped."""
@@ -49,6 +57,7 @@ class IngestReport:
     composition_scalar: Counter = field(default_factory=Counter)   # basis -> n
     series_dropped: list[SeriesDrop] = field(default_factory=list)
     datasets_dropped: list[DatasetDrop] = field(default_factory=list)
+    notes: list[Note] = field(default_factory=list)
     n_datasets: int = 0
     n_series: int = 0
     n_datapoints: int = 0
@@ -84,6 +93,8 @@ class IngestReport:
         if self.datasets_dropped:
             reasons = Counter(d.reason for d in self.datasets_dropped)
             parts.append(f"{len(self.datasets_dropped)} dataset(s) dropped {dict(reasons)}")
+        if self.notes:
+            parts.append(f"notes {dict(Counter(n.reason for n in self.notes))}")
         if self.validation is not None:
             v = self.validation
             parts.append(

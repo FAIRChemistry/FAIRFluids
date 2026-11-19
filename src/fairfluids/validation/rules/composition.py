@@ -332,8 +332,9 @@ def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[
 def cmp006_entry_binding_resolves(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """A ``CompositionEntry.dimensionID`` binds the entry to its axis (v3.3, D1):
     it must name an INPUT dimension of the dataset's state space whose quantity
-    equals the composition's type and whose ``appliesTo`` is the entry's
-    compound. Anything else corrupts the ID join."""
+    equals the composition's type, whose ``appliesTo`` is the entry's
+    compound, and whose ``phase`` is the composition's (both absent for the
+    overall composition). Anything else corrupts the ID join."""
     sev = cfg.severity_for("CMP006", Severity.ERROR)
     issues: list[Issue] = []
     for di, ds in enumerate(doc.get("dataset", []) or []):
@@ -385,6 +386,15 @@ def cmp006_entry_binding_resolves(doc: dict, idx: Indexes, cfg: Config) -> list[
                                   {"dimensionID": ref,
                                    "compoundID": entry.get("compoundID"),
                                    "appliesTo": dim.get("appliesTo")})
+                        )
+                    if dim.get("phase") != comp.get("phase"):
+                        issues.append(
+                            Issue("CMP006", sev, path,
+                                  f"entry of a composition of phase "
+                                  f"{comp.get('phase')!r} bound to an axis of phase "
+                                  f"{dim.get('phase')!r}",
+                                  {"dimensionID": ref, "phase": comp.get("phase"),
+                                   "dimensionPhase": dim.get("phase")})
                         )
     return issues
 

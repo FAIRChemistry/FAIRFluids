@@ -33,6 +33,19 @@ from datetime import date
 from typing import Any, Optional
 
 from fairfluids.core.composition_axes import declare_composition_axes
+from fairfluids.core.composition_resolver import (
+    AMOUNT_PER_SOLUTION_MASS,
+    AMOUNT_PER_SOLVENT_MASS,
+    Dropped,
+    MoleFractions,
+    NoComposition,
+    Phased,
+    Sample,
+    Scalars,
+    Scope,
+    Term,
+    resolve_composition,
+)
 from fairfluids.core.identity import mint_identifier
 from fairfluids.core.lib import (
     Author,
@@ -53,6 +66,7 @@ from fairfluids.core.lib import (
     FAIRFluidsDocument,
     Method,
     MethodType,
+    Phase,
     QuantityKind,
     ReferenceState,
     ReviewStatus,
@@ -62,13 +76,12 @@ from fairfluids.core.lib import (
     Uncertainty,
     UncertaintyType,
 )
-from fairfluids.core.precision import rounding_budget
 from fairfluids.core.quantity_rules import (
     default_reference_state,
     requires_reference_state,
 )
 from fairfluids.enrichment.formula import molar_mass_from_formula
-from fairfluids.ingest.report import DatasetDrop, IngestReport, SeriesDrop, finalize
+from fairfluids.ingest.report import DatasetDrop, IngestReport, Note, SeriesDrop, finalize
 
 from . import vocab
 from .parser import (
@@ -98,35 +111,8 @@ _COMPOSITION_QUANTITIES = _FRACTION_QUANTITIES | frozenset(
         QuantityKind.MASS_CONCENTRATION,
     }
 )
-# Tolerance for calling a composition "closed" (Σ = 1).
-_COMPOSITION_TOL = 1e-6
-
-# Component-specific measures that are *not* simplex fractions: they never sum to
-# 1 and live as scalar conditions (schema: molality/concentration are scalar with
-# appliesTo, never inside a Composition).
-_NON_FRACTION_MEASURES = frozenset(
-    {"molality", "molarity", "molar_concentration", "mass_concentration"}
-)
-
-# Map a ``to_mole_fractions`` failure status to a closure category. A successful
-# conversion that still sums to < 1 means more than one component was missing
-# and could not be filled — under-determined.
-_CLOSURE_FOR_STATUS = {
-    "needs_density": CompositionClosure.NEEDS_DENSITY,
-    "molality_multi_solvent": CompositionClosure.MULTI_SOLVENT_MOLALITY,
-}
 
 
-def _closure_for(total: float, status: Optional[str]) -> Optional[CompositionClosure]:
-    """Classify a composition's closure from its fraction sum.
-
-    Σ ≈ 1 → COMPLETE, encoded as an absent marker (the schema default). Σ < 1 →
-    the reason: the ``to_mole_fractions`` *status* when it names one, else
-    UNDER_DETERMINED. The ingest never produces Σ > 1 (guarded corpus-wide).
-    """
-    if total >= 1.0 - _COMPOSITION_TOL:
-        return None
-    return _CLOSURE_FOR_STATUS.get(status, CompositionClosure.UNDER_DETERMINED)
 
 
 # ---------------------------------------------------------------------------
@@ -680,6 +666,7 @@ class _Builder:
         # Composition axes that split rows into per-composition series: both the
         # fraction/molality variables and any varying ratio term.
         comp_numbers = sorted(comp_var) + sorted(ratio_var)
+        phased = self._phase_resolved(comp_var, comp_con, ratio_var, ratio_con)
 
         # Group NumValues rows by their (rounded) composition vector.
         groups: "OrderedDict[tuple, list[tuple[int, Any]]]" = OrderedDict()
@@ -696,7 +683,7 @@ class _Builder:
             series_id = f"{ds_id}_series_{si}"
             comp_conditions = self._composition_condition(
                 components, comp_var, comp_con, ratio_var, ratio_con,
-                solvent_ids, rows[0][1], molar_masses,
+                solvent_ids, rows[0][1], molar_masses, phased,
             )
             if comp_conditions is None:
                 continue  # composition not resolvable to mole fractions — drop series
@@ -714,6 +701,38 @@ class _Builder:
             )
         return series
 
+    def _phase_resolved(
+        self,
+        comp_var: dict[int, "RawVariable"],
+        comp_con: list[RawConstraint],
+        ratio_var: dict[int, "RawVariable"],
+        ratio_con: list[RawConstraint],
+    ) -> bool:
+        """Whether this dataset's composition is stated per phase.
+
+        Yes when one compound's composition is stated in more than one phase —
+        the liquid x and vapour y of a VLE set: then every term keeps its
+        phase, and each phase becomes its own composition. Different compounds
+        tagged with different phases are not evidence enough: over the corpus
+        that is a compiler slip far more often than a mixed x/y specification
+        (an ionic liquid "in the gas", a ``Solvent:`` fraction tagged with the
+        output's phase; audit §7.14). Those terms stay one overall composition,
+        and the report notes it. Decided once per dataset, for every row alike.
+        """
+        by_compound: dict[Any, set] = {}
+        tagged: set = set()
+        for x in (*comp_var.values(), *comp_con, *ratio_var.values(), *ratio_con):
+            phase = vocab.phase_for(x.phase)
+            if phase is None:
+                continue
+            tagged.add(phase)
+            by_compound.setdefault(self._compound_ref(x.reg_num), set()).add(phase)
+        if any(len(phases) > 1 for phases in by_compound.values()):
+            return True
+        if len(tagged) > 1:
+            self.report.notes.append(Note(self._source_dataset, "phase_tags_merged"))
+        return False
+
     def _composition_condition(
         self,
         components: list[str],
@@ -724,484 +743,146 @@ class _Builder:
         solvent_ids: list[str],
         nv: Any,
         molar_masses: dict[str, Optional[float]],
+        phased: bool = False,
     ) -> Optional[list[Condition]]:
-        """Pin a series' composition as one canonical mole-fraction ``Composition``.
+        """The Conditions that pin one series' composition — or ``None`` to drop it.
 
-        Gathers the composition from the (per-series) varying axes and the fixed
-        composition constraints, converts to mole fraction via molar masses, and
-        keeps the original basis/value as provenance. Composition-defining amount
-        ratios (DES/LTTM: binary-solvent or solute/solvent ratios) are
-        reconstructed exactly using the ThermoML ``<Solvent>`` membership. When
-        conversion is not possible (missing molar mass, or a density-dependent
-        basis), the composition is kept in its reported basis instead.
+        ThermoML specifics end here: the row's composition terms become
+        source-neutral :class:`~fairfluids.core.composition_resolver.Term`s, and
+        :func:`~fairfluids.core.composition_resolver.resolve_composition`
+        decides. This method only writes its answer as schema objects.
         """
-        # Total-basis terms: compoundID -> (value, basis_quantity_value, unit).
-        entries: dict[str, tuple[float, str, Any]] = {}
-        # Solvent-basis fractions (``Solvent: Mole/Mass/Volume fraction``):
-        # within-solvent fractions, kept apart with their basis.
-        solvent_basis: dict[str, tuple[float, str]] = {}
-        # ``Solvent: Molality`` (binary solvent): mol per kg of the other solvent.
-        solvent_molality: dict[str, float] = {}
-        # ``Ratio of amount of solute to mass of solution`` (mol/kg solution).
-        solution_molality: dict[str, float] = {}
-        # ``Solvent: Ratio of amount of component to mass of solvent`` (mol/kg solvent).
-        solvent_amtmass: dict[str, float] = {}
         row_values = {vv.var_number: vv.value for vv in nv.variable_values}
-        for var_number, v in comp_var.items():
-            if var_number not in row_values:
-                continue
-            self._collect_comp_entry(
-                entries, solvent_basis, solvent_molality, solution_molality,
-                solvent_amtmass, v.type_string, v.reg_num, row_values[var_number],
-            )
-        for c in comp_con:
-            self._collect_comp_entry(
-                entries, solvent_basis, solvent_molality, solution_molality,
-                solvent_amtmass, c.type_string, c.reg_num, c.value,
-            )
-
-        # ``Solvent: Molality`` → solvent-internal mole fractions, then treated
-        # like a solvent basis (reconstructed with the total-basis solute below).
-        if solvent_molality and not solvent_basis:
-            from fairfluids.core.composition import solvent_molality_mole_basis
-
-            y = solvent_molality_mole_basis(solvent_molality, solvent_ids, molar_masses)
-            if y is not None:
-                solvent_basis = {c: (v, "mole_fraction") for c, v in y.items()}
-
-        # ``Solvent: Ratio of amount of component to mass of solvent`` → solvent
-        # mole fractions, then a solvent basis. ThermoML often omits <Solvent>
-        # membership here, so infer the solvent set as the components that are not
-        # reported solutes (total-basis or molality).
-        if solvent_amtmass and not solvent_basis:
-            from fairfluids.core.composition import solvent_amount_per_mass_mole_basis
-
-            sids = solvent_ids or [
-                c for c in components if c not in entries and c not in solution_molality
-            ]
-            y = solvent_amount_per_mass_mole_basis(solvent_amtmass, sids, molar_masses)
-            if y is not None:
-                solvent_basis = {c: (v, "mole_fraction") for c, v in y.items()}
-                solvent_ids = sids  # let the reconstruction below see the solvents
-            else:
-                self._record_comp_drop(
-                    "solvent_amount_per_mass", set(), {c: () for c in solvent_amtmass}
-                )
-                return None
-
-        known_mole = {
-            cid: val for cid, (val, basis, _u) in entries.items() if basis == "mole_fraction"
-        }
-
-        # (1) Ratio-defined composition (DES/LTTM): reconstruct exact mole
-        #     fractions from binary-solvent or solute/solvent amount ratios.
-        ratio_terms = self._gather_ratio_terms(ratio_var, ratio_con, row_values)
-        if ratio_terms:
-            derived = self._mole_fractions_from_ratio_terms(
-                components, known_mole, ratio_terms, solvent_ids, molar_masses
-            )
-            if derived is not None:
-                fracs, ratio_ids, ratio_basis, ratio_value = derived
-                prov = {cid: (ratio_basis, ratio_value) for cid in ratio_ids}
-                conds = self._mole_fraction_composition(components, fracs, entries, prov)
-                if conds is None:
-                    return None  # oversaturated → drop
-                if conds:
-                    return conds
-
-        # (2) Solvent-basis composition (ThermoML ``Solvent: X``): reconstruct
-        #     overall mole fractions from the solvent-internal fractions plus the
-        #     total-basis solutes. Deterministic via ``<Solvent>`` membership.
-        if solvent_basis:
-            from fairfluids.core.composition import (
-                molalities_to_mole_fractions,
-                solvent_mole_basis,
-                solvent_solute_to_mole_fractions,
-            )
-
-            solute_total = {
-                cid: (val, basis)
-                for cid, (val, basis, _u) in entries.items()
-                if basis in ("mole_fraction", "mass_fraction")
-            }
-            molality_solutes = {
-                cid: val for cid, (val, basis, _u) in entries.items() if basis == "molality"
-            }
-            # Any other total-basis solute (concentration, …) makes the overall
-            # composition density-dependent — not resolvable from a solvent basis.
-            other_solutes = len(entries) > len(solute_total) + len(molality_solutes)
-            fracs = None
-            if other_solutes:
-                fracs = None  # → drop below
-            elif solute_total and not molality_solutes:
-                fracs = solvent_solute_to_mole_fractions(
-                    components, solvent_basis, solute_total, molar_masses, solvent_ids
-                )
-            elif molality_solutes and not solute_total:
-                fracs = molalities_to_mole_fractions(
-                    components, molality_solutes, solvent_basis, molar_masses, solvent_ids
-                )
-            elif not entries:
-                # Solvent basis with NO solute term at all (a solubility solute is
-                # the measured output, absent from the input): the input
-                # composition IS the complete solvent mixture. Normalise the
-                # solvent-internal fractions; any non-solvent component is absent.
-                solvents = [c for c in solvent_ids if c in components] or list(solvent_basis)
-                y = solvent_mole_basis(solvent_basis, solvents, molar_masses)
-                if y is not None:
-                    fracs = {c: y.get(c, 0.0) for c in components}
-
-            if fracs is not None:
-                prov = {
-                    cid: (f"solvent_{basis}", val)
-                    for cid, (val, basis) in solvent_basis.items()
-                }
-                conds = self._mole_fraction_composition(components, fracs, entries, prov)
-                if conds is None:
-                    return None  # oversaturated → drop
-                if conds:
-                    return conds
-
-            # Had a solvent basis but could not reconstruct → drop (never guess).
-            # A leftover concentration/volume solute makes it density-dependent.
-            reason = "needs_density" if other_solutes else "solvent_basis"
-            combined = {**{c: () for c in solvent_basis}, **{c: () for c in entries}}
-            self._record_comp_drop(reason, set(), combined)
-            return None
-
-        # (3) Solute-per-solution-mass (``Ratio of amount of solute to mass of
-        #     solution``): resolves with molar masses alone — no density. Pure
-        #     (one implied solvent) or mixed with total-basis mole fractions
-        #     (≤1 unknown component). Mixed with any *other* basis (mass fraction,
-        #     concentration) has no common frame → drop (never ignore a solute).
-        if solution_molality:
-            from fairfluids.core.composition import (
-                solution_mass_with_mole_fractions,
-                solution_molality_to_mole_fractions,
-            )
-
-            mole_only = {
-                cid: val
-                for cid, (val, basis, _u) in entries.items()
-                if basis == "mole_fraction"
-            }
-            if len(mole_only) != len(entries):
-                self._record_comp_drop(
-                    "solution_mass_mixed", set(), {c: () for c in solution_molality}
-                )
-                return None
-            if mole_only:
-                fracs = solution_mass_with_mole_fractions(
-                    components, solution_molality, mole_only, molar_masses
-                )
-            else:
-                fracs = solution_molality_to_mole_fractions(
-                    components, solution_molality, molar_masses
-                )
-            if fracs is not None:
-                prov = {
-                    cid: ("solute_per_solution_mass", val)
-                    for cid, val in solution_molality.items()
-                }
-                return self._mole_fraction_composition(components, fracs, entries, prov)
-            self._record_comp_drop(
-                "solution_mass", set(), {c: () for c in solution_molality}
-            )
-            return None
-
-        if not entries:
-            return []
-
-        from fairfluids.core.composition import to_mole_fractions
-
-        stripped = {cid: (val, basis) for cid, (val, basis, _u) in entries.items()}
-        fracs, status = to_mole_fractions(
-            components, stripped, molar_masses, solvent_ids=solvent_ids
+        terms = self._composition_terms(
+            comp_var, comp_con, ratio_var, ratio_con, row_values, phased
         )
-
-        if fracs is not None:
-            return self._mole_fraction_composition(components, fracs, entries, None)
-
-        # Conversion to the canonical mole-fraction basis failed. mole_fraction is
-        # the only accepted composition form; the reported basis survives only as
-        # provenance on a mole-fraction entry, never as its own fraction Condition.
-        bases = {basis for _, basis, _ in entries.values()}
-
-        # Non-fraction component measures (molality, molarity, concentration) are
-        # canonical *scalar* conditions — they never claim to sum to 1, so keep
-        # them as-is with appliesTo.
-        if bases <= _NON_FRACTION_MEASURES:
-            for basis in bases:
-                self.comp_scalar[basis] += 1
+        result = resolve_composition(
+            terms, Sample(tuple(components), tuple(solvent_ids), molar_masses)
+        )
+        if isinstance(result, NoComposition):
+            return []
+        if isinstance(result, Dropped):
+            self._record_comp_drop(result.reason, terms)
+            return None
+        if isinstance(result, Scalars):
+            for kind in {t.kind for t in result.terms}:
+                self.comp_scalar[kind] += 1
             return [
                 Condition(
-                    conditionID=f"cond_x_{cid}",
-                    quantity=QuantityKind(basis),
-                    appliesTo=cid,
-                    value=val,
-                    unit=unit,
+                    conditionID=f"cond_x_{t.compound}",
+                    quantity=QuantityKind(t.kind),
+                    appliesTo=t.compound,
+                    value=t.value,
+                    unit=t.unit,
                 )
-                for cid, (val, basis, unit) in entries.items()
+                for t in result.terms
             ]
+        if isinstance(result, Phased):
+            return [self._composition_object(part) for part in result.compositions]
+        return [self._composition_object(result)]
 
-        # A fraction basis we cannot express as mole fractions (missing molar mass,
-        # or a mixed basis). Without the gold-standard form the composition is
-        # unusable, so drop the series and record why.
-        self._record_comp_drop(status, bases, entries)
-        return None
-
-    def _record_comp_drop(
-        self,
-        status: str,
-        bases: set[str],
-        entries: dict[str, tuple[float, str, Any]],
-    ) -> None:
-        """Record and log a series dropped for an unresolvable composition.
-
-        Low-verbosity: the per-drop detail goes to DEBUG (so a suspicious drop can
-        be re-checked on demand) while ``build`` logs one INFO summary line.
-        """
-        reason = status or "mixed_basis"
-        self.comp_dropped[reason] += 1
-        self.report.series_dropped.append(SeriesDrop(self._source_dataset, reason))
-        logger.debug(
-            "composition unresolvable to mole fractions (%s); dropping series. "
-            "bases=%s compounds=%s",
-            reason,
-            sorted(bases),
-            sorted(entries),
-        )
-
-    def _collect_comp_entry(
-        self,
-        entries: dict[str, tuple[float, str, Any]],
-        solvent_basis: dict[str, tuple[float, str]],
-        solvent_molality: dict[str, float],
-        solution_molality: dict[str, float],
-        solvent_amtmass: dict[str, float],
-        type_string: str,
-        reg_num: Optional[int],
-        value: float,
-    ) -> None:
-        compound = self._compound_ref(reg_num)
-        # Amount-per-mass terms (mol/kg, not molality): solute per kg solution, or
-        # a solvent component per kg solvent. Closed with molar masses only.
-        massbasis = vocab.composition_massbasis_kind(type_string)
-        if massbasis is not None:
-            if compound is None:
-                return
-            if massbasis == "solute_per_solution_mass":
-                solution_molality[compound] = value
-            else:  # solvent_amount_per_solvent_mass
-                solvent_amtmass[compound] = value
-            return
-
-        quantity = vocab.quantity_for(type_string)
-        if quantity is None and self.resolve_nonequilibrium_composition:
-            # Opt-in: resolve an out-of-scope process-state term via its basis.
-            quantity = vocab.nonequilibrium_composition_quantity(type_string)
-        if quantity is None or compound is None:
-            return
-        # ``Solvent: X`` (ThermoML eSolventComposition) is a solvent-only basis,
-        # not a total one; keep such terms apart so the caller reconstructs the
-        # overall composition (never mistaking them for total-basis values).
-        if type_string.strip().lower().startswith("solvent:"):
-            if quantity in _FRACTION_QUANTITIES:
-                solvent_basis[compound] = (value, quantity.value)
-                return
-            if quantity == QuantityKind.MOLALITY:
-                solvent_molality[compound] = value
-                return
-        unit = vocab.unit_for(type_string, quantity)
-        entries[compound] = (value, quantity.value, unit)
-
-    def _mole_fraction_composition(
-        self,
-        components: list[str],
-        fracs: dict[str, float],
-        entries: dict[str, tuple[float, str, Any]],
-        provenance: Optional[dict[str, tuple[str, float]]],
-    ) -> Optional[list[Condition]]:
-        """Wrap reconstructed mole fractions into a single composition ``Condition``.
-
-        Returns ``None`` (drop the series) when the fractions sum to more than 1
-        beyond the reported-precision budget — an impossible composition, e.g. an
-        unlabelled solvent-basis fraction summed with a total-basis one, which is
-        ambiguous to reinterpret without ``<Solvent>`` membership.
-        """
-        comp_entries = [
-            self._mole_fraction_entry(cid, fracs.get(cid, 0.0), entries, provenance)
-            for cid in components
-            if fracs.get(cid, 0.0) > 0  # absence encodes zero
-        ]
-        if not comp_entries:
-            return []
-        total = sum(ce.value for ce in comp_entries)
-        if total > 1.0 + rounding_budget([ce.value for ce in comp_entries], _COMPOSITION_TOL):
-            self._record_comp_drop(
-                "sum_exceeds_one", {"mole_fraction"}, {ce.compoundID: () for ce in comp_entries}
-            )
-            return None
-        closure = _closure_for(total, None)
-        if closure is None:
+    def _composition_object(self, result: MoleFractions) -> Condition:
+        """One resolved composition as a ``Condition`` (overall, or of a phase)."""
+        if result.closure is None:
             self.comp_complete += 1
         else:
-            self.comp_partial[closure.value] += 1
-        return [
-            Condition(
-                conditionID="composition",
-                composition=Composition(
-                    type=CompositionType.MOLE_FRACTION,
-                    entry=comp_entries,
-                    closure=closure,
-                ),
-            )
-        ]
+            self.comp_partial[result.closure] += 1
+        entries = []
+        for cid, x in result.fractions.items():
+            entry = CompositionEntry(compoundID=cid, value=x)
+            source = result.sources.get(cid)
+            if source is not None:
+                entry.sourceBasis = source.basis
+                entry.sourceValue = source.value
+                if source.unit is not None:
+                    entry.sourceUnit = source.unit
+            entries.append(entry)
+        return Condition(
+            conditionID="composition" if result.phase is None else f"composition_{result.phase}",
+            composition=Composition(
+                type=CompositionType.MOLE_FRACTION,
+                entry=entries,
+                closure=CompositionClosure(result.closure) if result.closure else None,
+                phase=Phase(result.phase) if result.phase is not None else None,
+            ),
+        )
 
-    def _mole_fraction_entry(
+    def _composition_terms(
         self,
-        cid: str,
-        x: float,
-        entries: dict[str, tuple[float, str, Any]],
-        provenance: Optional[dict[str, tuple[str, float]]] = None,
-    ) -> CompositionEntry:
-        """Build one mole-fraction ``CompositionEntry``, recording provenance.
-
-        A component reconstructed from a ratio or solvent-basis term carries that
-        basis tag and source value (via ``provenance``); one converted from
-        another total basis (mass fraction, molality) keeps that basis and its
-        original value/unit.
-        """
-        ce = CompositionEntry(compoundID=cid, value=x)
-        if provenance and cid in provenance:
-            ce.sourceBasis, ce.sourceValue = provenance[cid]
-        elif cid in entries and entries[cid][1] != "mole_fraction":
-            ce.sourceBasis = entries[cid][1]
-            ce.sourceValue = entries[cid][0]
-            unit = entries[cid][2]
-            if unit is not None and getattr(unit, "ucumCode", None) not in (None, "1"):
-                ce.sourceUnit = unit
-        return ce
-
-    def _gather_ratio_terms(
-        self,
+        comp_var: dict[int, "RawVariable"],
+        comp_con: list[RawConstraint],
         ratio_var: dict[int, "RawVariable"],
         ratio_con: list[RawConstraint],
         row_values: dict[int, float],
-    ) -> list[tuple[str, float, str]]:
-        """Collect ``(compoundID, value, kind)`` for this row's ratio terms."""
-        terms: list[tuple[str, float, str]] = []
+        phased: bool = False,
+    ) -> list[Term]:
+        """This row's composition, as stated, in the resolver's vocabulary."""
+
+        def phase_of(raw: Optional[str]) -> Optional[str]:
+            if not phased:
+                return None
+            phase = vocab.phase_for(raw)
+            return phase.value if phase is not None else None
+
+        terms: list[Term] = []
+        for var_number, v in comp_var.items():
+            if var_number in row_values:
+                terms.extend(self._composition_term(
+                    v.type_string, v.reg_num, row_values[var_number], phase_of(v.phase)))
+        for c in comp_con:
+            terms.extend(self._composition_term(c.type_string, c.reg_num, c.value, phase_of(c.phase)))
         for var_number, v in ratio_var.items():
-            if var_number not in row_values:
-                continue
-            kind = vocab.composition_ratio_kind(v.type_string)
-            cid = self._compound_ref(v.reg_num)
-            if kind and cid:
-                terms.append((cid, float(row_values[var_number]), kind))
+            if var_number in row_values:
+                kind = vocab.composition_ratio_kind(v.type_string)
+                terms.append(Term(self._compound_ref(v.reg_num), float(row_values[var_number]),
+                                  kind, phase=phase_of(v.phase)))
         for c in ratio_con:
             kind = vocab.composition_ratio_kind(c.type_string)
-            cid = self._compound_ref(c.reg_num)
-            if kind and cid:
-                terms.append((cid, float(c.value), kind))
+            terms.append(Term(self._compound_ref(c.reg_num), float(c.value), kind,
+                              phase=phase_of(c.phase)))
         return terms
 
-    def _mole_fractions_from_ratio_terms(
-        self,
-        components: list[str],
-        known_mole: dict[str, float],
-        ratio_terms: list[tuple[str, float, str]],
-        solvent_ids: list[str],
-        molar_masses: dict[str, Optional[float]],
-    ) -> Optional[tuple[dict[str, float], set[str], str, float]]:
-        """Reconstruct mole fractions from a single composition-defining ratio.
-
-        Returns ``(mole_fractions, ratio_derived_ids, kind, ratio_value)`` or
-        ``None`` when the pattern is unsupported/under-determined (the caller then
-        falls back to the total-basis path). Mirrors the canonical FAIRFluids
-        ``derive_mole_fractions_from_binary_solvent_ratio`` logic.
-        """
-        from fairfluids.core.composition import (
-            complete_mole_fractions,
-            mole_fractions_from_binary_solvent_amount_ratio,
-            mole_fractions_from_solute_solvent_amount_ratios,
-            mole_fractions_from_solute_solvent_mass_ratios,
+    def _composition_term(
+        self, type_string: str, reg_num: Optional[int], value: float, phase: Optional[str] = None
+    ) -> list[Term]:
+        """One ThermoML composition term (``[]`` when it is no composition)."""
+        compound = self._compound_ref(reg_num)
+        massbasis = vocab.composition_massbasis_kind(type_string)
+        if massbasis is not None:
+            kind = (
+                AMOUNT_PER_SOLUTION_MASS
+                if massbasis == "solute_per_solution_mass"
+                else AMOUNT_PER_SOLVENT_MASS
+            )
+            return [Term(compound, value, kind, phase=phase)]
+        quantity = vocab.quantity_for(type_string)
+        if quantity is None and self.resolve_nonequilibrium_composition:
+            quantity = vocab.nonequilibrium_composition_quantity(type_string)
+        if quantity is None:
+            return []
+        # ThermoML ``Solvent: X`` (eSolventComposition) is a share within the
+        # solvent, never of the whole sample.
+        in_solvent = type_string.strip().lower().startswith("solvent:")
+        scope = Scope.SOLVENT if in_solvent else Scope.TOTAL
+        solvent_term = in_solvent and (
+            quantity in _FRACTION_QUANTITIES or quantity == QuantityKind.MOLALITY
         )
+        unit = None if solvent_term or compound is None else vocab.unit_for(type_string, quantity)
+        return [Term(compound, value, quantity.value, scope, unit, phase)]
 
-        if len(ratio_terms) != 1:
-            return None  # multiple ratios: under-determined here
-        ratio_cid, ratio_value, kind = ratio_terms[0]
-        if ratio_cid not in components:
-            return None
+    def _record_comp_drop(self, reason: str, terms: list[Term]) -> None:
+        """Record a series dropped for a composition that cannot be resolved.
 
-        if kind in ("binary_solvent_amount_ratio", "binary_solvent_mass_ratio"):
-            others = [c for c in components if c != ratio_cid]
-            non_mole = [c for c in others if c not in known_mole]
-            # The ratio defines the binary *solvent* (ratio_cid + one partner).
-            # The partner is the other <Solvent> member; any component carrying an
-            # independently reported mole fraction is a diluent, not the partner.
-            # (Selecting the partner by <Solvent> membership fixes ternary cases
-            # with a non-water diluent, e.g. CO2 dissolved in an IL + methanol
-            # solvent, where the old water-only heuristic mis-picked the diluent
-            # as the partner and produced mole fractions > 1.)
-            solvent_others = [c for c in solvent_ids if c in components and c != ratio_cid]
-            if len(others) == 1:
-                other = others[0]
-            elif len(solvent_others) == 1:
-                other = solvent_others[0]
-            elif len(non_mole) == 1:
-                # No usable <Solvent> membership: the partner is the solvent
-                # without an independent fraction; measured components are diluents.
-                other = non_mole[0]
-            else:
-                return None
-
-            r = ratio_value
-            if kind == "binary_solvent_mass_ratio":
-                m_ratio = molar_masses.get(ratio_cid)
-                m_other = molar_masses.get(other)
-                if not m_ratio or not m_other:
-                    return None  # need molar masses to convert mass→amount ratio
-                r = ratio_value * m_other / m_ratio  # n_A/n_B = (m_A/m_B)·M_B/M_A
-
-            pair = {ratio_cid, other}
-            diluent = {c: known_mole[c] for c in known_mole if c not in pair}
-            if len(diluent) > 1:
-                return None
-            dil_x = next(iter(diluent.values())) if diluent else None
-            try:
-                derived = mole_fractions_from_binary_solvent_amount_ratio(
-                    r, ratio_cid, other, known_mole, diluent_mole_fraction=dil_x
-                )
-            except ValueError:
-                return None
-            if not derived:
-                return None
-            fracs = dict(known_mole)
-            fracs.update(derived)
-            fracs = complete_mole_fractions(components, fracs)
-            return fracs, set(derived), kind, ratio_value
-
-        if kind in ("solute_solvent_amount_ratio", "solute_solvent_mass_ratio"):
-            solvents = [c for c in solvent_ids if c in components and c != ratio_cid]
-            if not solvents and len(components) == 2:
-                # binary system: the solvent is unambiguously the other component
-                solvents = [c for c in components if c != ratio_cid]
-            if len(solvents) != 1:
-                return None
-            solvent = solvents[0]
-            if kind == "solute_solvent_amount_ratio":
-                derived = mole_fractions_from_solute_solvent_amount_ratios(
-                    {ratio_cid: ratio_value}, solvent, components
-                )
-            else:
-                derived = mole_fractions_from_solute_solvent_mass_ratios(
-                    {ratio_cid: ratio_value}, solvent, molar_masses, components
-                )
-            if not derived:
-                return None
-            return derived, {ratio_cid, solvent}, kind, ratio_value
-
-        return None
+        The per-drop detail goes to DEBUG; ``build`` logs one INFO summary, and
+        the IngestReport carries every drop with its reason.
+        """
+        self.comp_dropped[reason] += 1
+        self.report.series_dropped.append(SeriesDrop(self._source_dataset, reason))
+        logger.debug(
+            "composition unresolvable to mole fractions (%s); dropping series. terms=%s",
+            reason,
+            [(t.compound, t.kind, t.scope.value, t.value) for t in terms],
+        )
 
     def _build_datapoints_for_rows(
         self,

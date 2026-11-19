@@ -32,8 +32,11 @@ def declare_composition_axes(
     Returns the new input ``Dimension`` objects, in first-seen order, with
     ``axisIndex`` continuing from *start_axis* so the group stays contiguous
     (SS003). Entries are mutated in place: each gets its ``dimensionID``.
-    One axis per (composition type, compound) pair; series that list only some
-    compounds (an under-determined composition) simply leave axes unbound.
+    One axis per (composition type, compound, phase); series that list only
+    some compounds (an under-determined composition) simply leave axes
+    unbound. A phase-resolved composition (``Composition.phase``, the liquid x
+    and vapour y of a VLE set) binds to an axis carrying that phase, so the
+    two never share a coordinate.
     """
     axes: "OrderedDict[str, Dimension]" = OrderedDict()
     axis = start_axis
@@ -46,11 +49,13 @@ def declare_composition_axes(
             quantity = _quantity_for(ctype)
             if quantity is None:
                 continue
+            phase = getattr(comp, "phase", None)
+            suffix = f"_{getattr(phase, 'value', phase)}" if phase is not None else ""
             for entry in getattr(comp, "entry", None) or []:
                 cid = getattr(entry, "compoundID", None)
                 if cid is None:
                     continue
-                dim_id = f"{prefix}_{cid}"
+                dim_id = f"{prefix}_{cid}{suffix}"
                 if dim_id not in axes:
                     axes[dim_id] = Dimension(
                         dimensionID=dim_id,
@@ -58,6 +63,7 @@ def declare_composition_axes(
                         quantity=quantity,
                         unit=UnitDefinition(ucumCode=_DIMENSIONLESS),
                         appliesTo=cid,
+                        phase=phase,
                     )
                     axis += 1
                 entry.dimensionID = dim_id

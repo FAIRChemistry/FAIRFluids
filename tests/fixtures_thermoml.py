@@ -19,6 +19,7 @@ class Term:
 
     type_string: str
     reg: Optional[int] = None
+    phase: Optional[str] = None  # VarPhaseID (variables only)
 
 
 @dataclass
@@ -44,10 +45,13 @@ def _constraint_xml(n: int, type_string: str, reg: Optional[int], value: float) 
 
 def _variable_xml(n: int, term: Term) -> str:
     reg_xml = f"<RegNum><nOrgNum>{term.reg}</nOrgNum></RegNum>" if term.reg is not None else ""
+    phase_xml = (
+        f"<VarPhaseID><eVarPhase>{term.phase}</eVarPhase></VarPhaseID>" if term.phase else ""
+    )
     return (
         f"<Variable><nVarNumber>{n}</nVarNumber>"
         f"<VariableID><VariableType><e>{term.type_string}</e></VariableType>{reg_xml}"
-        f"</VariableID></Variable>"
+        f"</VariableID>{phase_xml}</Variable>"
     )
 
 

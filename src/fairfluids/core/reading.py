@@ -202,13 +202,16 @@ def mole_fractions(
     input values of a single-phase axis. Exactly one unreported compound is
     completed as ``1 − Σ``; otherwise unreported compounds are absent (0.0).
     A phase-qualified fraction (the vapour ``y``) is an observation of another
-    phase, not the sample's composition, and is not mixed in.
+    phase, not the sample's composition, and is not mixed in — whether it is a
+    per-point axis or a fixed ``Composition`` with a ``phase``.
     """
     reported: dict[str, float] = {}
     for cond in series.get("condition", []) or []:
         comp = cond.get("composition")
         if isinstance(comp, dict):
             if (as_str(comp.get("type")) or _MOLE_FRACTION) != _MOLE_FRACTION:
+                continue
+            if comp.get("phase") is not None:
                 continue
             for e in comp.get("entry", []) or []:
                 if e.get("compoundID") and e.get("value") is not None:
