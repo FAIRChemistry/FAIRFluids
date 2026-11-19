@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import inspect
 from functools import lru_cache
-from typing import Any, Iterator
 
 from fairfluids.validation.index import Indexes
 from fairfluids.validation.model import Config, Issue, Severity, json_pointer
@@ -39,90 +38,16 @@ def required_fields() -> dict[str, tuple[str, ...]]:
     return out
 
 
-def _nodes(doc: dict) -> Iterator[tuple[str, str, Any]]:
-    """Yield ``(class name, json pointer, node)`` for every typed object."""
-
-    def dv(values: Any, base: str, slot: str) -> Iterator[tuple[str, str, Any]]:
-        for i, v in enumerate(values or []):
-            yield "DimensionValue", base + json_pointer(slot, i), v
-
-    for i, c in enumerate(doc.get("compound", []) or []):
-        yield "Compound", json_pointer("compound", i), c
-    for i, s in enumerate(doc.get("system", []) or []):
-        base = json_pointer("system", i)
-        yield "System", base, s
-        for j, comp in enumerate(s.get("component", []) or []):
-            yield "Component", base + json_pointer("component", j), comp
-    for i, ss in enumerate(doc.get("stateSpace", []) or []):
-        base = json_pointer("stateSpace", i)
-        yield "StateSpace", base, ss
-        for slot in ("inputDimension", "outputDimension"):
-            for j, d in enumerate(ss.get(slot, []) or []):
-                db = base + json_pointer(slot, j)
-                yield "Dimension", db, d
-                if not isinstance(d, dict):
-                    continue
-                mb = d.get("molarBasis")
-                if isinstance(mb, dict):
-                    yield "MolarBasis", db + json_pointer("molarBasis"), mb
-                    for k, con in enumerate(mb.get("constituent", []) or []):
-                        yield (
-                            "MolarBasisConstituent",
-                            db + json_pointer("molarBasis", "constituent", k),
-                            con,
-                        )
-                for k, uc in enumerate(d.get("uncertaintyComponent", []) or []):
-                    yield (
-                        "UncertaintyComponent",
-                        db + json_pointer("uncertaintyComponent", k),
-                        uc,
-                    )
-    for i, m in enumerate(doc.get("method", []) or []):
-        yield "Method", json_pointer("method", i), m
-    for i, der in enumerate(doc.get("derivation", []) or []):
-        yield "Derivation", json_pointer("derivation", i), der
-
-    for i, ds in enumerate(doc.get("dataset", []) or []):
-        dsb = json_pointer("dataset", i)
-        yield "DataSet", dsb, ds
-        for j, fm in enumerate(ds.get("fittedModel", []) or []):
-            fmb = dsb + json_pointer("fittedModel", j)
-            yield "FittedModel", fmb, fm
-            for k, p in enumerate(fm.get("parameter", []) or []):
-                yield "FittedParameter", fmb + json_pointer("parameter", k), p
-            for k, v in enumerate(fm.get("variable", []) or []):
-                yield "ModelVariable", fmb + json_pointer("variable", k), v
-        for j, se in enumerate(ds.get("series", []) or []):
-            seb = dsb + json_pointer("series", j)
-            yield "Series", seb, se
-            for k, cond in enumerate(se.get("condition", []) or []):
-                cb = seb + json_pointer("condition", k)
-                yield "Condition", cb, cond
-                comp = cond.get("composition")
-                if isinstance(comp, dict):
-                    yield "Composition", cb + json_pointer("composition"), comp
-                    for m_, e in enumerate(comp.get("entry", []) or []):
-                        yield (
-                            "CompositionEntry",
-                            cb + json_pointer("composition", "entry", m_),
-                            e,
-                        )
-            for k, dp in enumerate(se.get("datapoint", []) or []):
-                pb = seb + json_pointer("datapoint", k)
-                yield "DataPoint", pb, dp
-                yield from dv(dp.get("inputValue"), pb, "inputValue")
-                yield from dv(dp.get("outputValue"), pb, "outputValue")
-
-
 @rule("STR001", level=1, severity=Severity.ERROR)
 def str001_required_fields_present(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """Every object carries the fields the schema declares required (R1.1)."""
     sev = cfg.severity_for("STR001", Severity.ERROR)
     required = required_fields()
     issues: list[Issue] = []
-    for cls_name, path, node in _nodes(doc):
-        if not isinstance(node, dict):
-            continue
+    # Every object, wherever the model places it (core.walk): a hand-written
+    # map of class -> location here used to miss e.g. FittedModel.appliesTo.
+    for walked in idx.all_nodes():
+        cls_name, path, node = walked.cls, walked.pointer, walked.value
         for field_name in required.get(cls_name, ()):
             # `is None` on purpose: 0.0 is a legitimate value, and an absent key
             # and an explicit null are the same defect here.
@@ -134,6 +59,146 @@ def str001_required_fields_present(doc: dict, idx: Indexes, cfg: Config) -> list
                         path + json_pointer(field_name),
                         f"{cls_name}.{field_name} is required but missing",
                         {"class": cls_name, "field": field_name},
+                    )
+                )
+    return issues
+
+
+# ---------------------------------------------------------------------------
+# STR000 — the document has the schema's shape (L0)
+# ---------------------------------------------------------------------------
+
+
+@rule("STR000", level=0, severity=Severity.ERROR)
+def str000_schema_shape(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Types and enum values are the schema's (L0).
+
+    Pydantic checks these for a document built through the model — and for
+    nothing else: a foreign or hand-edited dict with ``"quantity": "densty"``,
+    an uncertainty type ``"expanded"`` or a value ``"abc"`` passed every rule
+    with zero issues, because the rules read the dict and enum membership lives
+    only in Pydantic. This runs the generated model over the dict and reports
+    each of its errors at its JSON Pointer. A document that came in as a model
+    instance was validated on construction and is not checked twice.
+    """
+    if idx.from_model:
+        return []
+    from pydantic import ValidationError
+
+    from fairfluids.core.lib import FAIRFluidsDocument
+
+    sev = cfg.severity_for("STR000", Severity.ERROR)
+    try:
+        FAIRFluidsDocument.model_validate(doc)
+    except ValidationError as exc:
+        return [
+            Issue(
+                "STR000",
+                sev,
+                json_pointer(*err["loc"]),
+                f"{err['msg']} (got {_short(err.get('input'))})",
+                {"type": err["type"]},
+            )
+            for err in exc.errors()
+        ]
+    return []
+
+
+def _short(value: object, limit: int = 60) -> str:
+    text = repr(value)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+# ---------------------------------------------------------------------------
+# STR002 — required lists are not empty (L1)
+# ---------------------------------------------------------------------------
+
+#: List fields the spec marks required (``__field__`` with a ``Type: X[]``).
+#: md-models turns a required list into ``default_factory=list``, so the
+#: generated model cannot say which lists are required; this table does, and
+#: ``tests/test_validation.py`` re-reads it from ``specifications/model3.3.md``.
+REQUIRED_LISTS: dict[str, tuple[str, ...]] = {
+    "StateSpace": ("inputDimension", "outputDimension"),
+    "MolarBasis": ("constituent",),
+    "Composition": ("entry",),
+    "FittedModel": ("parameter",),
+}
+
+
+#: Required by the spec but not enforced yet — each an open schema decision.
+#: StateSpace.inputDimension: a melting point, boiling point or transition
+#: enthalpy of a pure compound is one value with no state variable (an R^0
+#: state space); 28 of 150 sampled ThermoML corpus documents have one. Whether
+#: the spec relaxes "at least one input dimension" or the ingest must declare
+#: an axis is a v3.4 decision (architecture audit 2026-11-18, Phase 2).
+NOT_ENFORCED: frozenset[tuple[str, str]] = frozenset({("StateSpace", "inputDimension")})
+
+
+@rule("STR002", level=1, severity=Severity.ERROR)
+def str002_required_lists_not_empty(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A list the schema requires has at least one element (R1.1)."""
+    sev = cfg.severity_for("STR002", Severity.ERROR)
+    issues: list[Issue] = []
+    for cls_name, fields in REQUIRED_LISTS.items():
+        for node in idx.nodes_of(cls_name):
+            for field_name in fields:
+                if (cls_name, field_name) in NOT_ENFORCED:
+                    continue
+                if not node.value.get(field_name):
+                    issues.append(
+                        Issue(
+                            "STR002",
+                            sev,
+                            node.pointer + json_pointer(field_name),
+                            f"{cls_name}.{field_name} is required and must not be empty",
+                            {"class": cls_name, "field": field_name},
+                        )
+                    )
+    return issues
+
+
+# ---------------------------------------------------------------------------
+# STR003 — no fields the schema does not have (L0)
+# ---------------------------------------------------------------------------
+
+
+@lru_cache(maxsize=None)
+def _known_keys(cls_name: str) -> frozenset[str]:
+    from fairfluids.core import lib
+
+    cls = getattr(lib, cls_name, None)
+    if cls is None:
+        return frozenset()
+    keys: set[str] = set()
+    for name, info in cls.model_fields.items():
+        keys.add(name)
+        if info.serialization_alias:
+            keys.add(info.serialization_alias)
+        if info.alias:
+            keys.add(info.alias)
+    return frozenset(keys)
+
+
+@rule("STR003", level=0, severity=Severity.WARNING)
+def str003_unknown_fields(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """A key the schema does not define is ignored by every reader — say so.
+
+    A top-level ``"datasets"`` instead of ``"dataset"`` used to make the whole
+    document's data invisible without a single issue.
+    """
+    sev = cfg.severity_for("STR003", Severity.WARNING)
+    issues: list[Issue] = []
+    for node in idx.all_nodes():
+        known = _known_keys(node.cls)
+        for key in node.value:
+            if key not in known:
+                issues.append(
+                    Issue(
+                        "STR003",
+                        sev,
+                        node.pointer + json_pointer(key),
+                        f"{node.cls} has no field {key!r}; every reader ignores it",
+                        {"class": node.cls, "field": key},
                     )
                 )
     return issues

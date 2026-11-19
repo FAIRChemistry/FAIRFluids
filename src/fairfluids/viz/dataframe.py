@@ -25,6 +25,10 @@ from typing import Any, Literal, Optional, Union
 
 import pandas as pd
 
+from fairfluids.core.reading import as_str as _as_str
+from fairfluids.core.reading import is_censored as _is_censored
+from fairfluids.core.reading import limit_type as _limit_type
+from fairfluids.core.reading import phase_split_state_spaces, uncertainty_parts
 from fairfluids.core.version import check_document_version
 
 from . import units
@@ -57,7 +61,6 @@ def load(doc: DocLike) -> dict:
 CensoredMode = Literal["drop", "keep", "error"]
 TableFormat = Literal["wide", "long"]
 
-_CENSORED = frozenset({"upper_bound", "lower_bound"})
 _SIBLING_SUFFIXES = (" ±", " -", " +")
 _VALUE_META_SUFFIXES = _SIBLING_SUFFIXES + (" limit",)
 
@@ -137,28 +140,11 @@ class CensoredValueError(ValueError):
 # ---------------------------------------------------------------------------
 
 
-def _as_str(value: Any) -> Optional[str]:
-    if value is None:
-        return None
-    if hasattr(value, "value") and not isinstance(value, (str, bytes)):
-        value = value.value
-    text = str(value)
-    return text or None
-
-
 def _unit_label(unit: Optional[dict]) -> str:
     if not unit:
         return ""
     code = unit.get("ucumCode") or unit.get("name") or ""
     return "" if code in ("", "1") else code
-
-
-def _limit_type(dv: dict) -> str:
-    return _as_str(dv.get("limitType")) or "exact"
-
-
-def _is_censored(dv: dict) -> bool:
-    return _limit_type(dv) in _CENSORED
 
 
 def _quantity_core(label: str) -> str:
@@ -266,17 +252,7 @@ def _axis_attrs(state_spaces: list[dict], split_ids: set[str]) -> dict[str, dict
 
 def _phase_split_ids(state_spaces: list[dict]) -> set[str]:
     """StateSpaces where two dimensions share quantity+appliesTo but differ in phase."""
-    split: set[str] = set()
-    for ss in state_spaces:
-        seen: dict[tuple[Any, Any], set[Optional[str]]] = {}
-        for dim in ss.get("inputDimension", []) + ss.get("outputDimension", []):
-            key = (dim.get("quantity"), dim.get("appliesTo"))
-            seen.setdefault(key, set()).add(_as_str(dim.get("phase")))
-        if any(len(phases) > 1 for phases in seen.values()):
-            sid = ss.get("stateSpaceID")
-            if sid is not None:
-                split.add(sid)
-    return split
+    return phase_split_state_spaces(state_spaces)
 
 
 def _dim_index(state_spaces: list[dict]) -> dict[str, dict[str, dict]]:
@@ -295,25 +271,13 @@ def _uncertainty_parts(
 ) -> tuple[Optional[float], Optional[float], Optional[float]]:
     """Return ``(symmetric, lower, upper)`` from an Uncertainty object.
 
-    A ``relativeValue`` (v3.3, D7) is reported as its absolute equivalent
-    u_r·|x| — exact arithmetic, and what an error bar needs. The long format
-    additionally keeps the relative figure as reported, in
-    ``uncertainty_relative``, so the form the source used is not lost.
+    The reading itself is :func:`fairfluids.core.reading.uncertainty_parts`,
+    shared with ``resolve`` and ``extract``: a ``relativeValue`` (v3.3, D7)
+    becomes its absolute equivalent u_r·|x|. The long format additionally keeps
+    the relative figure as reported, in ``uncertainty_relative``.
     """
-    if not unc:
-        return None, None, None
-    lower = unc.get("lowerValue")
-    upper = unc.get("upperValue")
-    if lower is not None or upper is not None:
-        return None, lower, upper
-    value = unc.get("value")
-    relative = unc.get("relativeValue")
-    if value is None and relative is not None and measured is not None:
-        try:
-            return abs(float(relative) * float(measured)), None, None
-        except (TypeError, ValueError):
-            return None, None, None
-    return value, None, None
+    parts = uncertainty_parts(unc, measured)
+    return parts.symmetric, parts.lower, parts.upper
 
 
 def match_column(df: pd.DataFrame, key: str) -> Optional[str]:

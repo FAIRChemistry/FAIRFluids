@@ -16,7 +16,7 @@ Column contract (one row per DataPoint that reports ``property_type``)::
     mole_fraction_<compound>       one column per compound (0.0 when absent)
     measurement_id                 the DataPoint identifier (provenance)
 
-Composition handling reflects the v3.2 model: mole fractions live either as
+Composition handling: mole fractions live either as
 fixed ``Series.condition`` (an isocompositional T-scan — the common ThermoML
 case) or as per-``DataPoint`` input values (in-situ varying composition). Both
 are merged. When exactly one component of the system has no reported fraction it
@@ -34,7 +34,13 @@ from typing import Any, Optional
 
 import pandas as pd
 
-_MOLE_FRACTION = "mole_fraction"
+from fairfluids.core.reading import (
+    dimension_index,
+    mole_fractions,
+    point_values,
+    system_compounds,
+)
+
 _TEMPERATURE = "temperature"
 _COMPOSITION_TOL = 1e-9
 
@@ -76,42 +82,9 @@ def _iter_documents(
 # ---------------------------------------------------------------------------
 
 
-def _dim_index(doc: dict) -> dict[str, dict[str, dict]]:
-    """Map ``stateSpaceID -> {dimensionID -> dimension}``."""
-    index: dict[str, dict[str, dict]] = {}
-    for ss in doc.get("stateSpace", []):
-        dims = {
-            d["dimensionID"]: d
-            for d in ss.get("inputDimension", []) + ss.get("outputDimension", [])
-            if d.get("dimensionID")
-        }
-        index[ss.get("stateSpaceID")] = dims
-    return index
-
-
-def _system_index(doc: dict) -> dict[str, list[str]]:
-    """Map ``systemID -> [compoundID, ...]`` in declaration order."""
-    return {
-        s.get("systemID"): [
-            c.get("compoundID") for c in s.get("component", []) if c.get("compoundID")
-        ]
-        for s in doc.get("system", [])
-    }
-
-
 def _source_doi(doc: dict) -> Optional[str]:
     citation = doc.get("citation") or {}
     return citation.get("doi") or doc.get("documentID")
-
-
-def _complete_composition(components: list[str], reported: dict[str, float]) -> dict[str, float]:
-    """Fill exactly one missing component as ``1 − Σ(reported)``; else leave absent."""
-    out = {c: float(reported.get(c, 0.0)) for c in components}
-    missing = [c for c in components if c not in reported]
-    if len(missing) == 1:
-        rest = sum(v for c, v in reported.items() if c in out)
-        out[missing[0]] = max(0.0, 1.0 - rest)
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -163,13 +136,18 @@ def extract_property_dataframe(
 
 
 def _rows_for_document(document: dict, prop: str) -> list[dict[str, Any]]:
-    dim_index = _dim_index(document)
-    system_index = _system_index(document)
+    """One row per DataPoint reporting *prop*, read with the shared decisions
+    of :mod:`fairfluids.core.reading`: a censored value (upper/lower bound) is
+    not a measurement and is skipped; a relative uncertainty becomes u_r·|x|;
+    the composition is the one that holds *at the point*."""
+    dim_index = dimension_index(document)
+    system_index = system_compounds(document)
     source_doi = _source_doi(document)
 
     rows: list[dict[str, Any]] = []
     for ds in document.get("dataset", []):
-        dims = dim_index.get(ds.get("stateSpaceID"), {})
+        dims_roles = dim_index.get(ds.get("stateSpaceID"), {})
+        dims = {dim_id: dim for dim_id, (dim, _role) in dims_roles.items()}
         components = system_index.get(ds.get("systemID"), [])
 
         prop_dim = _find_dim(dims, prop)
@@ -179,47 +157,34 @@ def _rows_for_document(document: dict, prop: str) -> list[dict[str, Any]]:
 
         for series in ds.get("series", []):
             fixed = _fixed_values(series)
-            # Composition is pinned per-series as a mole-fraction Composition object.
-            comp_fracs = _complete_composition(components, _series_mole_fractions(series))
             for dp in series.get("datapoint", []):
-                point = _point_values(dp)
-                value = point.get(prop_dim["dimensionID"])
-                temperature = point.get(temp_dim["dimensionID"], fixed.get(temp_dim["dimensionID"]))
-                if value is None or temperature is None:
+                point = {pv.dimension_id: pv for pv in point_values(dp)}
+                measured = point.get(prop_dim["dimensionID"])
+                temp_point = point.get(temp_dim["dimensionID"])
+                temperature = (
+                    temp_point.value if temp_point is not None
+                    else fixed.get(temp_dim["dimensionID"])
+                )
+                if measured is None or temperature is None:
                     continue
+                if measured.censored or (temp_point is not None and temp_point.censored):
+                    continue  # spec: bounded values MUST NOT be consumed as exact
+                fractions = mole_fractions(series, dp, dims_roles, components)
+                standard = measured.uncertainty.standard
 
                 row: dict[str, Any] = {
                     "temperature": float(temperature),
-                    f"{prop}_value": float(value),
-                    f"{prop}_uncertainty": point.get(f"__unc__{prop_dim['dimensionID']}", float("nan")),
+                    f"{prop}_value": measured.value,
+                    f"{prop}_uncertainty": float("nan") if standard is None else standard,
                     "source_doi": source_doi,
                     "fluid_compounds": tuple(components),
-                    "mole_fractions": tuple(comp_fracs[c] for c in components),
+                    "mole_fractions": tuple(fractions[c] for c in components),
                     "measurement_id": dp.get("datapointID"),
                 }
-                for compound, frac in comp_fracs.items():
+                for compound, frac in fractions.items():
                     row[f"mole_fraction_{compound}"] = frac
                 rows.append(row)
     return rows
-
-
-def _series_mole_fractions(series: dict) -> dict[str, float]:
-    """Read {compoundID: mole_fraction} from a series' Composition conditions.
-
-    Composition is canonicalised to a mole-fraction ``Composition`` object at
-    ingest; a legacy scalar ``mole_fraction`` condition (with ``appliesTo``) is
-    also honoured for backward compatibility.
-    """
-    reported: dict[str, float] = {}
-    for cond in series.get("condition", []):
-        comp = cond.get("composition")
-        if comp and (comp.get("type") or "") == _MOLE_FRACTION:
-            for e in comp.get("entry", []):
-                if e.get("compoundID") and e.get("value") is not None:
-                    reported[e["compoundID"]] = float(e["value"])
-        elif (cond.get("quantity") or "") == _MOLE_FRACTION and cond.get("appliesTo") and cond.get("value") is not None:
-            reported[cond["appliesTo"]] = float(cond["value"])
-    return reported
 
 
 def _find_dim(dims: dict[str, dict], quantity: str) -> Optional[dict]:
@@ -236,21 +201,6 @@ def _fixed_values(series: dict) -> dict[str, float]:
         dim_id = cond.get("dimensionID")
         if dim_id is not None and cond.get("value") is not None:
             out[dim_id] = float(cond["value"])
-    return out
-
-
-def _point_values(dp: dict) -> dict[str, Any]:
-    """dimensionID -> value (plus ``__unc__<id>`` uncertainties) for a DataPoint."""
-    out: dict[str, Any] = {}
-    for slot in ("inputValue", "outputValue"):
-        for dv in dp.get(slot, []):
-            dim_id = dv.get("dimensionID")
-            if dim_id is None or dv.get("value") is None:
-                continue
-            out[dim_id] = float(dv["value"])
-            unc = (dv.get("uncertainty") or {}).get("value")
-            if unc is not None:
-                out[f"__unc__{dim_id}"] = float(unc)
     return out
 
 

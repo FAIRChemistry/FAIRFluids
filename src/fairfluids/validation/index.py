@@ -23,11 +23,11 @@ carries JSON-Pointer paths so rules can point straight at a finding.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
 
+from fairfluids.core.walk import Node, walk
 from fairfluids.validation.model import json_pointer
 
 DocLike = Union[Any, dict, str, Path]
@@ -36,25 +36,19 @@ DocLike = Union[Any, dict, str, Path]
 def _top_level_scopes() -> dict[str, str]:
     """Top-level list key -> identifier field, for every document-unique class.
 
-    Read from the generated model (which top-level field holds which class)
-    and :data:`core.identity.ID_SCOPES` (which classes are document-unique by
-    which field) — so a define-once list added to the schema is checked for
-    duplicates without anyone remembering to add it here.
+    Read from :func:`fairfluids.core.document.layout` (the generated model plus
+    :data:`core.identity.ID_SCOPES`), so a define-once list added to the schema
+    is checked for duplicates without anyone remembering to add it here.
     """
+    from fairfluids.core.document import layout
     from fairfluids.core.identity import ID_SCOPES
-    from fairfluids.core.lib import FAIRFluidsDocument
 
-    out: dict[str, str] = {}
-    for name, info in FAIRFluidsDocument.model_fields.items():
-        annotation = info.annotation
-        text = getattr(annotation, "__forward_arg__", None) or repr(annotation)
-        match = re.fullmatch(r"(?:typing\.)?[Ll]ist\[(?:\w+\.)*(\w+)\]", text)
-        if not match:
-            continue
-        id_field, scope = ID_SCOPES.get(match.group(1), (None, None))
-        if id_field and scope == "FAIRFluidsDocument":
-            out[name] = id_field
-    return out
+    lay = layout()
+    return {
+        **lay.define_once,
+        lay.entries: ID_SCOPES["DataSet"][0],
+        **lay.keyed_document_lists,
+    }
 
 
 _TOP_LEVEL_SCOPES = _top_level_scopes()
@@ -106,6 +100,14 @@ class Indexes:
 
     duplicates: list[DuplicateID] = field(default_factory=list)
 
+    # True when validate() received a model instance rather than a dict: the
+    # document then passed Pydantic on construction (STR000 skips it).
+    from_model: bool = False
+
+    # Model-driven traversal, built lazily (see nodes_of).
+    _nodes: Optional[list[Node]] = field(default=None, repr=False)
+    _by_class: Optional[dict[str, list[Node]]] = field(default=None, repr=False)
+
     def __post_init__(self) -> None:
         self._build()
 
@@ -134,6 +136,29 @@ class Indexes:
 
     def components_of(self, sid: Optional[str]) -> set[str]:
         return self.system_components.get(sid, set())
+
+    # -- model-driven traversal --------------------------------------------
+
+    def nodes_of(self, cls: str) -> list[Node]:
+        """Every object of schema class *cls* in the document, wherever the
+        model puts it — a Condition under a Series *and* under a
+        FittedModel's ``appliesTo``. Built on first use by :func:`core.walk`."""
+        self._ensure_walked()
+        return self._by_class.get(cls, [])  # type: ignore[union-attr]
+
+    def all_nodes(self) -> list[Node]:
+        """Every schema object of the document, in document order."""
+        self._ensure_walked()
+        return self._nodes  # type: ignore[return-value]
+
+    def _ensure_walked(self) -> None:
+        if self._nodes is not None:
+            return
+        self._nodes = list(walk(self.doc))
+        by_class: dict[str, list[Node]] = {}
+        for node in self._nodes:
+            by_class.setdefault(node.cls, []).append(node)
+        self._by_class = by_class
 
     # -- build --------------------------------------------------------------
 

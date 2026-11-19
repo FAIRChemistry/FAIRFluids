@@ -913,6 +913,98 @@ def test_ref001_reference_id_is_document_unique():
     )
 
 
+def test_a_fitted_models_conditions_are_checked_like_a_series():
+    """FittedModel.appliesTo holds Conditions too. Every rule used to walk only
+    Series.condition, so one with no conditionID, three forms at once and a
+    forbidden appliesTo passed with zero issues."""
+    doc = base_doc()
+    doc["dataset"][0]["fittedModel"] = [{
+        "modelID": "m1",
+        "name": "vft",
+        "appliesTo": [{
+            "quantity": "temperature",
+            "appliesTo": "water",
+            "value": 298.15,
+            "unit": {"ucumCode": "K"},
+            "constraint": "saturation",
+            "composition": {"type": "mole_fraction",
+                            "entry": [{"compoundID": "water", "value": -3}]},
+        }],
+    }]
+    report = validate(doc)
+    base = "/dataset/0/fittedModel/0/appliesTo/0"
+    found = {(i.code, i.path.startswith(base)) for i in report.issues}
+    for code in ("STR001", "CND001", "CMP002"):
+        assert (code, True) in found, f"{code} did not look under FittedModel.appliesTo"
+
+
+def test_str000_reports_types_and_enums_a_dict_gets_wrong():
+    """Enum membership and types lived only in Pydantic; a foreign dict with a
+    misspelt quantity or a text value passed with zero issues."""
+    doc = with_composition(
+        base_doc(),
+        [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
+    )
+    doc["stateSpace"][0]["inputDimension"][0]["quantity"] = "densty"
+    doc["dataset"][0]["series"][0]["datapoint"] = [{
+        "datapointID": "p1",
+        "inputValue": [{"dimensionID": "T", "value": "abc"}],
+    }]
+    paths = {i.path for i in by_code(validate(doc), "STR000")}
+    assert "/stateSpace/0/inputDimension/0/quantity" in paths
+    assert "/dataset/0/series/0/datapoint/0/inputValue/0/value" in paths
+
+
+def test_str000_does_not_recheck_a_model_instance():
+    from fairfluids.core.lib import FAIRFluidsDocument
+
+    model = FAIRFluidsDocument.model_validate(base_doc())
+    assert not by_code(validate(model), "STR000")
+
+
+def test_str003_names_a_key_the_schema_does_not_have():
+    doc = base_doc()
+    doc["datasets"] = doc.pop("dataset")  # every reader ignores it
+    warnings = by_code(validate(doc), "STR003")
+    assert any(i.path == "/datasets" and i.severity is Severity.WARNING for i in warnings)
+
+
+@pytest.mark.parametrize("cls,field,where", [
+    ("Composition", "entry", lambda d: with_composition(d, [])),
+    ("StateSpace", "outputDimension",
+     lambda d: d["stateSpace"][0].update(outputDimension=[]) or d),
+])
+def test_str002_required_lists_must_not_be_empty(cls, field, where):
+    doc = where(base_doc())
+    found = [i for i in by_code(validate(doc), "STR002") if i.context == {"class": cls, "field": field}]
+    assert found and found[0].severity is Severity.ERROR
+
+
+def test_str002_list_matches_the_spec():
+    """md-models drops 'required' on lists, so the table is held to the spec."""
+    import re
+    from pathlib import Path
+
+    from fairfluids.validation.rules.structure import NOT_ENFORCED, REQUIRED_LISTS
+
+    spec = Path(__file__).resolve().parents[1] / "specifications" / "model3.3.md"
+    if not spec.exists():
+        pytest.skip("spec not present")
+    declared: dict[str, set[str]] = {}
+    cls = field = None
+    for line in spec.read_text().splitlines():
+        if m := re.match(r"^### (\w+)\s*$", line):
+            cls, field = m.group(1), None
+        elif m := re.match(r"^- __(\w+)__\s*$", line):
+            field = m.group(1)
+        elif re.match(r"^- \w+\s*$", line):
+            field = None
+        elif (m := re.match(r"^\s+- Type: (\S+)\[\]\s*$", line)) and cls and field:
+            declared.setdefault(cls, set()).add(field)
+    assert {c: set(f) for c, f in REQUIRED_LISTS.items()} == declared
+    assert all(field in REQUIRED_LISTS[c] for c, field in NOT_ENFORCED)
+
+
 def test_every_id_scope_names_a_real_field():
     from fairfluids.core import lib
     from fairfluids.core.identity import ID_SCOPES

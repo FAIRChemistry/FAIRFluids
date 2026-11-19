@@ -73,8 +73,8 @@ levels presuppose the lower ones (a reference error makes level ≥2 pointless).
 
 | Level | Name | Checks | Cost |
 |---|---|---|---|
-| **L0** | Structure | types, enums, required fields | pydantic (only on construction) |
-| **L1** | Structure & references | required fields also in foreign JSON (`STR001`); every `*ID` reference resolves; IDs unique per scope | O(n), index |
+| **L0** | Structure | types and enums (`STR000`, pydantic run over the dict); fields the schema does not have (`STR003`) | O(n) |
+| **L1** | Structure & references | required fields (`STR001`) and required lists (`STR002`) also in foreign JSON; every `*ID` reference resolves; IDs unique per scope | O(n), index |
 | **L2** | State-space consistency | condition-XOR-varying, `dimensionID` binding, `axisIndex`, `appliesTo` required/forbidden, `referenceState` | O(points) |
 | **L3** | Composition semantics | sum≈1, entries>0, Compound∈System, one `CompositionType` | O(compositions) |
 | **L4** | Units/dimension | UCUM parsable; value dimension matches the quantity; GUM completeness | O(values) |
@@ -88,10 +88,24 @@ levels presuppose the lower ones (a reference error makes level ≥2 pointless).
 
 Each rule is a pure function `document_dict → list[Issue]`.
 
+**L0 — Shape**
+- `STR000` The document has the schema's types and enum values: the generated
+  model is run over the dict, and each Pydantic error is reported at its JSON
+  Pointer. A model instance passed to `validate()` was checked on construction
+  and is skipped.
+- `STR003` (WARNING) a key the schema does not define. Every reader ignores it,
+  so a top-level `"datasets"` would otherwise hide all data silently.
+
 **L1 — Structure & reference integrity**
 - `STR001` Every object carries the required fields demanded by the schema
   (R1.1). The set of fields is read from the generated model, not repeated here
-  — see §0.
+  — see §0. Objects are found by `core.walk` (the model's own containment), so
+  a Condition under `FittedModel.appliesTo` is checked like a Series' one.
+- `STR002` A list the spec marks required is not empty. md-models drops
+  "required" on lists, so the table lives in `rules/structure.py` and a test
+  re-reads it from the spec. `StateSpace.inputDimension` is not enforced yet:
+  zero-dimensional state spaces (melting point of a pure compound) are an open
+  v3.4 decision.
 - `REF001` All `*ID` unique per scope (R1.1). Since v3.3, `datapointID` is
   unique **document-wide** (it is referenced document-wide).
 - `REF002` `DataSet.systemID/stateSpaceID/methodID` resolve (R1.2).

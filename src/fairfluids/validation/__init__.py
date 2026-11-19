@@ -64,7 +64,7 @@ def validate(
     doc = as_dict(document)
     report = Report()
     try:
-        idx = Indexes(doc)
+        idx = Indexes(doc, from_model=hasattr(document, "model_dump"))
     except Exception as exc:
         if cfg.raise_rule_errors:
             raise
@@ -95,9 +95,9 @@ def validate(
     return report
 
 
-# A missing required field is the normal state of a document being authored;
+# A missing required field or list is the normal state of a document being authored;
 # it must not blind the rules that say what else is missing.
-_NO_SHORT_CIRCUIT = frozenset({"STR001"})
+_NO_SHORT_CIRCUIT = frozenset({"STR001", "STR002"})
 
 _DATASET_SCOPE = re.compile(r"^/dataset/\d+")
 

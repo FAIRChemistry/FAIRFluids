@@ -87,27 +87,15 @@ def ss002_applies_to(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
                       {"quantity": quantity, "appliesTo": applies_to, "rule": "forbidden"})
             )
 
-    for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
-            for dmi, dim in enumerate(ss.get(key, []) or []):
-                check(
-                    dim.get("quantity"),
-                    dim.get("appliesTo"),
-                    json_pointer("stateSpace", ssi, key, dmi),
-                    "Dimension",
-                )
+    for node in idx.nodes_of("Dimension"):
+        check(node.value.get("quantity"), node.value.get("appliesTo"), node.pointer, "Dimension")
 
-    for di, ds in enumerate(doc.get("dataset", []) or []):
-        for si, series in enumerate(ds.get("series", []) or []):
-            for ci, cond in enumerate(series.get("condition", []) or []):
-                if cond.get("composition") is not None:
-                    continue  # object form carries no scalar quantity/appliesTo
-                check(
-                    cond.get("quantity"),
-                    cond.get("appliesTo"),
-                    json_pointer("dataset", di, "series", si, "condition", ci),
-                    "Condition",
-                )
+    # Every Condition — a Series' and a FittedModel's appliesTo alike.
+    for node in idx.nodes_of("Condition"):
+        cond = node.value
+        if cond.get("composition") is not None:
+            continue  # object form carries no scalar quantity/appliesTo
+        check(cond.get("quantity"), cond.get("appliesTo"), node.pointer, "Condition")
     return issues
 
 
@@ -309,44 +297,42 @@ def cnd001_condition_forms(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     (``quantity`` + ``constraint``, no numeric value)."""
     sev = cfg.severity_for("CND001", Severity.ERROR)
     issues: list[Issue] = []
-    for di, ds in enumerate(doc.get("dataset", []) or []):
-        for si, series in enumerate(ds.get("series", []) or []):
-            for ci, cond in enumerate(series.get("condition", []) or []):
-                path = json_pointer("dataset", di, "series", si, "condition", ci)
-                forms = {
-                    name
-                    for name, present in (
-                        ("scalar", cond.get("value") is not None),
-                        ("composition", cond.get("composition") is not None),
-                        ("constraint", cond.get("constraint") is not None),
-                    )
-                    if present
-                }
-                if len(forms) != 1:
-                    issues.append(
-                        Issue("CND001", sev, path,
-                              f"condition must take exactly one form "
-                              f"(scalar value | composition | constraint), got "
-                              f"{sorted(forms) or 'none'}",
-                              {"forms": sorted(forms)})
-                    )
-                    continue
-                form = forms.pop()
-                if form == "scalar" and (
-                    cond.get("quantity") is None or cond.get("unit") is None
-                ):
-                    issues.append(
-                        Issue("CND001", sev, path,
-                              "scalar condition requires quantity and unit",
-                              {"quantity": cond.get("quantity"),
-                               "has_unit": cond.get("unit") is not None})
-                    )
-                elif form == "constraint" and cond.get("quantity") is None:
-                    issues.append(
-                        Issue("CND001", sev, path,
-                              "constraint condition must name the constrained quantity",
-                              {"constraint": cond.get("constraint")})
-                    )
+    for node in idx.nodes_of("Condition"):
+        cond, path = node.value, node.pointer
+        forms = {
+            name
+            for name, present in (
+                ("scalar", cond.get("value") is not None),
+                ("composition", cond.get("composition") is not None),
+                ("constraint", cond.get("constraint") is not None),
+            )
+            if present
+        }
+        if len(forms) != 1:
+            issues.append(
+                Issue("CND001", sev, path,
+                      f"condition must take exactly one form "
+                      f"(scalar value | composition | constraint), got "
+                      f"{sorted(forms) or 'none'}",
+                      {"forms": sorted(forms)})
+            )
+            continue
+        form = forms.pop()
+        if form == "scalar" and (
+            cond.get("quantity") is None or cond.get("unit") is None
+        ):
+            issues.append(
+                Issue("CND001", sev, path,
+                      "scalar condition requires quantity and unit",
+                      {"quantity": cond.get("quantity"),
+                       "has_unit": cond.get("unit") is not None})
+            )
+        elif form == "constraint" and cond.get("quantity") is None:
+            issues.append(
+                Issue("CND001", sev, path,
+                      "constraint condition must name the constrained quantity",
+                      {"constraint": cond.get("constraint")})
+            )
     return issues
 
 
@@ -357,24 +343,23 @@ def cnd002_condition_phase_guard(doc: dict, idx: Indexes, cfg: Config) -> list[I
     (``Composition.phase`` is that form's carrier) (v3.3, D11)."""
     sev = cfg.severity_for("CND002", Severity.ERROR)
     issues: list[Issue] = []
-    for di, ds in enumerate(doc.get("dataset", []) or []):
-        for si, series in enumerate(ds.get("series", []) or []):
-            for ci, cond in enumerate(series.get("condition", []) or []):
-                if cond.get("phase") is None:
-                    continue
-                path = json_pointer("dataset", di, "series", si, "condition", ci, "phase")
-                if cond.get("dimensionID") is not None:
-                    issues.append(
-                        Issue("CND002", sev, path,
-                              "Condition.phase set although dimensionID is — the "
-                              "referenced Dimension carries the phase",
-                              {"dimensionID": cond.get("dimensionID")})
-                    )
-                elif cond.get("composition") is not None:
-                    issues.append(
-                        Issue("CND002", sev, path,
-                              "Condition.phase on the composition form; use "
-                              "Composition.phase instead",
-                              {})
-                    )
+    for node in idx.nodes_of("Condition"):
+        cond = node.value
+        if cond.get("phase") is None:
+            continue
+        path = node.pointer + json_pointer("phase")
+        if cond.get("dimensionID") is not None:
+            issues.append(
+                Issue("CND002", sev, path,
+                      "Condition.phase set although dimensionID is — the "
+                      "referenced Dimension carries the phase",
+                      {"dimensionID": cond.get("dimensionID")})
+            )
+        elif cond.get("composition") is not None:
+            issues.append(
+                Issue("CND002", sev, path,
+                      "Condition.phase on the composition form; use "
+                      "Composition.phase instead",
+                      {})
+            )
     return issues

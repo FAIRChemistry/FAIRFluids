@@ -123,6 +123,32 @@ def test_entry_payload_carries_the_derivations_it_references():
     assert crate  # the crate still builds with the extra sections
 
 
+def test_the_layout_places_every_top_level_field_exactly_once():
+    from fairfluids.core.document import layout
+    from fairfluids.core.lib import FAIRFluidsDocument
+
+    lay = layout()
+    placed = [*lay.define_once, lay.entries, *lay.document_level]
+    fields = [f for f in FAIRFluidsDocument.model_fields if not f.startswith("ld_")]
+    assert sorted(placed) == sorted(fields)
+
+
+def test_an_entry_pulls_in_what_it_refers_to_transitively():
+    """A Method named only by a Dimension (not by the DataSet), and the
+    Compounds named only by the System, still travel with the entry."""
+    import copy
+
+    from fairfluids.core.document import entry_subset
+
+    doc = copy.deepcopy(DOC)
+    doc["method"].append({"methodID": "m_dim", "type": "experimental"})
+    doc["stateSpace"][0]["outputDimension"][0]["methodID"] = "m_dim"
+    doc["compound"].append({"compoundID": "unused"})
+    sub = entry_subset(doc, doc["dataset"][0])
+    assert [m["methodID"] for m in sub["method"]] == ["m1", "m_dim"]
+    assert {c["compoundID"] for c in sub["compound"]} == {"water", "urea"}
+
+
 def test_merge_route_keeps_every_top_level_field(tmp_path):
     """Drift guard: a field added to FAIRFluidsDocument must survive the
     per-entry merge route, or this test names it."""

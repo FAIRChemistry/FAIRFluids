@@ -42,18 +42,14 @@ def _num(value) -> Optional[float]:
         return None
 
 
-def _iter_composition_objects(doc: dict) -> Iterator[tuple[str, dict, Optional[str]]]:
-    """Yield (path, composition, systemID) for every Composition object."""
-    for di, ds in enumerate(doc.get("dataset", []) or []):
-        sysid = ds.get("systemID")
-        for si, series in enumerate(ds.get("series", []) or []):
-            for ci, cond in enumerate(series.get("condition", []) or []):
-                comp = cond.get("composition")
-                if isinstance(comp, dict):
-                    path = json_pointer(
-                        "dataset", di, "series", si, "condition", ci, "composition"
-                    )
-                    yield path, comp, sysid
+def _iter_composition_objects(
+    doc: dict, idx: Indexes
+) -> Iterator[tuple[str, dict, Optional[str]]]:
+    """Yield (path, composition, systemID) for every Composition object —
+    wherever the model allows one (core.walk), not only under a Series."""
+    for node in idx.nodes_of("Composition"):
+        dataset = node.nearest("DataSet")
+        yield node.pointer, node.value, (dataset.value.get("systemID") if dataset else None)
 
 
 # ---------------------------------------------------------------------------
@@ -64,14 +60,14 @@ def _iter_composition_objects(doc: dict) -> Iterator[tuple[str, dict, Optional[s
 @rule("CMP001", level=3, severity=Severity.ERROR)
 def cmp001_sum_to_one(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     issues: list[Issue] = []
-    _check_object_form(doc, cfg, issues)
+    _check_object_form(doc, idx, cfg, issues)
     _check_scalar_form(doc, idx, cfg, issues)
     return issues
 
 
-def _check_object_form(doc: dict, cfg: Config, issues: list[Issue]) -> None:
+def _check_object_form(doc: dict, idx: Indexes, cfg: Config, issues: list[Issue]) -> None:
     floor = cfg.composition_tol
-    for path, comp, _sysid in _iter_composition_objects(doc):
+    for path, comp, _sysid in _iter_composition_objects(doc, idx):
         entries = comp.get("entry", []) or []
         if not entries:
             continue
@@ -189,7 +185,7 @@ def cmp002_entries_positive(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]
     """Every entry value MUST be > 0; absence encodes zero (R2.1, R2.2)."""
     sev = cfg.severity_for("CMP002", Severity.ERROR)
     issues: list[Issue] = []
-    for path, comp, _ in _iter_composition_objects(doc):
+    for path, comp, _ in _iter_composition_objects(doc, idx):
         for ei, entry in enumerate(comp.get("entry", []) or []):
             v = _num(entry.get("value"))
             if v is None or v <= 0:
@@ -210,7 +206,7 @@ def cmp003_single_type(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """A non-empty Composition declares exactly one valid CompositionType (R2.4)."""
     sev = cfg.severity_for("CMP003", Severity.ERROR)
     issues: list[Issue] = []
-    for path, comp, _ in _iter_composition_objects(doc):
+    for path, comp, _ in _iter_composition_objects(doc, idx):
         if not (comp.get("entry") or []):
             continue
         ctype = comp.get("type")
@@ -239,7 +235,7 @@ def cmp008_stored_as_mole_fraction(doc: dict, idx: Indexes, cfg: Config) -> list
     """
     sev = cfg.severity_for("CMP008", Severity.ERROR)
     issues: list[Issue] = []
-    for path, comp, _ in _iter_composition_objects(doc):
+    for path, comp, _ in _iter_composition_objects(doc, idx):
         if not (comp.get("entry") or []):
             continue
         ctype = comp.get("type")
@@ -291,7 +287,7 @@ def cmp005_one_system_one_mixture(doc: dict, idx: Indexes, cfg: Config) -> list[
     """
     sev = cfg.severity_for("CMP005", Severity.WARNING)
     memberships: dict[Optional[str], list[frozenset[str]]] = defaultdict(list)
-    for _, comp, sysid in _iter_composition_objects(doc):
+    for _, comp, sysid in _iter_composition_objects(doc, idx):
         members = frozenset(
             e["compoundID"]
             for e in comp.get("entry", []) or []
@@ -471,7 +467,7 @@ def cmp004_compound_in_system(doc: dict, idx: Indexes, cfg: Config) -> list[Issu
     """Each entry ``compoundID`` is a component of the Series' system (R2.5)."""
     sev = cfg.severity_for("CMP004", Severity.ERROR)
     issues: list[Issue] = []
-    for path, comp, sysid in _iter_composition_objects(doc):
+    for path, comp, sysid in _iter_composition_objects(doc, idx):
         components = idx.components_of(sysid)
         for ei, entry in enumerate(comp.get("entry", []) or []):
             cpid = entry.get("compoundID")

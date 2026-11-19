@@ -17,8 +17,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
+from fairfluids.core.document import merge_documents
 from fairfluids.core.identity import canonical_ids
-from fairfluids.export.roundtrip import merge_documents
 from fairfluids.ingest.tabular import TabularIngestError, build_document, load_spec, read_table
 
 from .workspace import Workspace

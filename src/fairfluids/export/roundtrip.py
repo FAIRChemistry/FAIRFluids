@@ -26,20 +26,13 @@ import json
 import sys
 import zipfile
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
+from fairfluids.core.document import layout, merge_documents
 from fairfluids.export.rocrate import ROOT_DOCUMENT_NAME
 
-# define-once list fields keyed by "<field>ID" for de-duplicated merging
-_DEFINE_ONCE = {
-    "compound": "compoundID",
-    "system": "systemID",
-    "stateSpace": "stateSpaceID",
-    "method": "methodID",
-    "derivation": "derivationID",
-}
-# document-level scalar/object fields carried from the first payload seen
-_DOC_SCALARS = ("documentID", "version", "citation", "curation")
+# merge_documents lives in core.document (re-exported here); the sections it
+# merges come from the model, not from a list in this file.
 
 
 # ---------------------------------------------------------------------------
@@ -67,42 +60,6 @@ def _load_json_member(zf: zipfile.ZipFile, root: str, rel_id: str) -> dict:
 # ---------------------------------------------------------------------------
 # merging
 # ---------------------------------------------------------------------------
-
-def merge_documents(docs: list[dict]) -> dict:
-    """Merge per-entry FAIRFluids sub-documents into one document.
-
-    Datasets are concatenated in order; define-once entities are unioned by ID
-    (first occurrence wins). Document-level scalars come from the first doc that
-    provides them. External references are unioned by referenceID (or identity).
-    """
-    if not docs:
-        return {}
-    merged: dict[str, Any] = {}
-    for field in _DOC_SCALARS:
-        for d in docs:
-            if d.get(field) is not None:
-                merged[field] = d[field]
-                break
-
-    for field, id_key in _DEFINE_ONCE.items():
-        seen: dict[Any, dict] = {}
-        for d in docs:
-            for item in d.get(field, []) or []:
-                key = item.get(id_key, id(item))
-                seen.setdefault(key, item)
-        merged[field] = list(seen.values())
-
-    merged["dataset"] = [ds for d in docs for ds in (d.get("dataset") or [])]
-
-    ext_seen: dict[Any, dict] = {}
-    for d in docs:
-        for ref in d.get("externalReference", []) or []:
-            ext_seen.setdefault(ref.get("referenceID", id(ref)), ref)
-    if ext_seen:
-        merged["externalReference"] = list(ext_seen.values())
-
-    return merged
-
 
 # ---------------------------------------------------------------------------
 # public API
@@ -168,7 +125,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         args.out.write_text(text, encoding="utf-8")
         n = len(doc.get("dataset", []))
         print(f"wrote {args.out}  ({n} dataset(s), "
-              f"{sum(len(doc.get(f, [])) for f in _DEFINE_ONCE)} define-once entities)")
+              f"{sum(len(doc.get(f, [])) for f in layout().define_once)} define-once entities)")
     else:
         print(text)
     return 0

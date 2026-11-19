@@ -34,6 +34,7 @@ from typing import Any, Callable, Iterable, Mapping, Optional, Union
 import pandas as pd
 
 from fairfluids.core.lib import CompositionType, QuantityKind
+from fairfluids.core.reading import as_str, phase_split_state_spaces, point_values
 
 DocLike = Union[Any, dict, str, Path]
 
@@ -120,11 +121,17 @@ class Axis:
     molar_basis: Optional[str] = None  # "chcl + 2 glycerol" (v3.3, D9)
     error_budget: tuple[ErrorComponent, ...] = ()  # declared components (v3.3, D7)
     derivation_id: Optional[str] = None  # the whole column is derived (v3.3, D8)
+    # Set only where the state space splits one quantity by phase (the x and y
+    # of a VLE set); it then becomes part of the key, or the liquid and vapour
+    # mole fraction would be one column.
+    phase: Optional[str] = None
 
     @property
     def key(self) -> str:
-        """Stable column key: ``quantity`` or ``quantity[compound]``."""
-        return f"{self.quantity}[{self.compound}]" if self.compound else self.quantity
+        """Stable column key: ``quantity``, ``quantity[compound]``, plus
+        ``@phase`` where the state space is split by phase."""
+        base = f"{self.quantity}[{self.compound}]" if self.compound else self.quantity
+        return f"{base}@{self.phase}" if self.phase else base
 
 
 def _molar_basis_label(dim: dict) -> Optional[str]:
@@ -161,7 +168,7 @@ def _enum_value(value: Any) -> Any:
     return value.value if hasattr(value, "value") and not isinstance(value, str) else value
 
 
-def _dim_to_axis(dim: dict, role: str) -> Optional[Axis]:
+def _dim_to_axis(dim: dict, role: str, *, split_by_phase: bool = False) -> Optional[Axis]:
     q = dim.get("quantity")
     if not q:
         return None
@@ -175,6 +182,7 @@ def _dim_to_axis(dim: dict, role: str) -> Optional[Axis]:
         molar_basis=_molar_basis_label(dim),
         error_budget=_error_budget(dim),
         derivation_id=dim.get("derivationID"),
+        phase=as_str(dim.get("phase")) if split_by_phase else None,
     )
 
 
@@ -415,16 +423,18 @@ def _system_index(doc: dict) -> dict[str, list[str]]:
 
 def _statespace_index(doc: dict) -> dict[str, tuple[dict[str, Axis], frozenset[str]]]:
     """Map stateSpaceID -> ({dimensionID -> Axis}, set of output keys)."""
+    split = phase_split_state_spaces(doc)
     out: dict[str, tuple[dict[str, Axis], frozenset[str]]] = {}
     for ss in doc.get("stateSpace", []):
+        by_phase = ss.get("stateSpaceID") in split
         axes: dict[str, Axis] = {}
         output_keys: set[str] = set()
         for dim in ss.get("inputDimension", []):
-            ax = _dim_to_axis(dim, "input")
+            ax = _dim_to_axis(dim, "input", split_by_phase=by_phase)
             if ax:
                 axes[ax.dimension_id] = ax
         for dim in ss.get("outputDimension", []):
-            ax = _dim_to_axis(dim, "output")
+            ax = _dim_to_axis(dim, "output", split_by_phase=by_phase)
             if ax:
                 axes[ax.dimension_id] = ax
                 output_keys.add(ax.key)
@@ -564,23 +574,23 @@ def resolve(
                         observed = observed.value
                     row["phase"] = observed or series_phase
                     row["is_derived"] = (dp.get("derivationID") or dp.get("derivation")) is not None
-                    for slot in ("inputValue", "outputValue"):
-                        for dv in dp.get(slot, []):
-                            ax = axes_by_dim.get(dv.get("dimensionID"))
-                            if ax is None or dv.get("value") is None:
-                                continue
-                            limit = dv.get("limitType")
-                            if hasattr(limit, "value"):
-                                limit = limit.value
-                            if limit in {"upper_bound", "lower_bound"}:
-                                # Spec: bounded values MUST NOT be consumed as exact.
-                                continue
-                            row[ax.key] = float(dv["value"])
-                            if slot == "inputValue":
-                                varying_keys.add(ax.key)
-                            unc = (dv.get("uncertainty") or {}).get("value")
-                            if unc is not None:
-                                row[f"{ax.key} ±"] = float(unc)
+                    for pv in point_values(dp):
+                        ax = axes_by_dim.get(pv.dimension_id)
+                        if ax is None or pv.censored:
+                            # Spec: bounded values MUST NOT be consumed as exact.
+                            continue
+                        row[ax.key] = pv.value
+                        if pv.role == "input":
+                            varying_keys.add(ax.key)
+                        # Shared reading (core.reading): a relative u becomes
+                        # u_r·|x|; an asymmetric interval keeps both sides.
+                        unc = pv.uncertainty
+                        if unc.symmetric is not None:
+                            row[f"{ax.key} ±"] = unc.symmetric
+                        if unc.lower is not None:
+                            row[f"{ax.key} -"] = unc.lower
+                        if unc.upper is not None:
+                            row[f"{ax.key} +"] = unc.upper
                     rows.append(row)
 
                 series_views.append(

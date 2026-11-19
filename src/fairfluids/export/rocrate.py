@@ -77,23 +77,7 @@ class _DocIndex:
         self.systems = {s.get("systemID"): s for s in doc.get("system", [])}
         self.state_spaces = {s.get("stateSpaceID"): s for s in doc.get("stateSpace", [])}
         self.methods = {m.get("methodID"): m for m in doc.get("method", [])}
-        self.derivations = {d.get("derivationID"): d for d in doc.get("derivation", []) or []}
 
-
-def _referenced_ids(node: Any, key: str) -> set[str]:
-    """Every value of *key* anywhere below *node* (dicts and lists, any depth)."""
-    found: set[str] = set()
-    stack = [node]
-    while stack:
-        cur = stack.pop()
-        if isinstance(cur, dict):
-            value = cur.get(key)
-            if isinstance(value, str):
-                found.add(value)
-            stack.extend(cur.values())
-        elif isinstance(cur, list):
-            stack.extend(cur)
-    return found
 
 
 def _author_name(a: dict) -> str:
@@ -299,28 +283,11 @@ def _html_summary(doc: dict, idx: _DocIndex, dataset: dict) -> str:
 
 def _sub_document(doc: dict, idx: _DocIndex, dataset: dict) -> dict:
     """A self-contained FAIRFluids document holding just this DataSet and the
-    define-once entities it references (lossless payload for one entry)."""
-    system = idx.systems.get(dataset.get("systemID"))
-    compound_ids = {c.get("compoundID") for c in (system or {}).get("component", [])}
-    state_space = idx.state_spaces.get(dataset.get("stateSpaceID"))
-    # v3.3 hoists Derivations to the document; Dimensions, DataPoints and
-    # values point at them by ID, so the payload must carry the ones it uses.
-    derivation_ids = _referenced_ids([dataset, state_space], "derivationID")
-    sub = {
-        "documentID": doc.get("documentID"),
-        "version": doc.get("version"),
-        "citation": dataset.get("citation") or doc.get("citation"),
-        "curation": dataset.get("curation") or doc.get("curation"),
-        "compound": [idx.compounds[c] for c in compound_ids if c in idx.compounds],
-        "system": [system] if system else [],
-        "stateSpace": [state_space] if state_space else [],
-        "method": [m for m in [idx.methods.get(dataset.get("methodID"))] if m],
-        "derivation": [d for i, d in idx.derivations.items() if i in derivation_ids],
-        "dataset": [dataset],
-    }
-    if doc.get("externalReference"):
-        sub["externalReference"] = doc["externalReference"]
-    return sub
+    define-once entities it references (lossless payload for one entry).
+    The layout comes from the model (:func:`fairfluids.core.document.entry_subset`)."""
+    from fairfluids.core.document import entry_subset
+
+    return entry_subset(doc, dataset)
 
 
 # ---------------------------------------------------------------------------
