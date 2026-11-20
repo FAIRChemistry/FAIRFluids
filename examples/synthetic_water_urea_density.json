@@ -11,7 +11,7 @@
       "fairfluids:Citation"
     ],
     "@context": {
-      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
       "qudt": "http://qudt.org/schema/qudt/",
       "quantitykind": "http://qudt.org/vocab/quantitykind/",
       "prov": "http://www.w3.org/ns/prov#",
@@ -32,7 +32,7 @@
       "fairfluids:Curation"
     ],
     "@context": {
-      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
       "qudt": "http://qudt.org/schema/qudt/",
       "quantitykind": "http://qudt.org/vocab/quantitykind/",
       "prov": "http://www.w3.org/ns/prov#",
@@ -52,7 +52,7 @@
         "fairfluids:Compound"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -74,7 +74,7 @@
         "fairfluids:Compound"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -98,7 +98,7 @@
             "fairfluids:Component"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -115,7 +115,7 @@
         "fairfluids:System"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -137,7 +137,7 @@
             "fairfluids:Component"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -155,7 +155,7 @@
             "fairfluids:Component"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -172,7 +172,7 @@
         "fairfluids:System"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -201,7 +201,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -217,7 +217,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -253,7 +253,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -269,7 +269,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -307,7 +307,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -324,7 +324,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -354,7 +354,7 @@
         "fairfluids:StateSpace"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -381,7 +381,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -397,7 +397,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -433,7 +433,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -449,7 +449,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -484,7 +484,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -501,7 +501,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -536,7 +536,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -553,7 +553,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -591,7 +591,7 @@
               "fairfluids:UnitDefinition"
             ],
             "@context": {
-              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
               "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
               "prov": "http://www.w3.org/ns/prov#",
@@ -608,7 +608,7 @@
             "fairfluids:Dimension"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -638,7 +638,7 @@
         "fairfluids:StateSpace"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -661,7 +661,7 @@
         "fairfluids:Method"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -699,7 +699,7 @@
                   "fairfluids:UnitDefinition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -713,7 +713,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -745,7 +745,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -769,7 +769,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -789,7 +789,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -817,7 +817,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -841,7 +841,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -861,7 +861,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -889,7 +889,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -913,7 +913,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -933,7 +933,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -961,7 +961,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -985,7 +985,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1005,7 +1005,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1033,7 +1033,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1057,7 +1057,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1077,7 +1077,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1105,7 +1105,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1129,7 +1129,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1149,7 +1149,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1177,7 +1177,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1201,7 +1201,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1221,7 +1221,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1249,7 +1249,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1273,7 +1273,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1293,7 +1293,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1321,7 +1321,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1345,7 +1345,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1365,7 +1365,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1388,7 +1388,7 @@
             "fairfluids:Series"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -1407,7 +1407,7 @@
         "fairfluids:DataSet"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -1451,7 +1451,7 @@
                   "fairfluids:UnitDefinition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -1465,7 +1465,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1497,7 +1497,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -1520,7 +1520,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -1540,7 +1540,7 @@
                   "fairfluids:Composition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -1556,7 +1556,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1588,7 +1588,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1612,7 +1612,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1632,7 +1632,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1660,7 +1660,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1684,7 +1684,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1704,7 +1704,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1732,7 +1732,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1756,7 +1756,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1776,7 +1776,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1804,7 +1804,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1828,7 +1828,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1848,7 +1848,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1876,7 +1876,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1900,7 +1900,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1920,7 +1920,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -1948,7 +1948,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1972,7 +1972,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -1992,7 +1992,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2020,7 +2020,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2044,7 +2044,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2064,7 +2064,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2092,7 +2092,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2116,7 +2116,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2136,7 +2136,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2164,7 +2164,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2188,7 +2188,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2208,7 +2208,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2231,7 +2231,7 @@
             "fairfluids:Series"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -2259,7 +2259,7 @@
                   "fairfluids:UnitDefinition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -2273,7 +2273,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2305,7 +2305,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -2328,7 +2328,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -2348,7 +2348,7 @@
                   "fairfluids:Composition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -2364,7 +2364,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2396,7 +2396,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2420,7 +2420,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2440,7 +2440,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2468,7 +2468,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2492,7 +2492,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2512,7 +2512,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2540,7 +2540,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2564,7 +2564,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2584,7 +2584,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2612,7 +2612,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2636,7 +2636,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2656,7 +2656,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2684,7 +2684,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2708,7 +2708,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2728,7 +2728,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2756,7 +2756,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2780,7 +2780,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2800,7 +2800,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2828,7 +2828,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2852,7 +2852,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2872,7 +2872,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2900,7 +2900,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2924,7 +2924,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2944,7 +2944,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -2972,7 +2972,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -2996,7 +2996,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3016,7 +3016,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3039,7 +3039,7 @@
             "fairfluids:Series"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -3067,7 +3067,7 @@
                   "fairfluids:UnitDefinition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -3081,7 +3081,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3113,7 +3113,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -3136,7 +3136,7 @@
                       "fairfluids:CompositionEntry"
                     ],
                     "@context": {
-                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                       "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
                       "prov": "http://www.w3.org/ns/prov#",
@@ -3156,7 +3156,7 @@
                   "fairfluids:Composition"
                 ],
                 "@context": {
-                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                   "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
                   "prov": "http://www.w3.org/ns/prov#",
@@ -3172,7 +3172,7 @@
                 "fairfluids:Condition"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3204,7 +3204,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3228,7 +3228,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3248,7 +3248,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3276,7 +3276,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3300,7 +3300,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3320,7 +3320,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3348,7 +3348,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3372,7 +3372,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3392,7 +3392,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3420,7 +3420,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3444,7 +3444,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3464,7 +3464,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3492,7 +3492,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3516,7 +3516,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3536,7 +3536,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3564,7 +3564,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3588,7 +3588,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3608,7 +3608,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3636,7 +3636,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3660,7 +3660,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3680,7 +3680,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3708,7 +3708,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3732,7 +3732,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3752,7 +3752,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3780,7 +3780,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3804,7 +3804,7 @@
                     "fairfluids:DimensionValue"
                   ],
                   "@context": {
-                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                     "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
                     "prov": "http://www.w3.org/ns/prov#",
@@ -3824,7 +3824,7 @@
                 "fairfluids:DataPoint"
               ],
               "@context": {
-                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
                 "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
                 "prov": "http://www.w3.org/ns/prov#",
@@ -3847,7 +3847,7 @@
             "fairfluids:Series"
           ],
           "@context": {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
@@ -3866,7 +3866,7 @@
         "fairfluids:DataSet"
       ],
       "@context": {
-        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
         "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
         "prov": "http://www.w3.org/ns/prov#",
@@ -3893,7 +3893,7 @@
     "fairfluids:FAIRFluidsDocument"
   ],
   "@context": {
-    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
+    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
     "qudt": "http://qudt.org/schema/qudt/",
     "quantitykind": "http://qudt.org/vocab/quantitykind/",
     "prov": "http://www.w3.org/ns/prov#",

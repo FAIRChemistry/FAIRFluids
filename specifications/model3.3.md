@@ -1,5 +1,5 @@
 ---
-repo: "https://github.com/FAIRChemistry/FAIRFluids"
+repo: "https://github.com/FAIRChemistry/FAIRFluids/"
 prefix: "fairfluids"
 prefixes:
   qudt: http://qudt.org/schema/qudt/

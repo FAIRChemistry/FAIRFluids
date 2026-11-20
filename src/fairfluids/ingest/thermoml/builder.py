@@ -87,6 +87,7 @@ from . import vocab
 from .parser import (
     RawConstraint,
     RawDataset,
+    RawProperty,
     RawThermoML,
     RawVariable,
 )
@@ -339,27 +340,67 @@ class _Builder:
 
     # -- methods -----------------------------------------------------------
 
-    def _method_for(self, ds: RawDataset) -> Optional[str]:
-        # First property carrying a method hint drives the dataset method.
-        method_name: Optional[str] = None
-        mtype: Optional[MethodType] = None
-        for p in ds.properties:
-            if p.method_name:
-                method_name = p.method_name
-                mtype = vocab.method_type_for(p.method_name)
-                if mtype is not None:
-                    break
-        if mtype is None:
-            mtype = MethodType.LITERATURE
+    # ThermoML marks a dataset the authors measured themselves with this
+    # purpose; every dataset of the NIST archive carries it.
+    _OWN_WORK = "principal objective of the work"
 
-        key = (mtype.value, method_name)
-        if key in self.method_id_by_key:
-            return self.method_id_by_key[key]
+    def _method_key(
+        self, ds: RawDataset, p: RawProperty
+    ) -> tuple[str, Optional[str]]:
+        """``(MethodType value, name)`` of one property's method.
 
-        mid = f"method_{len(self.methods) + 1}"
-        self.method_id_by_key[key] = mid
-        self.methods.append(Method(methodID=mid, type=mtype, name=method_name))
-        return mid
+        The name is ThermoML's controlled ``eMethodName`` or, failing that, the
+        free-text ``sMethodName``. A controlled name is a measurement method; a
+        free-text one is typed by its keywords (``calculated``, ``correlation``
+        …) and is otherwise measured too. A dataset the authors measured
+        themselves is experimental even when no method is named; only then
+        does the old ``literature`` fallback apply.
+        """
+        own = (ds.exp_purpose or "").strip().lower() == self._OWN_WORK
+        default = MethodType.EXPERIMENTAL if own else MethodType.LITERATURE
+        if p.method_enum:
+            return MethodType.EXPERIMENTAL.value, p.method_enum
+        if p.method_name:
+            mtype = vocab.method_type_for(p.method_name) or MethodType.EXPERIMENTAL
+            return mtype.value, p.method_name
+        return default.value, None
+
+    def _method_id(self, key: tuple[str, Optional[str]]) -> str:
+        if key not in self.method_id_by_key:
+            mid = f"method_{len(self.methods) + 1}"
+            self.method_id_by_key[key] = mid
+            self.methods.append(
+                Method(methodID=mid, type=MethodType(key[0]), name=key[1])
+            )
+        return self.method_id_by_key[key]
+
+    def _bind_methods(
+        self,
+        ds: RawDataset,
+        output_dims: list[Dimension],
+        prop_dim: dict[int, str],
+    ) -> str:
+        """The dataset's method; axes measured differently get their own.
+
+        ThermoML names a method per property. The dataset takes the most
+        common one (the first on a tie) and each output axis whose property
+        used another gets ``Dimension.methodID`` — the spec's per-axis
+        override. A property without a method gets a nameless one of its own
+        rather than inheriting its neighbour's.
+        """
+        by_dim = {
+            prop_dim[p.prop_number]: self._method_key(ds, p)
+            for p in ds.properties
+            if p.prop_number in prop_dim
+        }
+        # Every output axis comes from a property, so keys is never empty.
+        keys = [by_dim[d.dimensionID] for d in output_dims if d.dimensionID in by_dim]
+        default = max(keys, key=keys.count)
+        for dim in output_dims:
+            key = by_dim.get(dim.dimensionID)
+            if key is not None and key != default:
+                dim.methodID = self._method_id(key)
+        return self._method_id(default)
 
     # -- dimensions --------------------------------------------------------
 
@@ -586,7 +627,7 @@ class _Builder:
                 name=ds.exp_purpose or f"ThermoML dataset {ds.dataset_number}",
                 systemID=self._system_for(ds),
                 stateSpaceID=ss_id,
-                methodID=self._method_for(ds),
+                methodID=self._bind_methods(ds, output_dims, prop_dim),
                 series=series,
             )
         )

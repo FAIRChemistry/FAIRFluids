@@ -75,11 +75,50 @@ def test_a_spelling_difference_is_not_a_gap():
     ("kPa.m3/mol", "Pa.m3/mol", 1e3),
 ])
 def test_composed_units_convert_and_carry_no_iri(ucum, to, factor):
-    """QUDT 2.1 has no individual for these; they convert (factor computed
+    """QUDT (3.5.3) has no individual for these; they convert (factor computed
     from table units, never typed) but get no IRI — inventing one would assert
     semantics no vocabulary backs."""
     assert U.qudt_iri(ucum) is None
     assert U.convert(1.0, ucum, to) == pytest.approx(factor)
+
+
+@pytest.mark.parametrize("a,b", [
+    ("kg/m3", "kg.m-3"), ("kg/m3", "m-3.kg"), ("J/(mol.K)", "J.mol-1.K-1"),
+    ("/K", "K-1"), ("kPa/K", "kPa.K-1"), ("mol/l", "mol/L"), ("ml", "mL"),
+])
+def test_spellings_of_one_unit_share_a_normal_form(a, b):
+    """QUDT 3.x lists one ucumCode per unit; a code is matched on its meaning."""
+    assert U.ucum_key(a) == U.ucum_key(b)
+    assert U.qudt_iri(a) == U.qudt_iri(b) is not None
+
+
+def test_ucum_division_is_left_to_right():
+    """UCUM reads J/mol.K as (J/mol).K — not J/(mol.K). The normal form must
+    not quietly turn a malformed code into the unit the writer meant."""
+    assert U.ucum_key("J/mol.K") != U.ucum_key("J.mol-1.K-1")
+    assert not U.known("J/mol.K")
+
+
+def test_cancelled_exponents_are_not_the_unity():
+    assert U.ucum_key("%.%-1") != U.ucum_key("1")
+    assert U.qudt_iri("%.%-1") == "unit:PERCENT-PER-PERCENT"
+
+
+def test_unity_is_unitless_with_no_override():
+    """QUDT 3.x gives no unit the ucumCode "1" (2.1 gave it to unit:NUM, a
+    count); gen_units binds it to unit:UNITLESS in the table itself."""
+    unit = U.resolve("1")
+    assert (unit.iri, unit.m, unit.o) == ("unit:UNITLESS", 1.0, 0.0)
+
+
+def test_the_table_is_generated_from_the_pinned_qudt_release():
+    import json
+
+    pytest.importorskip("rdflib")
+    from fairfluids.semantics.verify_qudt import QUDT_VERSION
+
+    source = json.loads(U._TABLE_PATH.read_text(encoding="utf-8"))["_source"]
+    assert source == f"http://qudt.org/{QUDT_VERSION}/vocab/unit"
 
 
 def test_third_virial_coefficient_has_its_own_dimension():
@@ -168,3 +207,16 @@ def test_viz_and_semantics_read_the_registry():
     assert viz_units.convert is U.convert
     assert not hasattr(qudt, "_UNIT_LOCAL")
     assert qudt.unit_iri("kPa/K") == U.qudt_iri("kPa/K")
+
+
+def test_every_quantity_kind_is_mapped_or_says_why_not():
+    """QUDT 3.5.3 crosswalk: each kind has a QUDT kind or a one-line reason,
+    and every approximate mapping says what the broader IRI loses."""
+    from fairfluids.semantics import qudt
+
+    names = {m.name for m in QuantityKind}
+    mapped, unmapped = set(qudt._QUANTITYKIND_LOCAL), set(qudt.UNMAPPED)
+    assert mapped | unmapped == names
+    assert not mapped & unmapped
+    assert set(qudt.APPROXIMATE) <= mapped
+    assert all(qudt.APPROXIMATE.values()) and all(qudt.UNMAPPED.values())

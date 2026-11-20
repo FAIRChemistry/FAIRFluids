@@ -54,16 +54,18 @@ def ext001_formula_consistency(doc: dict, idx: Indexes, cfg: Config) -> list[Iss
 def ext002_quantity_in_qudt(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """Each ``QuantityKind`` resolves in the QUDT crosswalk (else 'unmapped')."""
     sev = cfg.severity_for("EXT002", Severity.WARNING)
-    from fairfluids.semantics.qudt import quantity_iri
+    from fairfluids.semantics.qudt import quantity_iri, unmapped_reason
 
     issues: list[Issue] = []
 
     def check(quantity, path: str) -> None:
         if quantity and quantity_iri(quantity) is None:
+            reason = unmapped_reason(quantity)
             issues.append(
                 Issue("EXT002", sev, path,
-                      f"QuantityKind {quantity!r} is not mapped in the QUDT crosswalk",
-                      {"quantity": quantity})
+                      f"QuantityKind {quantity!r} is not mapped in the QUDT crosswalk"
+                      + (f" ({reason})" if reason else ""),
+                      {"quantity": quantity, "reason": reason})
             )
 
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):

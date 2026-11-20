@@ -6,10 +6,10 @@ Every other place that knows something about units reads it from here:
   ``semantics/gen_units.py`` and checked against it by ``verify_qudt`` — is the
   base. Each entry carries the QUDT IRI, a multiplier ``m`` and offset ``o`` to
   SI (``si = value * m + o``) and a dimension vector ``d``.
-* :data:`SPELLINGS` maps a UCUM spelling the writers emit onto the spelling
-  QUDT lists for the *same* unit (``kPa/K`` is QUDT's ``kPa.K-1``).
+* :func:`ucum_key` matches a code on its meaning, not its spelling: QUDT 3.x
+  lists one ucumCode per unit (``kPa.K-1``), the writers emit ``kPa/K``.
 * :data:`ALIASES` accepts friendly spellings (``°C``, ``cP``) on input.
-* :data:`COMPOSED` covers units the ThermoML corpus uses that QUDT 2.1 has no
+* :data:`COMPOSED` covers units the ThermoML corpus uses that QUDT has no
   individual for. Their factor and dimension are *computed* from table units
   (``/kPa`` = ``kPa``⁻¹), never typed in; they convert, but have no IRI.
 * :data:`SI_UNIT` gives, per :class:`~fairfluids.core.lib.QuantityKind`, the
@@ -34,7 +34,6 @@ __all__ = [
     "ALIASES",
     "COMPOSED",
     "SI_UNIT",
-    "SPELLINGS",
     "IncompatibleUnitsError",
     "Unit",
     "compatible",
@@ -45,6 +44,7 @@ __all__ = [
     "resolve",
     "scale_factor",
     "si_unit",
+    "ucum_key",
 ]
 
 _TABLE_PATH = Path(__file__).resolve().parents[1] / "semantics" / "qudt_units.json"
@@ -65,14 +65,6 @@ class Unit:
     o: float
     d: str
 
-
-# A UCUM spelling a writer emits -> the spelling of the same unit in the table.
-SPELLINGS: dict[str, str] = {
-    "kPa/K": "kPa.K-1",
-    "J/g": "J.g-1",
-    "J.K-1.m-3": "J.m-3.K-1",
-    "K/Pa": "K.Pa-1",
-}
 
 # Friendly input spellings -> UCUM.
 ALIASES: dict[str, str] = {
@@ -99,11 +91,6 @@ COMPOSED: dict[str, dict[str, int]] = {
     "Pa.kg/mol": {"Pa": 1, "kg": 1, "mol": -1},
     "Pa.m3/mol": {"Pa": 1, "m3": 1, "mol": -1},
 }
-
-# The table spells the dimensionless unit "1" as unit:NUM; FAIRFluids has
-# always bound it to unit:UNITLESS, which is what a pure ratio is.
-_IRI_OVERRIDES: dict[str, str] = {"1": "unit:UNITLESS"}
-
 
 # One row per QuantityKind: its coherent SI unit, which fixes its dimension.
 # Reaction-dependent dimensions follow the corpus convention (an equilibrium
@@ -207,6 +194,108 @@ def _table() -> dict[str, dict[str, Any]]:
     return json.loads(_TABLE_PATH.read_text(encoding="utf-8"))["units"]
 
 
+# ---------------------------------------------------------------------------
+# UCUM spelling normal form
+# ---------------------------------------------------------------------------
+#
+# QUDT 2.1 listed several spellings per unit ("kg/m3" and "kg.m-3"); from 3.x
+# on each unit carries one ucumCode, in the "." / negative-exponent form. The
+# writers (and the papers) use both, so a code is matched on its *meaning*:
+# the multiset of UCUM atoms with their summed exponents. "kg/m3", "kg.m-3"
+# and "m-3.kg" are one key; "J/mol.K" is (J/mol)·K under UCUM's left-to-right
+# rule, so it is NOT "J.mol-1.K-1". Exponents that cancel stay in the key
+# ("%.%-1" is percent per percent, not the unit "1").
+
+_EXPONENT = re.compile(r"^(.*?[^0-9+\-*^])([+-]?\d+)$")
+# UCUM has two symbols for the litre, "l" and "L"; QUDT lists only "L".
+_LITRE = re.compile(r"^([munpfcdhk]?)l$")
+
+
+def _split(code: str) -> list[tuple[str, str]]:
+    """``[(operator, component)]`` at the top level; brackets, braces and
+    parentheses are copied whole. A leading ``/`` is the unary reciprocal."""
+    parts: list[tuple[str, str]] = []
+    op, buf = ".", []
+    closers = {"[": "]", "{": "}", "(": ")"}
+    stack: list[str] = []
+    for ch in code:
+        if stack:
+            buf.append(ch)
+            if ch == stack[-1]:
+                stack.pop()
+            elif ch in closers and stack[-1] == ")":
+                stack.append(closers[ch])
+            continue
+        if ch in closers:
+            stack.append(closers[ch])
+            buf.append(ch)
+        elif ch in "./":
+            if buf:
+                parts.append((op, "".join(buf)))
+            elif ch == "/" and not parts:
+                pass  # leading "/": the next component is inverted
+            else:
+                raise ValueError(f"empty component in UCUM code {code!r}")
+            op, buf = ch, []
+        else:
+            buf.append(ch)
+    if stack:
+        raise ValueError(f"unbalanced brackets in UCUM code {code!r}")
+    if not buf:
+        raise ValueError(f"UCUM code {code!r} ends in an operator")
+    parts.append((op, "".join(buf)))
+    return parts
+
+
+def _factors(code: str, sign: int, out: dict[str, int]) -> None:
+    for op, comp in _split(code):
+        s = sign * (-1 if op == "/" else 1)
+        if comp.startswith("(") and comp.endswith(")"):
+            _factors(comp[1:-1], s, out)
+            continue
+        m = _EXPONENT.match(comp)
+        atom, exp = (m.group(1), int(m.group(2))) if m else (comp, 1)
+        if atom == "1" or comp == "1":
+            continue  # the unity factor
+        atom = _LITRE.sub(r"\1L", atom)
+        out[atom] = out.get(atom, 0) + s * exp
+
+
+@lru_cache(maxsize=4096)
+def ucum_key(code: str) -> tuple[tuple[str, int], ...]:
+    """The spelling-independent normal form of a UCUM code (``ValueError`` if
+    it does not parse). ``"1"`` is the empty tuple."""
+    out: dict[str, int] = {}
+    _factors(code.strip(), 1, out)
+    return tuple(sorted(out.items()))
+
+
+@lru_cache(maxsize=1)
+def _by_key() -> dict[tuple[tuple[str, int], ...], str]:
+    """Normal form -> the table's own spelling. When two table codes share a
+    normal form the shorter, then alphabetically first, spelling wins."""
+    index: dict[tuple[tuple[str, int], ...], str] = {}
+    for code in sorted(_table(), key=lambda c: (len(c), c)):
+        try:
+            index.setdefault(ucum_key(code), code)
+        except ValueError:
+            continue
+    return index
+
+
+def _lookup(code: str) -> Optional[dict[str, Any]]:
+    """The table entry for *code*, matched exactly, then by normal form."""
+    entry = _table().get(code)
+    if entry is not None:
+        return entry
+    try:
+        key = ucum_key(code)
+    except ValueError:
+        return None
+    hit = _by_key().get(key)
+    return None if hit is None else _table()[hit]
+
+
 _DIM = re.compile(r"([A-Z])(-?\d+)")
 _DIM_ORDER = "AELIMHT"
 
@@ -226,7 +315,9 @@ def _composed(code: str) -> Unit:
     m = 1.0
     exponents: dict[str, int] = {}
     for part, power in COMPOSED[code].items():
-        entry = _table()[part]
+        entry = _lookup(part)
+        if entry is None:
+            raise KeyError(f"COMPOSED part {part!r} of {code!r} is not in the table")
         if entry["o"]:
             raise ValueError(f"cannot compose an affine unit ({part!r}) into {code!r}")
         m *= entry["m"] ** power
@@ -240,12 +331,10 @@ def resolve(code: str) -> Unit:
     ucum = ALIASES.get(code, code)
     if ucum in COMPOSED:
         return _composed(ucum)
-    key = SPELLINGS.get(ucum, ucum)
-    entry = _table().get(key)
+    entry = _lookup(ucum)
     if entry is None:
         raise KeyError(f"unknown unit {code!r} (no QUDT ucumCode match)")
-    iri = _IRI_OVERRIDES.get(ucum, entry["iri"])
-    return Unit(code=ucum, iri=iri, m=entry["m"], o=entry["o"], d=entry["d"])
+    return Unit(code=ucum, iri=entry["iri"], m=entry["m"], o=entry["o"], d=entry["d"])
 
 
 def known(code: str) -> bool:

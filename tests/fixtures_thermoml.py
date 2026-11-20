@@ -23,6 +23,15 @@ class Term:
 
 
 @dataclass
+class Prop:
+    """One more Property of a dataset, after the one ``Dataset`` names itself."""
+
+    name: str
+    group: str
+    method: Optional[tuple[str, str]] = None  # ("eMethodName"|"sMethodName", text)
+
+
+@dataclass
 class Dataset:
     components: list[int]
     variables: list[Term]                    # varying terms (T, composition, ratio …)
@@ -30,8 +39,13 @@ class Dataset:
     property_group: str = "VolumetricProp"
     constraints: list[tuple[str, Optional[int], float]] = field(default_factory=list)
     solvents: list[int] = field(default_factory=list)
-    # rows: each is (list of variable values parallel to ``variables``, property value)
-    rows: list[tuple[list[float], float]] = field(default_factory=list)
+    # rows: each is (list of variable values parallel to ``variables``, property
+    # value — or one value per property when ``more_properties`` is set)
+    rows: list[tuple[list[float], float | list[float]]] = field(default_factory=list)
+    # The first property's method element; None writes none.
+    method: Optional[tuple[str, str]] = ("sMethodName", "Test")
+    more_properties: list[Prop] = field(default_factory=list)
+    exp_purpose: Optional[str] = None
 
 
 def _constraint_xml(n: int, type_string: str, reg: Optional[int], value: float) -> str:
@@ -55,13 +69,27 @@ def _variable_xml(n: int, term: Term) -> str:
     )
 
 
-def _numvalues_xml(var_values: list[float], prop_value: float) -> str:
+def _numvalues_xml(var_values: list[float], prop_value: float | list[float]) -> str:
     vv = "".join(
         f"<VariableValue><nVarNumber>{i}</nVarNumber><nVarValue>{v}</nVarValue></VariableValue>"
         for i, v in enumerate(var_values, 1)
     )
-    pv = f"<PropertyValue><nPropNumber>1</nPropNumber><nPropValue>{prop_value}</nPropValue></PropertyValue>"
+    values = prop_value if isinstance(prop_value, list) else [prop_value]
+    pv = "".join(
+        f"<PropertyValue><nPropNumber>{i}</nPropNumber><nPropValue>{v}</nPropValue></PropertyValue>"
+        for i, v in enumerate(values, 1)
+    )
     return f"<NumValues>{vv}{pv}</NumValues>"
+
+
+def _property_xml(n: int, name: str, group: str, method: Optional[tuple[str, str]]) -> str:
+    method_xml = f"<{method[0]}>{method[1]}</{method[0]}>" if method else ""
+    return (
+        f"<Property><nPropNumber>{n}</nPropNumber><Property-MethodID><PropertyGroup>"
+        f"<{group}><ePropName>{name}</ePropName>{method_xml}</{group}>"
+        f"</PropertyGroup></Property-MethodID>"
+        f"<PropPhaseID><ePropPhase>Liquid</ePropPhase></PropPhaseID></Property>"
+    )
 
 
 def _dataset_xml(n: int, ds: Dataset) -> str:
@@ -73,13 +101,10 @@ def _dataset_xml(n: int, ds: Dataset) -> str:
         if ds.solvents
         else ""
     )
-    prop = (
-        f"<Property><nPropNumber>1</nPropNumber><Property-MethodID><PropertyGroup>"
-        f"<{ds.property_group}><ePropName>{ds.property_name}</ePropName>"
-        f"<sMethodName>Test</sMethodName></{ds.property_group}>"
-        f"</PropertyGroup></Property-MethodID>"
-        f"<PropPhaseID><ePropPhase>Liquid</ePropPhase></PropPhaseID></Property>"
+    prop = _property_xml(1, ds.property_name, ds.property_group, ds.method) + "".join(
+        _property_xml(i, p.name, p.group, p.method) for i, p in enumerate(ds.more_properties, 2)
     )
+    purpose = f"<eExpPurpose>{ds.exp_purpose}</eExpPurpose>" if ds.exp_purpose else ""
     cons = "".join(
         _constraint_xml(i, ts, reg, val) for i, (ts, reg, val) in enumerate(ds.constraints, 1)
     )
@@ -87,7 +112,7 @@ def _dataset_xml(n: int, ds: Dataset) -> str:
     rows = "".join(_numvalues_xml(vv, pv) for vv, pv in ds.rows)
     return (
         f"<PureOrMixtureData><nPureOrMixtureDataNumber>{n}</nPureOrMixtureDataNumber>"
-        f"{comps}{solvent}{prop}{cons}{vars_}{rows}</PureOrMixtureData>"
+        f"{comps}{solvent}{purpose}{prop}{cons}{vars_}{rows}</PureOrMixtureData>"
     )
 
 

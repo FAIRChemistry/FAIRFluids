@@ -80,7 +80,12 @@ class RawVariable(BaseModel):
 class RawProperty(BaseModel):
     prop_number: int
     prop_name: str
+    #: ThermoML sMethodName: the method as free text (often a TRC code such as
+    #: "VIBTUB:UFactor:4").
     method_name: Optional[str] = None
+    #: ThermoML eMethodName: the method from ThermoML's controlled list
+    #: ("Vibrating tube method", …). A property carries one of the two.
+    method_enum: Optional[str] = None
     reg_num: Optional[int] = None
     # Namespace-stripped ThermoML PropertyGroup tag (e.g. "VolumetricProp").
     group_name: Optional[str] = None
@@ -327,7 +332,9 @@ def _parse_properties(pom: ET.Element) -> List[RawProperty]:
         if prop_num is None:
             continue
 
-        prop_name, method_name, reg_num, group_name = _extract_property_method_id(prop)
+        prop_name, method_name, method_enum, reg_num, group_name = (
+            _extract_property_method_id(prop)
+        )
         phase = _text(prop.find(f"{_t('PropPhaseID')}/{_t('ePropPhase')}"))
 
         result.append(
@@ -335,6 +342,7 @@ def _parse_properties(pom: ET.Element) -> List[RawProperty]:
                 prop_number=prop_num,
                 prop_name=prop_name or "unknown",
                 method_name=method_name,
+                method_enum=method_enum,
                 reg_num=reg_num,
                 group_name=group_name,
                 phase=phase,
@@ -364,14 +372,15 @@ def _parse_uncertainty_declarations(
 
 def _extract_property_method_id(
     prop: ET.Element,
-) -> tuple[Optional[str], Optional[str], Optional[int], Optional[str]]:
-    """Extract ePropName, sMethodName, RegNum and PropertyGroup tag."""
+) -> tuple[Optional[str], Optional[str], Optional[str], Optional[int], Optional[str]]:
+    """Extract ePropName, sMethodName, eMethodName, RegNum and PropertyGroup tag."""
     pmid = prop.find(_t("Property-MethodID"))
     if pmid is None:
-        return None, None, None, None
+        return None, None, None, None, None
 
     prop_name: Optional[str] = None
     method_name: Optional[str] = None
+    method_enum: Optional[str] = None
     group_name: Optional[str] = None
 
     pg = pmid.find(_t("PropertyGroup"))
@@ -384,9 +393,12 @@ def _extract_property_method_id(
             meth_el = group_child.find(_t("sMethodName"))
             if meth_el is not None:
                 method_name = _text(meth_el)
+            enum_el = group_child.find(_t("eMethodName"))
+            if enum_el is not None:
+                method_enum = _text(enum_el)
 
     reg_num = _int(pmid.find(f"{_t('RegNum')}/{_t('nOrgNum')}"))
-    return prop_name, method_name, reg_num, group_name
+    return prop_name, method_name, method_enum, reg_num, group_name
 
 
 def _parse_variables(pom: ET.Element) -> List[RawVariable]:

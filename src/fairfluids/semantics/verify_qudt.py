@@ -6,13 +6,14 @@ lands; it is CI-friendly (exit code 0 = all good, 1 = problems).
 Checks
 ------
 * every unit IRI the registry (:mod:`fairfluids.core.units`) hands out for
-  the SI reference units and for its hand-curated parts — the spelling
-  equivalences and the IRI overrides — is a ``qudt:Unit`` whose
-  ``qudt:ucumCode`` set contains the spelling the IRI was looked up by;
+  the SI reference units and its hand-curated parts (alias targets, parts of
+  composed units) is a live (not deprecated) QUDT unit, the generated table
+  agrees with it on factor and dimension, and one of its ``qudt:ucumCode``s
+  has the same normal form as the code it was looked up by;
 * every ``_QUANTITYKIND_LOCAL`` target is a real ``qudt:QuantityKind``.
 
-The QUDT Turtle files (~4 MB) are downloaded once and cached under
-``semantics/.qudt_cache/``. Use ``--vocab-dir DIR`` to point at a local copy
+The QUDT Turtle files (~6 MB) of the release pinned in :data:`QUDT_VERSION`
+are downloaded once and cached under ``semantics/.qudt_cache/<version>/``. Use ``--vocab-dir DIR`` to point at a local copy
 (offline / air-gapped CI) — DIR must contain ``unit.ttl`` and
 ``quantitykind.ttl``.
 
@@ -30,9 +31,10 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from rdflib import RDF, Graph, URIRef
+from rdflib import RDF, Graph, Literal, URIRef
 
 from fairfluids.core import units as _units
+from fairfluids.core.lib import QuantityKind
 
 from . import qudt
 
@@ -41,14 +43,22 @@ UNIT_NS = "http://qudt.org/vocab/unit/"
 QK_NS = "http://qudt.org/vocab/quantitykind/"
 
 _UCUM_CODE = URIRef(QUDT + "ucumCode")
+_MULT = URIRef(QUDT + "conversionMultiplier")
+_DIMV = URIRef(QUDT + "hasDimensionVector")
+_DEPRECATED = URIRef(QUDT + "deprecated")
 _UNIT_CLS = URIRef(QUDT + "Unit")
 _QK_CLS = URIRef(QUDT + "QuantityKind")
 
+# The one QUDT release this package is generated from and verified against.
+# gen_units records it in qudt_units.json's "_source"; bump it, regenerate,
+# re-verify and review the table diff together.
+QUDT_VERSION = "3.5.3"
+
 VOCAB_URLS = {
-    "unit.ttl": "https://qudt.org/2.1/vocab/unit.ttl",
-    "quantitykind.ttl": "https://qudt.org/2.1/vocab/quantitykind.ttl",
+    name: f"https://qudt.org/{QUDT_VERSION}/vocab/{name}"
+    for name in ("unit.ttl", "quantitykind.ttl")
 }
-_CACHE_DIR = Path(__file__).resolve().parent / ".qudt_cache"
+_CACHE_DIR = Path(__file__).resolve().parent / ".qudt_cache" / QUDT_VERSION
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +74,7 @@ def _ensure_vocab(vocab_dir: Path | None, refresh: bool) -> Path:
                 sys.exit(f"error: {vocab_dir / name} not found (offline mode)")
         return vocab_dir
 
-    _CACHE_DIR.mkdir(exist_ok=True)
+    _CACHE_DIR.mkdir(parents=True, exist_ok=True)
     for name, url in VOCAB_URLS.items():
         dest = _CACHE_DIR / name
         if refresh or not dest.exists() or dest.stat().st_size < 10_000:
@@ -83,8 +93,11 @@ def _load(path: Path) -> Graph:
 
 
 def _curated_units() -> dict[str, str]:
-    """UCUM code -> local name, for the units the registry curates by hand."""
-    codes = set(_units.SI_UNIT.values()) | set(_units.SPELLINGS) | set(_units._IRI_OVERRIDES)
+    """UCUM code -> local name, for every unit the registry names by hand: the
+    SI reference units, the alias targets and the parts of composed units."""
+    codes = set(_units.SI_UNIT.values()) | set(_units.ALIASES.values())
+    for parts in _units.COMPOSED.values():
+        codes |= set(parts)
     out: dict[str, str] = {}
     for code in codes:
         curie = _units.qudt_iri(code)
@@ -94,17 +107,29 @@ def _curated_units() -> dict[str, str]:
 
 
 def check_units(graph: Graph) -> list[str]:
+    """Each curated unit is a live QUDT individual, the generated table agrees
+    with the vocabulary on factor and dimension, and the code means what one
+    of the individual's ucumCodes means (same :func:`~core.units.ucum_key`)."""
     problems: list[str] = []
     for ucum, local in sorted(_curated_units().items()):
         iri = URIRef(UNIT_NS + local)
         if not any(graph.triples((iri, None, None))):
             problems.append(f"unit  {ucum!r:14} -> unit:{local}: IRI absent in QUDT")
             continue
-        if ucum in _units._IRI_OVERRIDES:
-            continue  # a deliberate choice of individual, not a ucumCode lookup
-        spelling = _units.SPELLINGS.get(ucum, ucum)
+        if (iri, _DEPRECATED, Literal(True)) in graph:
+            problems.append(f"unit  {ucum!r:14} -> unit:{local}: deprecated in QUDT")
+        unit = _units.resolve(ucum)
+        mult = next((float(o) for o in graph.objects(iri, _MULT)), None)
+        dims = {str(o).rsplit("/", 1)[-1] for o in graph.objects(iri, _DIMV)}
+        if mult is None or abs(mult - unit.m) > 1e-12 * abs(mult) or unit.d not in dims:
+            problems.append(
+                f"unit  {ucum!r:14} -> unit:{local}: table m={unit.m} d={unit.d} "
+                f"!= QUDT m={mult} d={sorted(dims)} (regenerate qudt_units.json)"
+            )
         codes = {str(o) for o in graph.objects(iri, _UCUM_CODE)}
-        if codes and spelling not in codes:
+        if not codes:
+            continue  # unit:UNITLESS for "1": bound by gen_units, no ucumCode
+        if _units.ucum_key(ucum) not in {_units.ucum_key(c) for c in codes}:
             problems.append(
                 f"unit  {ucum!r:14} -> unit:{local}: ucumCode mismatch (QUDT {sorted(codes)})"
             )
@@ -117,6 +142,17 @@ def check_quantitykinds(graph: Graph) -> list[str]:
         iri = URIRef(QK_NS + local)
         if (iri, RDF.type, _QK_CLS) not in graph:
             problems.append(f"qkind {name:28} -> quantitykind:{local}: not a QUDT QuantityKind")
+            continue
+        if (iri, _DEPRECATED, Literal(True)) in graph:
+            problems.append(f"qkind {name:28} -> quantitykind:{local}: deprecated in QUDT")
+        # The QUDT kind must have the dimension FAIRFluids gives the quantity.
+        ours = _units.dimension(_units.SI_UNIT[QuantityKind[name].value])
+        theirs = {str(o).rsplit("/", 1)[-1] for o in graph.objects(iri, _DIMV)}
+        if theirs and ours not in theirs:
+            problems.append(
+                f"qkind {name:28} -> quantitykind:{local}: dimension {sorted(theirs)} "
+                f"!= SI_UNIT's {ours}"
+            )
     return problems
 
 
@@ -149,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     n_qk = len(qudt._QUANTITYKIND_LOCAL)
     print(f"\nUNITS       : {n_units - len(unit_problems)}/{n_units} verified")
     print(f"QUANTITYKINDS: {n_qk - len(qk_problems)}/{n_qk} verified")
+    print(f"QUDT release : {QUDT_VERSION}")
 
     approx = sorted(qudt.APPROXIMATE)
     if approx:

@@ -196,10 +196,10 @@ class FAIRFluidsDocument(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "documentID": {
@@ -655,10 +655,10 @@ class Citation(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "doi": "schema:identifier",
@@ -851,10 +851,10 @@ class Author(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "givenName": "schema:givenName",
@@ -1021,10 +1021,10 @@ class Compound(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
@@ -1145,10 +1145,10 @@ class System(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "systemID": {
@@ -1298,10 +1298,10 @@ class Component(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
@@ -1425,10 +1425,10 @@ class StateSpace(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "stateSpaceID": {
@@ -1750,10 +1750,10 @@ class Dimension(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
@@ -1921,10 +1921,10 @@ class Domain(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -2040,10 +2040,10 @@ class ReferenceState(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -2149,10 +2149,10 @@ class MolarBasis(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -2288,10 +2288,10 @@ class MolarBasisConstituent(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
@@ -2453,10 +2453,10 @@ class DataSet(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "datasetID": {
@@ -2776,10 +2776,10 @@ class Series(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "seriesID": {
@@ -3074,10 +3074,10 @@ class Condition(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "conditionID": {
@@ -3236,10 +3236,10 @@ class Composition(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compositionID": {
@@ -3433,10 +3433,10 @@ class CompositionEntry(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
@@ -3611,10 +3611,10 @@ class DataPoint(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "datapointID": {
@@ -3837,10 +3837,10 @@ class DimensionValue(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
@@ -3981,10 +3981,10 @@ class Method(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "methodID": {
@@ -4185,10 +4185,10 @@ class Derivation(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "derivationID": {
@@ -4430,10 +4430,10 @@ class KeyValue(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -4544,10 +4544,10 @@ class ExternalReference(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "referenceID": {
@@ -4697,10 +4697,10 @@ class Preparation(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -4912,10 +4912,10 @@ class ComponentPurity(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
@@ -5058,10 +5058,10 @@ class SampleStorage(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -5172,10 +5172,10 @@ class UnitDefinition(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "ucumCode": "qudt:ucumCode",
@@ -5324,10 +5324,10 @@ class BaseUnit(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -5481,10 +5481,10 @@ class Uncertainty(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -5625,10 +5625,10 @@ class UncertaintyComponent(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }
@@ -5851,10 +5851,10 @@ class FittedModel(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "modelID": {
@@ -6234,10 +6234,10 @@ class ModelVariable(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
@@ -6383,10 +6383,10 @@ class FittedParameter(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
             "quantity": "qudt:hasQuantityKind",
@@ -6535,10 +6535,10 @@ class Curation(BaseModel):
     ld_context: dict[str, str | dict] = Field(
         serialization_alias="@context",
         default_factory = lambda: {
-            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids",
-            "qudt": "http://qudt.org/schema/qudt/",
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
             "prov": "http://www.w3.org/ns/prov#",
+            "qudt": "http://qudt.org/schema/qudt/",
             "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
         }

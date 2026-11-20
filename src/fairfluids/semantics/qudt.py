@@ -2,25 +2,26 @@
 QUDT crosswalk for FAIRFluids (v3.3) documents.
 
 Turns the schema's ``QuantityKind`` enum values and ``UnitDefinition.ucumCode``
-strings into resolvable QUDT IRIs, packaged as a JSON-LD ``@context`` you can
-hoist to a document's root. After applying it, a plain value like ``"density"``
-expands (via ``@type: @vocab``) to ``http://qudt.org/vocab/quantitykind/Density``
-and ``ucumCode`` is typed as the QUDT ``ucumCode`` property.
+strings into resolvable QUDT IRIs (QUDT release pinned in
+``verify_qudt.QUDT_VERSION``). The FAIRFluids value is never *replaced* by the
+QUDT IRI — ``"excess_molar_enthalpy"`` and ``"molar_enthalpy_of_solution"``
+share the QUDT kind ``MolarEnergy`` — so RDF carries both:
+``fairfluids:quantity "density"`` and ``qudt:hasQuantityKind quantitykind:Density``.
 
 Two ways to use it, mirroring the two binding points:
 
-* **At runtime** (no schema regeneration): :func:`apply` merges the QUDT context
-  into a document's root ``@context`` and optionally stamps QUDT unit / PubChem
-  compound ``@id``s onto the nodes.
+* **At runtime** (no schema regeneration): :func:`apply` returns the document
+  as lossless JSON-LD (:mod:`fairfluids.export.rdf`).
 * **At the source** (md-models): the same prefixes + attribute ``Term:``
   annotations live in ``specifications/model3.3.md`` so md-models bakes them into
   the generated ``@context``. The *per-value* crosswalk below (``density`` ->
   QUDT ``Density``) is value-level and stays here, because md-models term
   annotations bind *properties*, not individual enum values.
 
-⚠️ The QUDT local names are curated by hand and marked ``# approx`` where the
-closest QUDT concept is broader/uncertain. Validate against the QUDT release you
-target before publishing; entries you don't trust can simply be deleted.
+The QUDT local names are curated by hand; :data:`APPROXIMATE` lists the kinds
+mapped to a broader QUDT concept and what that loses, :data:`UNMAPPED` the ones
+QUDT has nothing for and why. ``verify_qudt`` checks every mapping against the
+pinned release (live, same dimension as ``core.units.SI_UNIT``).
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ _QUANTITYKIND_LOCAL: dict[str, str] = {
     "TEMPERATURE": "ThermodynamicTemperature",
     "PRESSURE": "Pressure",
     "PARTIAL_PRESSURE": "PartialPressure",
-    "VAPOR_PRESSURE": "VaporPressure",
+    "VAPOR_PRESSURE": "VapourPressure",  # 3.2.0 renamed VaporPressure (deprecated)
     # Composition
     "MOLE_FRACTION": "AmountOfSubstanceFraction",
     "MASS_FRACTION": "MassFraction",
@@ -61,43 +62,148 @@ _QUANTITYKIND_LOCAL: dict[str, str] = {
     "MOLAR_CONCENTRATION": "AmountOfSubstanceConcentration",
     "MOLARITY": "AmountOfSubstanceConcentration",
     "MASS_CONCENTRATION": "MassConcentration",
+    "WATER_CONTENT_MASS": "MassFractionOfWater",  # ISO 80000-9 w(H2O)
     # Volumetric
     "DENSITY": "Density",
+    "AMOUNT_DENSITY": "AmountOfSubstancePerVolume",  # "molar density" of the fluid
     "MOLAR_VOLUME": "MolarVolume",
     "SPECIFIC_VOLUME": "SpecificVolume",
     "ISOTHERMAL_COMPRESSIBILITY": "IsothermalCompressibility",
+    "ISOBARIC_EXPANSION_COEFFICIENT": "CubicExpansionCoefficient",  # alpha_V = (1/V) dV/dT
+    "THERMAL_PRESSURE_COEFFICIENT": "PressureCoefficient",  # beta = (dp/dT)_V
+    "COMPRESSIBILITY_FACTOR": "CompressibilityFactor",  # Z
     # Transport
     "VISCOSITY": "DynamicViscosity",
     "KINEMATIC_VISCOSITY": "KinematicViscosity",
     "THERMAL_CONDUCTIVITY": "ThermalConductivity",
-    "ELECTRICAL_CONDUCTIVITY": "Conductivity",       # approx
+    "THERMAL_DIFFUSIVITY": "ThermalDiffusivity",
+    # kappa of an electrolyte solution (IUPAC): what ILs, DES and salt
+    # solutions report. Conductivity was deprecated in 3.1.11; its successor
+    # ElectricConductivity is the general (solid-state) kind.
+    "ELECTRICAL_CONDUCTIVITY": "ElectrolyticConductivity",
+    "MOLAR_CONDUCTIVITY": "MolarConductivity",
     "DIFFUSION_COEFFICIENT": "DiffusionCoefficient",
     "SELF_DIFFUSION_COEFFICIENT": "DiffusionCoefficient",  # approx
     # Thermodynamic
     "MOLAR_ENTROPY": "MolarEntropy",
     "MOLAR_HEAT_CAPACITY": "MolarHeatCapacity",
     "SPECIFIC_HEAT_CAPACITY": "SpecificHeatCapacity",
-    "MOLAR_ENTHALPY": "MolarEnergy",                 # approx (molar enthalpy = J/mol)
+    "VOLUMETRIC_HEAT_CAPACITY": "VolumetricHeatCapacity",
     "ACTIVITY_COEFFICIENT": "ActivityCoefficient",
-    # Phase-transition temperatures  (eutectic_temperature has no QUDT term)
+    "OSMOTIC_COEFFICIENT": "OsmoticCoefficient",  # ISO 80000-9 phi
+    # Henry and equilibrium constants (one QuantityKind per scale)
+    "HENRY_CONSTANT_CONCENTRATION": "HenrysLawVolatilityConstant",  # p/c, Pa.m3/mol
+    "EQUILIBRIUM_CONSTANT_PARTIAL_PRESSURE": "EquilibriumConstantBasedOnPressure",  # Kp = prod p_B^nu_B
+    "THERMODYNAMIC_EQUILIBRIUM_CONSTANT": "EquilibriumConstant",
+    # Phase-transition temperatures
     "BOILING_POINT": "BoilingPoint",
     "MELTING_POINT": "MeltingPoint",
-    # Interfacial / optical / acoustic
+    # Interfacial / optical / acoustic / spectroscopic
     "SURFACE_TENSION": "SurfaceTension",
     "INTERFACIAL_TENSION": "SurfaceTension",         # approx
     "REFRACTIVE_INDEX": "RefractiveIndex",
     "RELATIVE_PERMITTIVITY": "PermittivityRatio",
     "SPEED_OF_SOUND": "SpeedOfSound",
+    "FREQUENCY": "Frequency",
+    "WAVELENGTH": "Wavelength",
+    # Superclass only (see APPROXIMATE for what each loses). QUDT has no
+    # molar-enthalpy kind; MolarEnergy is its J/mol class (defined as U/n, but
+    # ChemicalPotential sits under it too). Decided by the user 2026-11-20:
+    # a superclass at the level of the unit dimension is acceptable.
+    "MOLAR_ENTHALPY": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_TRANSITION": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_SOLUTION": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_VAPORIZATION": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_MIXING": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_DILUTION": "MolarEnergy",
+    "MOLAR_ENTHALPY_OF_REACTION": "MolarEnergy",
+    "EXCESS_MOLAR_ENTHALPY": "MolarEnergy",
+    "PARTIAL_MOLAR_ENTHALPY": "MolarEnergy",
+    "APPARENT_MOLAR_ENTHALPY": "MolarEnergy",
+    "MOLAR_GIBBS_ENERGY": "MolarEnergy",
+    "EXCESS_MOLAR_GIBBS_ENERGY": "MolarEnergy",
+    "MOLAR_GIBBS_ENERGY_OF_REACTION": "MolarEnergy",
+    "ET30": "MolarEnergy",
+    "MOLAR_INTERNAL_ENERGY_OF_REACTION": "MolarInternalEnergy",
+    "SPECIFIC_INTERNAL_ENERGY_OF_REACTION": "SpecificInternalEnergy",
+    "EXCESS_MOLAR_VOLUME": "MolarVolume",
+    "PARTIAL_MOLAR_VOLUME": "MolarVolume",
+    "APPARENT_MOLAR_VOLUME": "MolarVolume",
+    "EXCESS_MOLAR_HEAT_CAPACITY": "MolarHeatCapacity",
+    "APPARENT_MOLAR_HEAT_CAPACITY": "MolarHeatCapacity",
+    "MOLAR_ENTROPY_OF_REACTION": "MolarEntropy",
+    "EUTECTIC_TEMPERATURE": "Temperature",
+    "GLASS_TRANSITION_TEMPERATURE": "Temperature",
+    "EQUILIBRIUM_CONSTANT_MOLE_FRACTION": "EquilibriumConstant",
+    "WATER_CONTENT_MOLE": "AmountOfSubstanceFraction",
+    "SOLUTE_AMOUNT_PER_SOLUTION_MASS": "AmountOfSubstancePerMass",
 }
 
-# QuantityKinds whose QUDT target is broader/uncertain — surfaced for review.
-APPROXIMATE: frozenset[str] = frozenset(
-    {
-        "ELECTRICAL_CONDUCTIVITY",       # QUDT Conductivity (electric)
-        "SELF_DIFFUSION_COEFFICIENT",    # QUDT DiffusionCoefficient (generic)
-        "INTERFACIAL_TENSION",           # QUDT SurfaceTension
-    }
-)
+# QuantityKinds mapped to a broader QUDT kind -> what the QUDT IRI loses.
+# The JSON document keeps the FAIRFluids name; the QUDT IRI alone does not
+# say which narrower quantity was meant.
+APPROXIMATE: dict[str, str] = {
+    "SELF_DIFFUSION_COEFFICIENT": "self- vs. mutual diffusion",
+    "INTERFACIAL_TENSION": "liquid-liquid vs. liquid-vapour interface",
+    "MOLAR_ENTHALPY": "enthalpy (QUDT MolarEnergy is defined as U/n)",
+    "MOLAR_ENTHALPY_OF_TRANSITION": "enthalpy change of a phase transition",
+    "MOLAR_ENTHALPY_OF_SOLUTION": "enthalpy change on dissolution",
+    "MOLAR_ENTHALPY_OF_VAPORIZATION": "enthalpy change on vaporization",
+    "MOLAR_ENTHALPY_OF_MIXING": "enthalpy change on mixing",
+    "MOLAR_ENTHALPY_OF_DILUTION": "enthalpy change on dilution",
+    "MOLAR_ENTHALPY_OF_REACTION": "enthalpy change of a reaction",
+    "EXCESS_MOLAR_ENTHALPY": "excess over the ideal mixture; enthalpy",
+    "PARTIAL_MOLAR_ENTHALPY": "partial molar (per component); enthalpy",
+    "APPARENT_MOLAR_ENTHALPY": "apparent molar (per solute); enthalpy",
+    "MOLAR_GIBBS_ENERGY": "Gibbs energy (ChemicalPotential = G_m only for a pure substance)",
+    "EXCESS_MOLAR_GIBBS_ENERGY": "excess over the ideal mixture; Gibbs energy",
+    "MOLAR_GIBBS_ENERGY_OF_REACTION": "Gibbs energy change of a reaction",
+    "ET30": "empirical solvent-polarity scale (Reichardt ET(30))",
+    "MOLAR_INTERNAL_ENERGY_OF_REACTION": "change on reaction",
+    "SPECIFIC_INTERNAL_ENERGY_OF_REACTION": "change on reaction",
+    "EXCESS_MOLAR_VOLUME": "excess over the ideal mixture",
+    "PARTIAL_MOLAR_VOLUME": "partial molar (per component)",
+    "APPARENT_MOLAR_VOLUME": "apparent molar (per solute)",
+    "EXCESS_MOLAR_HEAT_CAPACITY": "excess over the ideal mixture",
+    "APPARENT_MOLAR_HEAT_CAPACITY": "apparent molar (per solute)",
+    "MOLAR_ENTROPY_OF_REACTION": "change on reaction",
+    "EUTECTIC_TEMPERATURE": "which temperature (eutectic point)",
+    "GLASS_TRANSITION_TEMPERATURE": "which temperature (glass transition)",
+    "EQUILIBRIUM_CONSTANT_MOLE_FRACTION": "the mole-fraction basis (Kx)",
+    "WATER_CONTENT_MOLE": "that the component is water",
+    "SOLUTE_AMOUNT_PER_SOLUTION_MASS": "per kg of solution (not of solvent)",
+}
+
+# QuantityKinds with no QUDT kind (3.5.3), each with the reason. No IRI is
+# invented for them; EXT002 reports them with this reason.
+UNMAPPED: dict[str, str] = {
+    "ACTIVITY": "QUDT Activity is radioactivity; AbsoluteActivity (lambda) is another quantity",
+    "WATER_ACTIVITY": "no relative-activity kind in QUDT (see ACTIVITY)",
+    "FUGACITY_COEFFICIENT": "QUDT has Fugacity (a pressure), no fugacity coefficient",
+    "HENRY_CONSTANT_MOLE_FRACTION": "pressure-dimensioned but not a pressure; only the p/c scale exists",
+    "HENRY_CONSTANT_MOLALITY": "only the p/c scale exists (HenrysLawVolatilityConstant)",
+    "OSTWALD_COEFFICIENT": "no gas-solubility coefficient kind",
+    "AMOUNT_RATIO_SOLUTE_SOLVENT": "no amount-ratio kind",
+    "MASS_RATIO_SOLUTE_SOLVENT": "QUDT MassRatio is the rocket mass ratio",
+    "MOLAR_ENTHALPY_FUNCTION": "{Hm(T)-Hm(0)}/T: J/(mol K) but neither entropy nor heat capacity",
+    "SECOND_VIRIAL_COEFFICIENT": "no virial-coefficient kind",
+    "THIRD_VIRIAL_COEFFICIENT": "no virial-coefficient kind",
+    "JOULE_THOMSON_COEFFICIENT": "QUDT ThomsonCoefficient is thermoelectric",
+    "PH": "unit:PH serves Acidity and Basicity; no pH kind (user decision 2026-11-20)",
+    "KAMLET_TAFT_ALPHA": "solvatochromic scale, not in QUDT",
+    "KAMLET_TAFT_BETA": "solvatochromic scale, not in QUDT",
+    "KAMLET_TAFT_PI_STAR": "solvatochromic scale, not in QUDT",
+    "SHEAR_RATE": "no shear-rate / velocity-gradient kind",
+}
+
+
+def unmapped_reason(quantity: str) -> Optional[str]:
+    """Why a QuantityKind value has no QUDT kind, or ``None``."""
+    for m in QuantityKind:
+        if m.value == quantity:
+            return UNMAPPED.get(m.name)
+    return None
+
 
 # ---------------------------------------------------------------------------
 # UCUM code -> QUDT unit: read from the one registry
@@ -142,16 +248,20 @@ def unit_iri(ucum_code: str, *, expanded: bool = False) -> Optional[str]:
 
 
 def context() -> dict[str, Any]:
-    """Return the QUDT ``@context`` fragment (prefixes + property + value terms).
+    """The ``@context`` entries that bind a document to QUDT without losing
+    its own terms: prefixes, ``quantity`` as the FAIRFluids value (a literal),
+    and ``qudtQuantityKind`` -> ``qudt:hasQuantityKind`` for the QUDT kind.
 
-    Merge this into a document's root ``@context``. ``quantity`` is declared as
-    ``@type: @vocab`` so its enum-value strings resolve through the value terms
-    below; ``ucumCode`` is typed as the QUDT ``ucumCode`` property.
+    Until 2026-11 ``quantity`` was declared ``@type: @vocab``, which *replaced*
+    the FAIRFluids value by its QUDT IRI on expansion: 26 kinds collapsed into
+    broader QUDT kinds and unmapped ones became relative IRIs. Use
+    :func:`apply` (or :mod:`fairfluids.export.rdf`) to get the full document.
     """
-    ctx: dict[str, Any] = dict(PREFIXES)
-    ctx["quantity"] = {"@id": "qudt:hasQuantityKind", "@type": "@vocab"}
+    from fairfluids.export.rdf import _CONTEXT, NAMESPACE
+
+    ctx: dict[str, Any] = {"fairfluids": NAMESPACE, **PREFIXES}
+    ctx.update(_CONTEXT)
     ctx["ucumCode"] = {"@id": "qudt:ucumCode"}
-    ctx.update(QUANTITY_TERMS)
     return ctx
 
 
@@ -192,60 +302,17 @@ def _hoist_context(doc: dict) -> dict:
     return out
 
 
-def annotate_units(doc: dict) -> dict:
-    """Stamp ``@id`` = QUDT unit IRI onto every UnitDefinition with a known UCUM code."""
+def apply(doc: Any, *, base: Optional[str] = None) -> dict:
+    """Return *doc* as self-contained, lossless JSON-LD bound to QUDT.
 
-    def _walk(o: Any) -> None:
-        if isinstance(o, dict):
-            code = o.get("ucumCode")
-            if isinstance(code, str) and unit_iri(code):
-                o["@id"] = unit_iri(code, expanded=True)
-            for k, v in o.items():
-                if k != "@context":  # don't descend into the context block
-                    _walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                _walk(v)
-
-    _walk(doc)
-    return doc
-
-
-def annotate_compounds(doc: dict) -> dict:
-    """Stamp ``@id`` = PubChem compound IRI onto Compounds carrying a ``pubChemID``."""
-    for comp in doc.get("compound", []):
-        cid = comp.get("pubChemID")
-        if cid:
-            comp["@id"] = f"https://pubchem.ncbi.nlm.nih.gov/compound/{cid}"
-    return doc
-
-
-def apply(
-    doc: dict,
-    *,
-    hoist: bool = True,
-    annotate_unit_ids: bool = True,
-    annotate_compound_ids: bool = True,
-) -> dict:
-    """Return a copy of *doc* bound to QUDT.
-
-    Args:
-        hoist: collapse the repeated per-node ``@context`` into one root context
-            first (recommended — also removes the JSON-LD size overhead).
-        annotate_unit_ids: give each UnitDefinition a QUDT unit ``@id``.
-        annotate_compound_ids: give each Compound a PubChem ``@id``.
+    One root ``@context``; every attribute has an IRI; the FAIRFluids
+    QuantityKind is kept next to its QUDT kind; units and compounds link to
+    QUDT and PubChem without giving up their own IRIs. See
+    :func:`fairfluids.export.rdf.to_jsonld`, which this calls.
     """
-    out = _hoist_context(doc) if hoist else deepcopy(doc)
-    root_ctx = out.get("@context")
-    root_ctx = dict(root_ctx) if isinstance(root_ctx, dict) else {}
-    root_ctx.update(context())
-    out["@context"] = root_ctx
+    from fairfluids.export.rdf import to_jsonld
 
-    if annotate_unit_ids:
-        annotate_units(out)
-    if annotate_compound_ids:
-        annotate_compounds(out)
-    return out
+    return to_jsonld(doc, base=base)
 
 
 def coverage(doc: dict) -> dict[str, Any]:
@@ -279,11 +346,11 @@ __all__ = [
     "PREFIXES",
     "QUANTITY_TERMS",
     "APPROXIMATE",
+    "UNMAPPED",
+    "unmapped_reason",
     "quantity_iri",
     "unit_iri",
     "context",
     "apply",
-    "annotate_units",
-    "annotate_compounds",
     "coverage",
 ]
