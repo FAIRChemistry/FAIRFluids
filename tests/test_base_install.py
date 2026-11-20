@@ -17,7 +17,7 @@ from fixtures_thermoml import Dataset, Term, write_thermoml
 
 _ALL_EXTRAS = frozenset(
     {"scipy", "sympy", "matplotlib", "rdflib", "jax", "numpyro", "arviz",
-     "openpyxl", "yaml", "mcp", "requests"}
+     "openpyxl", "yaml", "mcp", "requests", "lxml"}
 )
 _BAYESIAN_EXTRAS = frozenset({"jax", "numpyro", "arviz"})
 
@@ -132,3 +132,26 @@ def test_the_old_import_path_is_the_core_module():
     from fairfluids.core import composition as new
 
     assert old is new
+
+
+def test_thermoml_export_needs_no_optional_extras(tmp_path):
+    """The ThermoML exporter is standard library only; lxml only validates."""
+    path = tmp_path / "x.xml"
+    write_thermoml(
+        path,
+        compounds=[(1, "water", "H2O")],
+        datasets=[Dataset(components=[1], variables=[Term("Temperature, K")],
+                          rows=[([298.15], 997.05)])],
+    )
+    res = _run_bare(
+        f"""
+        from fairfluids.ingest.thermoml import ingest_thermoml
+        from fairfluids.export.thermoml import to_thermoml
+        doc, _ = ingest_thermoml({str(path)!r}, validate=False)
+        xml, report = to_thermoml(doc)
+        assert b"<nPropValue>997.05</nPropValue>" in xml, xml
+        print("ok")
+        """
+    )
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "ok"

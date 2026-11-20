@@ -5,6 +5,7 @@ One entry point over the pipeline stages::
     fairfluids ingest thermoml paper.xml -o doc.json
     fairfluids validate doc.json --format text
     fairfluids export rocrate doc.json -o doc.eln
+    fairfluids export thermoml doc.json -o doc.xml --validate
     fairfluids info doc.json
     fairfluids graph load doc.json --include-unreviewed
 
@@ -208,6 +209,19 @@ def _cmd_export_rocrate(args: argparse.Namespace) -> int:
     return rocrate_main(argv)
 
 
+def _cmd_export_thermoml(args: argparse.Namespace) -> int:
+    from fairfluids.export.thermoml import main as thermoml_main
+
+    argv = [str(args.input), "-o", str(args.out)]
+    if args.validate:
+        argv.append("--validate")
+    if args.xsd:
+        argv += ["--xsd", str(args.xsd)]
+    if args.report:
+        argv.append("--report")
+    return thermoml_main(argv)
+
+
 # ---------------------------------------------------------------------------
 # info
 # ---------------------------------------------------------------------------
@@ -355,6 +369,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--source", type=Path, action="append", default=[], help="source file to attach (repeatable)"
     )
     rocrate.set_defaults(func=_cmd_export_rocrate)
+    tml = exp_sub.add_parser("thermoml", help="FAIRFluids JSON → ThermoML 4.0 XML")
+    tml.add_argument("input", type=Path, help="FAIRFluids document JSON")
+    tml.add_argument("-o", "--out", type=Path, required=True, help="output .xml path")
+    tml.add_argument(
+        "--validate", action="store_true",
+        help="validate against the ThermoML XSD ($FAIRFLUIDS_THERMOML_XSD or --xsd)",
+    )
+    tml.add_argument("--xsd", type=Path, default=None, help="path to ThermoML.xsd")
+    tml.add_argument("--report", action="store_true", help="print the export report (JSON)")
+    tml.set_defaults(func=_cmd_export_thermoml)
 
     # --- template ---
     tpl = sub.add_parser(
