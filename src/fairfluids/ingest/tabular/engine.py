@@ -409,14 +409,21 @@ def _sample_composition(
     content). Absence encodes zero (design principle 5). Fractions without a
     ratio must close to 1; with one, the ratio states the rest — nothing is
     inferred either way.
+
+    Molalities — columns, a fixed `composition:` of type molality, or a
+    molality held in `constants` — join them as amounts per kg of solvent
+    (:func:`_molal_composition`).
     """
     mm = molar_masses or {}
     shares = _fixed_shares(spec) or _column_shares(row, comp_cols, row_no=row_no, stated=stated)
     group = _ratio_group(row, ratio_cols, spec, row_no=row_no)
     if shares is not None and not shares.terms:
         shares = None  # every fraction blank or zero: nothing stated
+    molal = _constant_molalities(spec)
     if shares is not None and shares.kind == MOLALITY:
-        return _molal_composition(shares, group, spec, mm)
+        molal, shares = _joined(shares, molal), None
+    if molal is not None:
+        return _molal_composition(molal, group, shares, spec, mm, tolerance=tolerance)
     if group is None:
         if shares is None:
             return None
@@ -434,20 +441,32 @@ def _sample_composition(
 
 
 def _molal_composition(
-    shares: _Shares,
+    molal: _Shares,
     group: Optional[tuple[dict[str, float], dict[str, float], str]],
+    fractions: Optional[_Shares],
     spec: Any,
     molar_masses: dict[str, Optional[float]],
+    *,
+    tolerance: float,
 ) -> Optional[Composition]:
     """Molalities: amounts per kg of solvent, so the solvent must be known.
 
-    Next to a ratio the ratio's compounds are the solvent (a salt in a
-    eutectic solvent); otherwise :func:`_solvent_of` names it. Converting
-    needs the solvent's molar mass, never a density.
+    The solvent is, in this order: the compounds of a ratio (a salt in a
+    eutectic solvent); the compounds of fractions that close to 1 without the
+    molality's compounds — they can only be the solvent's composition, salt
+    free (NaCl in water + ethanol at x'_ethanol = 0.3); else the one compound
+    :func:`_solvent_of` names. Converting needs the solvent's molar mass,
+    never a density.
     """
+    stated = {t.compound for t in molal.terms}
+    if group is not None and fractions is not None:
+        raise TabularIngestError(
+            f"{molal.where}: next to a molality, a ratio and fractions both describe "
+            "the solvent, and the mapping does not say how they combine"
+        )
     if group is not None:
         y, parts, where = group
-        both = sorted(set(y) & {t.compound for t in shares.terms})
+        both = sorted(set(y) & stated)
         if both:
             raise TabularIngestError(
                 f"{where}: {both} is in the ratio and also given a molality. Next to "
@@ -457,15 +476,81 @@ def _molal_composition(
         members = tuple(c for c, v in y.items() if v > 0)
         terms = [
             Term(c, y[c], CompositionType.MOLE_FRACTION.value, Scope.SOLVENT) for c in members
-        ] + shares.terms
+        ] + molal.terms
         return _resolved(
-            terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of,
+            terms, molar_masses, where=where, uncertainty_of=molal.uncertainty_of,
             solvent=members, ratio_parts=parts,
         )
+    if fractions is not None:
+        both = sorted({t.compound for t in fractions.terms} & stated)
+        if both:
+            raise TabularIngestError(
+                f"{fractions.where}: {both} is given a fraction and a molality. Next "
+                "to a molality the fractions are the solvent's composition, and a "
+                "molality is an amount per kg of the other compounds"
+            )
+        _check_closure(fractions.values, tolerance, where=fractions.where)
+        members = tuple(t.compound for t in fractions.terms)
+        named = _fraction_compounds(spec)
+        if spec.solvent and set(spec.solvent) != named:
+            raise TabularIngestError(
+                f"{fractions.where}: `solvent` {spec.solvent} differs from the compounds "
+                f"the fractions are given for {sorted(named)}; next to a molality the "
+                "fractions are the solvent's composition, so give one or make them agree"
+            )
+        terms = [
+            Term(t.compound, t.value, t.kind, Scope.SOLVENT) for t in fractions.terms
+        ] + molal.terms
+        return _resolved(
+            terms, molar_masses, where=f"{fractions.where} with molalities",
+            uncertainty_of={**fractions.uncertainty_of, **molal.uncertainty_of},
+            solvent=members,
+        )
     return _resolved(
-        shares.terms, molar_masses, where=shares.where,
-        uncertainty_of=shares.uncertainty_of, solvent=_solvent_of(spec, shares),
+        molal.terms, molar_masses, where=molal.where,
+        uncertainty_of=molal.uncertainty_of, solvent=_solvent_of(spec, molal),
     )
+
+
+def _constant_molalities(spec: Any) -> Optional[_Shares]:
+    """Molalities held in `constants` — a composition like any other."""
+    held = [c for c in spec.constants if c.quantity == MOLALITY]
+    if not held:
+        return None
+    shares = _Shares(where="`constants` molalities", kind=MOLALITY)
+    for c in held:
+        shares.terms.append(_molality_term(c.compound, c.value, c.unit))
+        shares.values.append(c.value)
+        shares.uncertainty_of[c.compound] = (
+            _stated_uncertainty(c.uncertainty) if c.uncertainty else None
+        )
+    return shares
+
+
+def _joined(a: _Shares, b: Optional[_Shares]) -> _Shares:
+    """Molalities from two places (a column and a constant) for one sample."""
+    if b is None:
+        return a
+    twice = sorted({t.compound for t in a.terms} & {t.compound for t in b.terms})
+    if twice:
+        raise TabularIngestError(f"{a.where}: {twice} is given a molality twice")
+    return _Shares(
+        where=a.where,
+        kind=MOLALITY,
+        terms=a.terms + b.terms,
+        values=a.values + b.values,
+        uncertainty_of={**a.uncertainty_of, **b.uncertainty_of},
+    )
+
+
+def _fraction_compounds(spec: Any) -> set[str]:
+    """The compounds the mapping gives a fraction for, in any row."""
+    named = {
+        s.compound for s in spec.composition_columns.values() if s.quantity != MOLALITY
+    }
+    if spec.composition is not None and spec.composition.type != MOLALITY:
+        named |= set(spec.composition.entry)
+    return named
 
 
 def _solvent_of(spec: Any, shares: _Shares) -> tuple[str, ...]:
@@ -482,6 +567,7 @@ def _solvent_of(spec: Any, shares: _Shares) -> tuple[str, ...]:
     stated = {s.compound for s in spec.composition_columns.values()}
     if spec.composition is not None:
         stated |= set(spec.composition.entry)
+    stated |= {c.compound for c in spec.constants if c.quantity == MOLALITY}
     candidates = [c for c in spec.compounds if c not in stated]
     if len(candidates) == 1:
         return (candidates[0],)
@@ -829,7 +915,14 @@ def build_document(
     # -- constants become fixed conditions, shared by every series --------
     const_dims: list[Dimension] = []
     const_conditions: list[Condition] = []
-    for i, c in enumerate(spec.constants):
+    # A molality held for the whole table is part of each sample's composition
+    # and is resolved with it (`_constant_molalities`) — except in a titration,
+    # whose composition is an axis: there it stays a fixed condition.
+    held = [
+        c for c in spec.constants
+        if c.quantity != MOLALITY or spec.series.in_situ
+    ]
+    for i, c in enumerate(held):
         d = Dimension(
             dimensionID=_dimension_id(
                 ColumnSpec(role="input", quantity=c.quantity, unit=c.unit, compound=c.compound),

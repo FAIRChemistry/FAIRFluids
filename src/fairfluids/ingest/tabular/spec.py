@@ -600,16 +600,32 @@ class TableSpec(BaseModel):
                     "(`series.in_situ`)."
                 )
         molal_fixed = self.composition is not None and self.composition.type == MOLALITY
+        # A molality held for the whole table is a composition too: it is
+        # resolved with the rest into mole fractions (except in a titration,
+        # where it stays a fixed condition next to the composition axis).
+        molal_constants = [c for c in self.constants if c.quantity == MOLALITY]
+        for c in molal_constants:
+            if not c.compound:
+                raise ValueError(
+                    "a molality constant needs its `compound`: it is the amount of "
+                    "that compound per kg of solvent"
+                )
+            _check_molality_unit(c.unit, where=f"constant molality of {c.compound!r}")
         unknown = sorted(set(self.solvent) - set(self.compounds))
         if unknown:
             raise ValueError(f"`solvent` names undeclared compound(s) {unknown}")
-        if self.solvent and not (molal_cols or molal_fixed):
+        if self.solvent and not (molal_cols or molal_fixed or molal_constants):
             raise ValueError(
                 "`solvent` is read for molalities only, and the mapping states none"
             )
         stated = {s.compound for s in molal_cols.values()}
         if molal_fixed:
             stated |= set(self.composition.entry)  # type: ignore[union-attr]
+        twice = sorted(stated & {c.compound for c in molal_constants})
+        if twice:
+            raise ValueError(f"{twice} is given a molality twice (a constant and a column "
+                             "or the fixed `composition:`)")
+        stated |= {c.compound for c in molal_constants}  # type: ignore[misc]
         both = sorted(stated & set(self.solvent))
         if both:
             raise ValueError(
@@ -617,6 +633,13 @@ class TableSpec(BaseModel):
                 "is an amount per kg of the *other* compounds"
             )
         for col, s in self.ratio_columns.items():
+            in_ratio = sorted(stated & set(s.components or []))
+            if in_ratio:
+                raise ValueError(
+                    f"{in_ratio} is in the ratio {col!r} and also given a molality. "
+                    "Next to a molality the ratio describes the solvent, and a "
+                    "molality is an amount per kg of the other compounds"
+                )
             if self.solvent and s.components and set(self.solvent) != set(s.components):
                 raise ValueError(
                     f"`solvent` {self.solvent} differs from the compounds of the ratio "

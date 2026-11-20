@@ -1387,6 +1387,136 @@ def test_a_solvent_without_a_molality_is_refused():
         load_spec(spec)
 
 
+# --- a molality held for the whole table is a composition too -----------------
+
+SALT_CONSTANT = {
+    "compounds": {
+        "water": {"molecularFormula": "H2O"},
+        "nacl": {"molecularFormula": "NaCl"},
+    },
+    "columns": {
+        "T [K]": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "rho": {"role": "output", "quantity": "density", "unit": "kg/m3"},
+    },
+    "constants": [
+        {"quantity": "molality", "value": 1.0, "unit": "mol/kg", "compound": "nacl"},
+    ],
+}
+
+
+def test_a_molality_constant_becomes_the_composition():
+    # Same arithmetic as the column: x_NaCl = 1/(1 + 1000/18.015) = 0.0176962.
+    # It is no longer a fixed condition with an axis of its own.
+    df = pd.DataFrame({"T [K]": [298.15, 308.15], "rho": [1036.0, 1032.0]})
+    doc = build_document(df, SALT_CONSTANT)
+    series = doc.dataset[0].series
+    assert len(series) == 1
+    comp = next(c.composition for c in series[0].condition if c.composition)
+    assert {e.compoundID: e.value for e in comp.entry}["nacl"] == pytest.approx(
+        0.0176962, abs=1e-7
+    )
+    assert not any(c.quantity == QuantityKind.MOLALITY for c in series[0].condition)
+    axes = [d.quantity for d in doc.stateSpace[0].inputDimension]
+    assert QuantityKind.MOLALITY not in axes
+    assert QuantityKind.MOLE_FRACTION in axes
+    assert validate(as_dict(doc)).ok()
+
+
+def test_a_molality_constant_next_to_salt_free_solvent_fractions():
+    # NaCl 0.5 mol/kg in water/ethanol given salt free, x' = 0.7/0.3: the
+    # fractions close to 1 without the salt, so they are the solvent.
+    # M_solv = 0.7·18.015 + 0.3·46.069 = 26.4312 g/mol, 1 kg = 37.83407 mol;
+    # x_NaCl = 0.5/38.33407 = 0.013043, x_w = 0.7·37.83407/38.33407 = 0.690870,
+    # x_et = 0.296087
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    spec["compounds"]["ethanol"] = {"molecularFormula": "C2H6O"}
+    spec["constants"][0]["value"] = 0.5
+    spec["columns"]["x_w"] = {"role": "composition", "quantity": "mole_fraction",
+                              "compound": "water"}
+    spec["columns"]["x_et"] = {"role": "composition", "quantity": "mole_fraction",
+                               "compound": "ethanol"}
+    df = pd.DataFrame({"T [K]": [298.15], "x_w": [0.7], "x_et": [0.3], "rho": [950.0]})
+    comp = next(
+        c.composition for c in build_document(df, spec).dataset[0].series[0].condition
+        if c.composition
+    )
+    assert {e.compoundID: e.value for e in comp.entry} == pytest.approx(
+        {"nacl": 0.013043, "water": 0.690870, "ethanol": 0.296087}, abs=1e-6
+    )
+    assert {e.compoundID: (e.sourceBasis, e.sourceValue) for e in comp.entry} == {
+        "nacl": ("molality", 0.5),
+        "water": ("solvent_mole_fraction", 0.7),
+        "ethanol": ("solvent_mole_fraction", 0.3),
+    }
+
+
+def test_solvent_fractions_next_to_a_molality_must_still_close():
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    spec["compounds"]["ethanol"] = {"molecularFormula": "C2H6O"}
+    spec["columns"]["x_w"] = {"role": "composition", "quantity": "mole_fraction",
+                              "compound": "water"}
+    spec["columns"]["x_et"] = {"role": "composition", "quantity": "mole_fraction",
+                               "compound": "ethanol"}
+    df = pd.DataFrame({"T [K]": [298.15], "x_w": [0.6], "x_et": [0.3], "rho": [950.0]})
+    with pytest.raises(TabularIngestError, match="not 1"):
+        build_document(df, spec)
+
+
+def test_a_molality_constant_joins_a_molality_column():
+    # per kg water: 55.5093 + 0.5 NaCl + 0.1 KCl = 56.1093 mol;
+    # x_NaCl = 0.0089112, x_KCl = 0.0017822
+    spec = json.loads(json.dumps(SALT_WATER))
+    spec["compounds"]["kcl"] = {"molecularFormula": "KCl"}
+    spec["constants"] = [
+        {"quantity": "molality", "value": 0.1, "unit": "mol/kg", "compound": "kcl"},
+    ]
+    spec["solvent"] = ["water"]
+    doc = build_document(pd.DataFrame({"m_nacl": [0.5], "rho": [1020.0]}), spec)
+    comp = _comps_by_output(doc)[1020.0]
+    assert {e.compoundID: e.value for e in comp.entry} == pytest.approx(
+        {"nacl": 0.0089112, "kcl": 0.0017822, "water": 1 - 0.0089112 - 0.0017822}, abs=1e-7
+    )
+
+
+def test_a_molality_given_as_a_constant_and_a_column_is_refused():
+    spec = json.loads(json.dumps(SALT_WATER))
+    spec["constants"] = [
+        {"quantity": "molality", "value": 0.1, "unit": "mol/kg", "compound": "nacl"},
+    ]
+    with pytest.raises(ValueError, match="molality twice"):
+        load_spec(spec)
+
+
+def test_a_molality_constant_needs_its_compound_and_a_per_kg_unit():
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    del spec["constants"][0]["compound"]
+    with pytest.raises(ValueError, match="needs its `compound`"):
+        load_spec(spec)
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    spec["constants"][0]["unit"] = "mol/L"
+    with pytest.raises(ValueError, match="per kg of solvent"):
+        load_spec(spec)
+
+
+def test_a_molality_constant_uncertainty_is_not_passed_to_the_mole_fraction():
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    spec["constants"][0]["uncertainty"] = {"value": 0.002, "unit": "mol/kg"}
+    with pytest.warns(UserWarning, match="molality uncertainty"):
+        build_document(pd.DataFrame({"T [K]": [298.15], "rho": [1036.0]}), spec)
+
+
+def test_in_a_titration_a_molality_constant_stays_a_fixed_condition():
+    spec = json.loads(json.dumps(SALT_CONSTANT))
+    spec["compounds"]["ethanol"] = {"molecularFormula": "C2H6O"}
+    spec["series"] = {"in_situ": True}
+    spec["columns"]["x_et"] = {"role": "composition", "quantity": "mole_fraction",
+                               "compound": "ethanol"}
+    df = pd.DataFrame({"T [K]": [298.15, 298.15], "x_et": [0.1, 0.2], "rho": [1030.0, 1020.0]})
+    doc = build_document(df, spec)
+    held = [c for c in doc.dataset[0].series[0].condition if c.quantity == QuantityKind.MOLALITY]
+    assert len(held) == 1 and held[0].value == 1.0
+
+
 def test_the_scaffold_proposes_a_molality_as_composition_and_says_what_to_check():
     df = pd.DataFrame({"molality(nacl) [mol/kg]": [0.5], "density [kg/m3]": [1017.0]})
     spec, notes = scaffold_spec(df)

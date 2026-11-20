@@ -207,13 +207,21 @@ columns:
 1 mol/kg NaCl is stored as x(nacl) = 0.017696 with `sourceBasis: molality`,
 `sourceValue: 1.0`, `sourceUnit: mol/kg`; a molality of 0 is the pure solvent.
 A molality fixed for the whole table goes into
-`composition: {type: molality, entry: {nacl: 1.0}}`.
+`composition: {type: molality, entry: {nacl: 1.0}}` — or stays where a caption
+put it, under `constants:` with its `compound` and `quote`: a molality constant
+is resolved into the composition the same way. It does not become a fixed
+condition or an axis of its own. Only in a titration (`series.in_situ`), where
+the composition is an axis, does it stay a fixed condition.
 
 **Which kilogram?** The molality is per kg of the solvent, and the mapping must
 make that unambiguous:
 
 - next to a `composition_ratio`, the ratio's compounds are the solvent — a salt
   in a eutectic solvent at 1:2 is per kg of the eutectic solvent;
+- next to fractions that close to 1 *without* the molality's compounds, those
+  fractions are the solvent, given salt free — NaCl at 0.5 mol/kg in
+  water/ethanol at x' = 0.7/0.3 (the fractions keep
+  `sourceBasis: solvent_mole_fraction`);
 - otherwise the one declared compound nothing else is stated for;
 - otherwise name it: `solvent: [water]`. A solvent of several compounds needs
   their proportions, given as a `composition_ratio`.
