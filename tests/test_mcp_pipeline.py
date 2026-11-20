@@ -544,7 +544,7 @@ def test_the_server_exposes_every_pipeline_step():
         "resolve_compound", "fetch_citation",
         "register_extraction", "list_fragments", "drop_fragment",
         "verify_extraction", "build_document", "read_document",
-        "workspace_status",
+        "workspace_status", "job_status", "cancel_job",
     } == names
 
 

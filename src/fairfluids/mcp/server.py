@@ -61,11 +61,19 @@ def ingest_pdf(
     label: Optional[str] = None,
     replace: bool = False,
     pdf_base64: Optional[str] = None,
+    wait_seconds: float = 20,
 ) -> dict:
     """Parse a PDF into a workspace with MinerU. Start here.
 
     Runs locally — nothing leaves the machine. Produces the markdown that all
     later quotes are checked against, and one CSV per detected table.
+
+    **Parsing runs as a background job.** MinerU needs about 5 s per page on a
+    CPU, longer than a tool call may last. This call waits up to
+    ``wait_seconds``: a parse finished by then returns its tables right here;
+    a longer one returns ``state: running`` and a ``job_id``. The parse keeps
+    going on its own — call ``job_status`` until it reports ``succeeded``; do
+    not call ``ingest_pdf`` again for the same file.
 
     **A paper is often two files.** The article carries the methods, compounds
     and citation; the supporting information usually carries the measurement
@@ -93,10 +101,11 @@ def ingest_pdf(
         replace: Re-parse an already-registered source. Its mappings are dropped,
             since a re-parse may move the columns they name.
         pdf_base64: The PDF's bytes, when the agent cannot see the server's disk.
+        wait_seconds: How long to wait for the parse before returning a job id.
     """
     return pipeline.ingest_pdf(
         pdf_path, name=name, source=source, label=label, replace=replace,
-        pdf_base64=pdf_base64,
+        pdf_base64=pdf_base64, background=True, wait_seconds=wait_seconds,
     )
 
 
@@ -124,6 +133,7 @@ def ingest_doi(
     source: Optional[str] = None,
     label: Optional[str] = None,
     replace: bool = False,
+    wait_seconds: float = 20,
 ) -> dict:
     """Fetch an open-access paper by DOI and ingest it. Needs the network.
 
@@ -138,10 +148,34 @@ def ingest_doi(
         source: Slot for this file; same semantics as ``ingest_pdf``.
         label: Human description.
         replace: Re-parse an already-registered source.
+        wait_seconds: How long to wait for the parse before returning a job id;
+            the parse runs as a background job, as in ``ingest_pdf``.
     """
     return pipeline.ingest_doi(
-        doi, name=name, source=source, label=label, replace=replace
+        doi, name=name, source=source, label=label, replace=replace,
+        background=True, wait_seconds=wait_seconds,
     )
+
+
+@mcp.tool()
+def job_status(name: str, job_id: Optional[str] = None) -> dict:
+    """Follow a background parse started by ``ingest_pdf`` or ``ingest_doi``.
+
+    Returns ``state`` (``queued``, ``running``, ``succeeded``, ``failed``,
+    ``cancelled``), the elapsed time and the tail of the log. Once it has
+    succeeded, the result is the same as a quick ``ingest_pdf`` would have
+    returned — the tables are in the workspace. A worker that died (killed,
+    out of memory, machine restarted) is reported as ``failed``.
+
+    Without ``job_id``, lists every job of the workspace.
+    """
+    return pipeline.job_status(name, job_id)
+
+
+@mcp.tool()
+def cancel_job(name: str, job_id: str) -> dict:
+    """Stop a background parse, MinerU included. Nothing from it is stored."""
+    return pipeline.cancel_job(name, job_id)
 
 
 @mcp.tool()
@@ -177,14 +211,18 @@ def register_parsed(
     source: Optional[str] = None,
     label: Optional[str] = None,
     replace: bool = False,
+    pdf_path: Optional[str] = None,
 ) -> dict:
     """Register a MinerU ``*_content_list.json`` produced elsewhere.
 
     Use instead of :func:`ingest_pdf` when MinerU was run separately or its
-    output is cached. Same ``source`` semantics.
+    output is cached. Same ``source`` semantics. Pass ``pdf_path`` (the PDF the
+    list was made from) so the tables are checked against its text layer, as
+    after ``ingest_pdf``; without it they stay unverified.
     """
     return pipeline.register_parsed(
-        content_list_path, name=name, source=source, label=label, replace=replace
+        content_list_path, name=name, source=source, label=label, replace=replace,
+        pdf_path=pdf_path,
     )
 
 
@@ -488,8 +526,8 @@ def build_document(
     """Assemble the workspace into a document and run every check.
 
     Returns the check results: the validator, the numeric round trip against the
-    parsed tables, the declared-coordinate check, anchor re-verification and
-    compound identity. ``checks_passed`` false means the document was written
+    parsed tables, the parsed tables against the PDF's text layer, the
+    declared-coordinate check, anchor re-verification and compound identity. ``checks_passed`` false means the document was written
     but should not be trusted yet — the findings say why.
 
     Set ``online=true`` to also confirm each compound against PubChem, which

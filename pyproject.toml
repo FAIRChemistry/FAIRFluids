@@ -38,10 +38,13 @@ bayesian = [
 ]
 # Declarative CSV/Excel ingest + fillable templates.
 tabular = ["openpyxl>=3.1", "pyyaml>=6.0"]
-# LLM-assisted PDF extraction, exposed as an MCP server. MinerU is a separate
-# install (`pip install "mineru[core]"`): it is large, and the pipeline works
-# against an already-parsed content list without it.
-mcp = ["fairfluids[tabular]", "mcp>=1.2"]
+# LLM-assisted PDF extraction, exposed as an MCP server. MinerU is NOT an extra:
+# it runs as a separate program, and its large dependency tree belongs in an
+# environment of its own. Install it as an isolated tool, where `find_mineru`
+# looks for it, and fetch its models once:
+#   uv tool install "mineru>=4.2,<5" && mineru-kit models download --tier basic
+# Without MinerU the pipeline still works on a parsed content list (`register_parsed`).
+mcp = ["fairfluids[tabular]", "mcp>=1.2", "pypdfium2>=4.30"]
 # Hand-authoring marimo notebook (notebooks/authoring.py).
 authoring = ["fairfluids[tabular]", "marimo>=0.9"]
 # Test suite + linting.

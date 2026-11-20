@@ -123,6 +123,75 @@ def check_round_trip(workspace: Workspace, document: dict) -> CheckResult:
     return CheckResult("round_trip", not invented, detail, findings)
 
 
+def check_text_layer(workspace: Workspace, document: dict) -> CheckResult:
+    """No value in the document may come from a cell the parser made up.
+
+    At parse time every table is counted against the PDF's own text layer (see
+    :mod:`fairfluids.mcp.textlayer`); a number the cells hold more often than the
+    typeset text is suspect — an en dash read as ``1`` is the known case. This
+    fails only when such a number actually reached the document. A suspect cell
+    in a column nobody mapped (a "Lit." column) is reported, not failed on.
+
+    The round trip cannot see this: it asks whether a document value occurs in
+    *some* cell, and the invented ``1`` does — it is in the cell it was invented in.
+
+    A table with no text layer to compare against (a scanned PDF, a content list
+    registered without its PDF, a workspace parsed before this check existed) is
+    listed as unverified. That does not fail the build; it is said, so that
+    nobody reads "passed" as "checked".
+    """
+    from fairfluids.ingest.tabular import load_spec
+
+    mapped = workspace.mapped_tables()
+    if not mapped:
+        return CheckResult("text_layer", True, "no mapped tables to compare")
+
+    stored = {round(v, 12) for v in _datapoint_values(document)}
+    findings: list[dict] = []
+    unverified: list[str] = []
+    harmless = 0
+    for table_id in mapped:
+        table = workspace.get_table(table_id) or {}
+        result = table.get("text_layer") or {}
+        status = result.get("status")
+        if status not in ("ok", "mismatch"):
+            unverified.append(table_id)
+            continue
+        if status == "ok":
+            continue
+        scales = {1.0}
+        mapping = workspace.mapping_path(table_id)
+        if mapping.exists():
+            scales |= {
+                s.scale for s in load_spec(mapping).columns.values() if s.scale is not None
+            }
+        for item in result.get("invented", []):
+            value = float(item["number"])
+            candidates = {round(sign * value * scale, 12) for scale in scales for sign in (1, -1)}
+            if candidates & stored:
+                findings.append({
+                    "table": item.get("table", table_id),
+                    "issue": "a number the PDF text does not contain reached the document",
+                    "number": item["number"],
+                    "in_cells": item["in_cells"],
+                    "in_pdf_text": item["in_pdf_text"],
+                    "cells": item["cells"],
+                })
+            else:
+                harmless += 1
+
+    if findings:
+        detail = (f"{len(findings)} number(s) the parser added to a table are in the "
+                  "document — correct the cell or leave the column unmapped")
+    else:
+        detail = f"{len(mapped) - len(unverified)} mapped table(s) agree with the PDF text"
+        if harmless:
+            detail += f"; {harmless} suspect number(s) only in unmapped cells"
+    if unverified:
+        detail += f"; unverified (no text layer to compare): {', '.join(unverified)}"
+    return CheckResult("text_layer", not findings, detail, findings)
+
+
 #: What a liquid-phase measurement can plausibly be, per QuantityKind, in the
 #: SI-ish unit the document stores. Deliberately wide: the point is to catch a
 #: misplaced decimal or a unit read off the wrong header, not to second-guess
@@ -839,6 +908,7 @@ def run_all(
         check_validator(document, allow_external=allow_external),
         check_sources(workspace),
         check_round_trip(workspace, document),
+        check_text_layer(workspace, document),
         check_declared_values(workspace, document),
         check_uncertainties(workspace),
         check_plausibility(document),

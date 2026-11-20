@@ -15,16 +15,39 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from . import jobs
 from .anchors import unanchored_numbers, verify_across
 from .assemble import AssemblyError, assemble, promoted_status
 from .checks import run_all
 from .fragments import Anchor, Fragment, FragmentError, validate_payload
-from .parse import ParsedDocument, ParsedTable, ParseError, parse_pdf, sha256_of
+from .parse import (
+    DEFAULT_TIER,
+    ParsedDocument,
+    ParsedTable,
+    ParseError,
+    parse_pdf,
+    sha256_of,
+    verify_text_layer,
+)
+from .textlayer import summary as text_layer_summary
 from .workspace import ENV_PDF_ROOTS, PRIMARY_SOURCE, Source, Workspace, slugify, workspace_root
 
 
 def _ws(name: str, *, root: Optional[Path] = None, create: bool = False) -> Workspace:
     return Workspace.open(name, root=root, create=create)
+
+
+def _jobs_dir(workspace: Workspace) -> Path:
+    return workspace.path / "jobs"
+
+
+def _busy_slots(workspace: Workspace) -> dict[str, str]:
+    """Source slots a running parse is about to fill, mapped to the job's id."""
+    return {
+        job["args"]["source_id"]: job["job_id"]
+        for job in jobs.running(_jobs_dir(workspace))
+        if job.get("kind") == "ingest_pdf"
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -44,10 +67,24 @@ def _resolve_source(
     ambiguity is resolved here, by making the caller name the slot.
     """
     existing = workspace.source_ids()
+    busy = _busy_slots(workspace)
+
+    def _busy_refusal(sid: str) -> dict:
+        return {
+            "error": f"source {sid!r} in workspace {workspace.name!r} is being parsed "
+                     f"right now (job {busy[sid]})",
+            "hint": "Call job_status to follow it, or cancel_job to stop it first.",
+            "job_id": busy[sid],
+        }
 
     if source is None:
-        if not existing:
+        if not existing and not busy:
             return PRIMARY_SOURCE, None
+        if not existing and PRIMARY_SOURCE in busy:
+            refusal = _busy_refusal(PRIMARY_SOURCE)
+            refusal["hint"] = ("Name the slot for a further file (source='si'), or call "
+                               "job_status to follow the running parse.")
+            return None, refusal
         return None, {
             "error": f"workspace {workspace.name!r} already has source(s) {existing}",
             "hint": "Name the file's slot: source='si' for the supporting information, "
@@ -56,6 +93,8 @@ def _resolve_source(
         }
 
     sid = slugify(source)
+    if sid in busy:
+        return None, _busy_refusal(sid)
     if sid in existing and not replace:
         n_mappings = len([m for m in workspace.mapped_tables() if m.startswith(f"{sid}_")])
         return None, {
@@ -148,10 +187,10 @@ def ingest_pdf(
     label: Optional[str] = None,
     replace: bool = False,
     root: Optional[Path] = None,
-    backend: str = "pipeline",
-    device: str = "cpu",
-    lang: str = "en",
+    tier: str = DEFAULT_TIER,
     pdf_base64: Optional[str] = None,
+    background: bool = False,
+    wait_seconds: float = 0.0,
 ) -> dict:
     """Parse a PDF into a workspace. Deterministic; no model involved.
 
@@ -163,6 +202,11 @@ def ingest_pdf(
     Give a path on this machine, or ``pdf_base64`` when the file is not here —
     an agent in a sandbox cannot see the user's disk, and a path-only tool then
     has no way to start.
+
+    With ``background=True`` the parse runs as a detached job (see
+    :mod:`fairfluids.mcp.jobs`), so it survives a client that stops waiting.
+    The call waits up to ``wait_seconds``; a parse finished by then returns its
+    result as usual, a longer one returns a ``job_id`` for :func:`job_status`.
     """
     if pdf_base64:
         pdf, refusal = _materialize_pdf(
@@ -183,18 +227,119 @@ def ingest_pdf(
         }
 
     workspace = _ws(name or pdf.stem, root=root, create=True)
-    sid, refusal = _resolve_source(workspace, source, replace=replace)
-    if refusal:
-        return refusal
+    with workspace.locked():
+        sid, refusal = _resolve_source(workspace, source, replace=replace)
+        if refusal:
+            return refusal
+        args = {
+            "pdf": str(pdf), "name": workspace.name, "source_id": sid, "label": label,
+            "root": str(root) if root is not None else None,
+            "tier": tier,
+        }
+        # A background parse takes its slot while the lock is held, so a second
+        # call sees it as busy. A foreground parse runs outside the lock: it
+        # would otherwise block every other tool on this workspace for minutes.
+        if background:
+            job = jobs.start(_jobs_dir(workspace), "ingest_pdf", args, label=pdf.name)
+    if not background:
+        return run_ingest_job(**args)
 
+    return _job_outcome(workspace, sid, jobs.wait(_jobs_dir(workspace) / job["job_id"],
+                                                  wait_seconds))
+
+
+def run_ingest_job(
+    *,
+    pdf: str,
+    name: str,
+    source_id: str,
+    label: Optional[str] = None,
+    root: Optional[str] = None,
+    tier: str = DEFAULT_TIER,
+) -> dict:
+    """Parse one PDF and store it in its slot — the body of an ``ingest_pdf`` job.
+
+    The slot was already decided by the caller; this does the slow part and the
+    storing, so a job leaves a complete source behind without anyone collecting it.
+    """
+    workspace = _ws(name, root=Path(root) if root else None, create=True)
     try:
         parsed = parse_pdf(
-            pdf, workspace.parsed_dir(sid) / "mineru", backend=backend, device=device, lang=lang
+            Path(pdf), workspace.parsed_dir(source_id) / "mineru",
+            tier=tier,
         )
     except ParseError as exc:
-        return {"error": str(exc), "workspace": workspace.name}
+        return {"error": str(exc), "workspace": workspace.name, "source": source_id}
+    return _store_parsed(workspace, parsed, Path(pdf), source_id=source_id, label=label)
 
-    return _store_parsed(workspace, parsed, pdf, source_id=sid, label=label)
+
+def _job_outcome(workspace: Workspace, source_id: str, job: dict) -> dict:
+    """Turn a job's status into what the tool returns at that moment."""
+    head = {"workspace": workspace.name, "source": source_id, "job_id": job["job_id"]}
+    if job["state"] == "succeeded":
+        return {**job.get("result", {}), "job_id": job["job_id"]}
+    if job["state"] in ("failed", "cancelled"):
+        return {
+            **head,
+            **{k: v for k, v in (job.get("result") or {}).items() if k != "error"},
+            "state": job["state"],
+            "error": job.get("error") or f"the parse was {job['state']}",
+            "log_tail": job.get("log_tail"),
+        }
+    return {
+        **head,
+        "state": job["state"],
+        "elapsed_s": job.get("elapsed_s"),
+        "next": "MinerU is still parsing — about 5 s per page on a CPU. It runs on its "
+                "own and keeps going if this call ends. Call job_status with this "
+                "job_id to follow it; the source appears in the workspace when it is done.",
+    }
+
+
+def job_status(
+    name: str, job_id: Optional[str] = None, *, root: Optional[Path] = None
+) -> dict:
+    """One job's state and log tail, or every job in the workspace."""
+    workspace = _ws(name, root=root)
+    if job_id is None:
+        listed = jobs.list_jobs(_jobs_dir(workspace))
+        return {
+            "workspace": workspace.name,
+            "jobs": [
+                {k: job.get(k) for k in ("job_id", "kind", "label", "state",
+                                         "created", "elapsed_s", "error")}
+                for job in listed
+            ],
+        }
+    job_dir = _jobs_dir(workspace) / job_id
+    if not (job_dir / jobs.JOB_FILE).exists():
+        return {
+            "error": f"no job {job_id!r} in workspace {workspace.name!r}",
+            "hint": "Call job_status without job_id to list this workspace's jobs.",
+        }
+    job = jobs.status(job_dir)
+    return _job_outcome(workspace, job["args"].get("source_id"), job) | {
+        "state": job["state"],
+        "elapsed_s": job.get("elapsed_s"),
+        "log_tail": job.get("log_tail"),
+    }
+
+
+def cancel_job(name: str, job_id: str, *, root: Optional[Path] = None) -> dict:
+    """Stop a running job and everything it started (MinerU included)."""
+    workspace = _ws(name, root=root)
+    job_dir = _jobs_dir(workspace) / job_id
+    if not (job_dir / jobs.JOB_FILE).exists():
+        return {"error": f"no job {job_id!r} in workspace {workspace.name!r}"}
+    job = jobs.cancel(job_dir)
+    return {
+        "workspace": workspace.name,
+        "job_id": job_id,
+        "state": job["state"],
+        "note": "The slot is free again; nothing from this parse was stored."
+        if job["state"] == "cancelled"
+        else "The job had already finished; nothing was stopped.",
+    }
 
 
 def _store_parsed(
@@ -277,8 +422,13 @@ def register_parsed(
     label: Optional[str] = None,
     replace: bool = False,
     root: Optional[Path] = None,
+    pdf_path: Optional[str] = None,
 ) -> dict:
-    """Register a MinerU content list produced elsewhere (cloud run, cache)."""
+    """Register a MinerU content list produced elsewhere (cloud run, cache).
+
+    Give *pdf_path* too, and the tables are checked against the PDF's text
+    layer as after ``ingest_pdf``; without it they stay unverified.
+    """
     from .parse import read_content_list
 
     path = Path(content_list_path).expanduser().resolve()
@@ -289,7 +439,13 @@ def register_parsed(
     if refusal:
         return refusal
     parsed = read_content_list(path, source_hash=sha256_of(path))
-    return _store_parsed(workspace, parsed, None, source_id=sid, label=label)
+    pdf = None
+    if pdf_path:
+        pdf = Path(pdf_path).expanduser().resolve()
+        if not pdf.exists():
+            return _not_found(pdf_path, pdf, "PDF")
+        verify_text_layer(parsed, pdf)
+    return _store_parsed(workspace, parsed, pdf, source_id=sid, label=label)
 
 
 def find_pdf(
@@ -519,6 +675,8 @@ def ingest_doi(
     label: Optional[str] = None,
     replace: bool = False,
     root: Optional[Path] = None,
+    background: bool = False,
+    wait_seconds: float = 0.0,
 ) -> dict:
     """Fetch an open-access paper by DOI and ingest it. Needs the network.
 
@@ -566,17 +724,19 @@ def ingest_doi(
 
     result = ingest_pdf(
         str(dest), name=workspace.name, source=source, label=label,
-        replace=replace, root=root,
+        replace=replace, root=root, background=background, wait_seconds=wait_seconds,
     )
     result["doi"] = key
     result["fetched_from"] = host or "unpaywall"
     result["oa_url"] = url
     if citation:
         result["citation"] = citation
-        result["next"] = (
+        register = (
             "Register the citation with a quote of the DOI from the parsed text "
             "(often under 'Document metadata'). The payload is in `citation`."
         )
+        still_parsing = result.get("state") in ("queued", "running")
+        result["next"] = f"{result['next']} Then: {register}" if still_parsing else register
     return result
 
 
@@ -645,6 +805,12 @@ def mark_source_no_data(
 def drop_source(name: str, source: str, *, root: Optional[Path] = None) -> dict:
     """Remove one parsed file, its tables and its mappings."""
     workspace = _ws(name, root=root)
+    busy = _busy_slots(workspace)
+    if slugify(source) in busy:
+        return {
+            "error": f"source {source!r} is being parsed right now (job {busy[slugify(source)]})",
+            "hint": "Call cancel_job first; the parse would otherwise store it again.",
+        }
     if workspace.get_source(slugify(source)) is None:
         return {
             "error": f"no source {source!r} in workspace {workspace.name!r}",
@@ -688,6 +854,7 @@ def list_tables(
                 "n_rows": t["n_rows"],
                 "n_cols": t["n_cols"],
                 "mapped": t["table_id"] in mapped,
+                "text_layer": text_layer_summary(t.get("text_layer")),
             }
             for t in workspace.tables(slugify(source) if source else None)
         ],
@@ -736,9 +903,29 @@ def describe_table(
         "last_rows": tail,
         "context": _context_around(workspace.markdown(source_id or ""), table["caption"]),
         "csv": str(workspace.table_csv_path(table_id)),
-        "next": "Write a TableSpec describing what each column means, then call "
+        "text_layer": table.get("text_layer") or {"status": "unverified"},
+        "next": _text_layer_caution(table)
+                + "Write a TableSpec describing what each column means, then call "
                 "map_table. Do not retype the values — the engine reads the CSV.",
     }
+
+
+def _text_layer_caution(table: dict) -> str:
+    """A warning to put first when the parser added numbers the PDF does not print."""
+    result = table.get("text_layer") or {}
+    if result.get("status") != "mismatch":
+        return ""
+    cells = [
+        f"row {c['row']} col {c['col']} {c['cell']!r}"
+        for item in result.get("invented", [])
+        for c in item["cells"]
+    ]
+    return (
+        "CAUTION: the parser put numbers into this table that the PDF's text does "
+        f"not contain — suspect cells: {'; '.join(cells[:12])}. A dash or blank in "
+        "the paper is often read as '1'. Leave such a column unmapped, or have a "
+        "person correct the cell before mapping it. "
+    )
 
 
 def _context_around(markdown: str, caption: str, *, window: int = 700) -> str:
@@ -865,8 +1052,29 @@ def map_table(
             }
             for s in series[:preview]
         ],
-        "next": "Map the remaining tables, register the citation/compounds/method "
+        "next": _text_layer_caution(workspace.get_table(table_id) or {})
+                + "Map the remaining tables, register the citation/compounds/method "
                 "fragments, then call build_document.",
+    }
+
+
+def _merged_text_layer(workspace: Workspace, table_ids: list[str]) -> dict:
+    """A merged table is as verified as its least verified piece."""
+    parts = {t: (workspace.get_table(t) or {}).get("text_layer") or {} for t in table_ids}
+    statuses = {r.get("status") for r in parts.values()}
+    if "mismatch" in statuses:
+        status = "mismatch"
+    elif statuses == {"ok"}:
+        status = "ok"
+    else:
+        status = "unverified"
+    return {
+        "status": status,
+        "scope": "merged",
+        "parts": {t: r.get("status", "unverified") for t, r in parts.items()},
+        "invented": [
+            {**item, "table": t} for t, r in parts.items() for item in r.get("invented", [])
+        ],
     }
 
 
@@ -1008,6 +1216,8 @@ def merge_tables(
             "n_rows": len(cells),
             "n_cols": len(headers[0]),
             "cells": cells,
+            "merged_from": list(table_ids),
+            "text_layer": _merged_text_layer(workspace, table_ids),
         },
         sources[0],
     )
@@ -1468,6 +1678,7 @@ def _workspace_summary(name: str, root: Optional[Path]) -> dict:
     return {
         "workspace": name,
         "sources": workspace.source_ids(),
+        "running_jobs": len(jobs.running(_jobs_dir(workspace))),
         "tables": f"{len(mapped)}/{len(workspace.tables())} mapped",
         "fragments": len(list(workspace.fragments())),
         "document_built": document.exists(),
@@ -1495,6 +1706,13 @@ def drop_workspace(name: str, *, root: Optional[Path] = None) -> dict:
     import shutil
 
     workspace = _ws(name, root=root)
+    active = jobs.running(_jobs_dir(workspace))
+    if active:
+        return {
+            "error": f"workspace {name!r} has {len(active)} job(s) still running",
+            "running_jobs": [j["job_id"] for j in active],
+            "hint": "Call cancel_job for each, or wait for them, then drop the workspace.",
+        }
     removed = {
         "sources": workspace.source_ids(),
         "mappings": workspace.mapped_tables(),
@@ -1549,8 +1767,13 @@ def workspace_status(name: Optional[str] = None, *, root: Optional[Path] = None)
         if workspace.source_of_table(t["table_id"]) not in set_aside
     ]
 
+    active = jobs.running(_jobs_dir(workspace))
     todo = []
-    if not sources:
+    for job in active:
+        todo.append(
+            f"{job['kind']} {job['job_id']} is {job['state']} — call job_status"
+        )
+    if not sources and not active:
         todo.append("no parsed source — run ingest_pdf")
     if open_tables and not mapped:
         todo.append(f"{len(open_tables)} table(s) parsed, none mapped yet — call map_table")
@@ -1594,6 +1817,10 @@ def workspace_status(name: Optional[str] = None, *, root: Optional[Path] = None)
         "fragments_by_source": _fragments_by_source(fragments),
         "document_built": workspace.document_path.exists(),
         "checks_passed": (workspace.report or {}).get("checks", {}).get("passed"),
+        "running_jobs": [
+            {k: j.get(k) for k in ("job_id", "kind", "label", "state", "elapsed_s")}
+            for j in active
+        ],
         "todo": todo,
     }
 

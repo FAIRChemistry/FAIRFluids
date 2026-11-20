@@ -33,22 +33,61 @@ _LATEX_JUNK = ("mathbf", "mathrm", "mathit", "left", "right", "text")
 _MATH = re.compile(r"\$(.+?)\$", re.S)
 #: A LaTeX control word: ``\pm``, ``\rho``, ``\begin`` …
 _COMMAND = re.compile(r"\\([a-zA-Z]+)")
+#: LaTeX spacing: ``\,`` ``\;`` ``\:`` ``\!`` ``\ `` and the tie ``~``.
+_SPACING = re.compile(r"\\[,;:! ]|~")
 #: Whitespace between the pieces of one number, inside math mode only.
 _SPLIT_NUMBER = re.compile(r"(?<=[\d.])\s+(?=[\d.])")
 
 #: LaTeX names for characters that carry meaning in a thermophysical table.
 #: Everything not listed is dropped as markup rather than guessed at.
 _SYMBOLS = {
-    "pm": "±", "mp": "∓", "times": "×", "cdot": "·", "percent": "%",
-    "circ": "°", "degree": "°", "approx": "≈", "sim": "~",
-    "leq": "≤", "geq": "≥", "neq": "≠", "infty": "∞", "pm0": "±",
-    "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε",
-    "zeta": "ζ", "eta": "η", "theta": "θ", "iota": "ι", "kappa": "κ",
-    "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "rho": "ρ",
-    "sigma": "σ", "tau": "τ", "upsilon": "υ", "phi": "φ", "chi": "χ",
-    "psi": "ψ", "omega": "ω",
-    "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ",
-    "Pi": "Π", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+    "pm": "±",
+    "mp": "∓",
+    "times": "×",
+    "cdot": "·",
+    "percent": "%",
+    "circ": "°",
+    "degree": "°",
+    "approx": "≈",
+    "sim": "~",
+    "leq": "≤",
+    "geq": "≥",
+    "neq": "≠",
+    "infty": "∞",
+    "pm0": "±",
+    "alpha": "α",
+    "beta": "β",
+    "gamma": "γ",
+    "delta": "δ",
+    "epsilon": "ε",
+    "zeta": "ζ",
+    "eta": "η",
+    "theta": "θ",
+    "iota": "ι",
+    "kappa": "κ",
+    "lambda": "λ",
+    "mu": "μ",
+    "nu": "ν",
+    "xi": "ξ",
+    "pi": "π",
+    "rho": "ρ",
+    "sigma": "σ",
+    "tau": "τ",
+    "upsilon": "υ",
+    "phi": "φ",
+    "chi": "χ",
+    "psi": "ψ",
+    "omega": "ω",
+    "Gamma": "Γ",
+    "Delta": "Δ",
+    "Theta": "Θ",
+    "Lambda": "Λ",
+    "Xi": "Ξ",
+    "Pi": "Π",
+    "Sigma": "Σ",
+    "Phi": "Φ",
+    "Psi": "Ψ",
+    "Omega": "Ω",
 }
 
 
@@ -64,6 +103,10 @@ class ParsedTable:
     caption: str
     page: Optional[int]
     cells: list[list[str]] = field(default_factory=list)
+    #: The table's box on its page, in thousandths of the page (MinerU's units).
+    bbox: Optional[list] = None
+    #: The cells checked against the PDF's text layer (see :mod:`.textlayer`).
+    text_layer: Optional[dict] = None
 
     @property
     def n_rows(self) -> int:
@@ -81,6 +124,8 @@ class ParsedTable:
             "n_rows": self.n_rows,
             "n_cols": self.n_cols,
             "cells": self.cells,
+            "bbox": self.bbox,
+            "text_layer": self.text_layer,
         }
 
 
@@ -111,6 +156,10 @@ def _demath(match: re.Match) -> str:
     invent a value — so this deliberately does nothing there.
     """
     body = match.group(1)
+    # Spacing commands (``\;`` ``\,`` ``\:`` ``\!`` ``\ ``) and the tie ``~`` are
+    # only space; MinerU 4 writes ``10^{-3} \; d / kg \; m^{-3}`` in unit headers,
+    # and left alone they came out as semicolons.
+    body = _SPACING.sub(" ", body)
     body = _COMMAND.sub(lambda m: _SYMBOLS.get(m.group(1), " "), body)
     body = body.replace("{", " ").replace("}", " ").replace("^", "^").replace("$", "")
     body = re.sub(r"\s+", " ", body)
@@ -147,70 +196,172 @@ def sha256_of(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
+#: The MinerU 4 batch CLI. MinerU 3's ``mineru -p … -b pipeline`` is gone; 4.x
+#: splits a personal document library (``mineru``) from batch parsing
+#: (``mineru-kit parse``), and only the latter is what this module needs.
+MINERU_EXECUTABLE = "mineru-kit"
+
+#: MinerU 4 selects quality by tier instead of backend. ``basic`` runs the ONNX
+#: layout, OCR and table models only — the successor of 3.x's ``pipeline`` and
+#: what a CPU handles. ``standard`` adds a 1.2B vision-language model.
+DEFAULT_TIER = "basic"
+
+#: Turns MinerU's middle JSON into a Content List V1 — the block list
+#: :func:`read_content_list` reads, unchanged in shape since 3.x. It runs in
+#: MinerU's own interpreter, because MinerU is installed apart from this package.
+_RENDER_CONTENT_LIST = """
+import json, sys
+from pathlib import Path
+from mineru import MiddleJson
+from mineru.render import RenderFormat, render
+middle = MiddleJson.from_dict(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")))
+items = render(middle, RenderFormat.CONTENT_LIST)
+Path(sys.argv[2]).write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+"""
+
+_INSTALL_HINT = (
+    'Install it isolated with `uv tool install "mineru>=4.2,<5"` and fetch its models '
+    "with `mineru-kit models download --tier basic`, or set FAIRFLUIDS_MINERU_BIN to "
+    "the mineru-kit executable."
+)
+
+
+def _mineru_env() -> dict[str, str]:
+    """The environment MinerU runs in: this one, with its usage telemetry off.
+
+    ``ingest_pdf`` promises that nothing leaves the machine. MinerU 4 ships
+    anonymous usage telemetry; it is switched off here rather than trusted to be
+    off by default.
+    """
+    return {**os.environ, "MINERU_TELEMETRY_DISABLED": "1"}
+
+
 def find_mineru() -> Optional[str]:
-    """Locate the MinerU CLI.
+    """Locate MinerU's ``mineru-kit`` CLI.
 
     Prefers ``FAIRFLUIDS_MINERU_BIN``, then the console script next to the
     running interpreter (the same virtualenv as this server, which matters when
-    an MCP client does not put the venv's ``bin`` on ``PATH``), then ``PATH``.
+    an MCP client does not put the venv's ``bin`` on ``PATH``), then an
+    isolated ``uv tool install`` — the recommended install, since MinerU's
+    dependencies would pull this environment's backwards — then ``PATH``.
     """
     for candidate in (
         os.environ.get("FAIRFLUIDS_MINERU_BIN"),
-        str(Path(sys.executable).parent / "mineru"),
-        shutil.which("mineru"),
+        str(Path(sys.executable).parent / MINERU_EXECUTABLE),
+        str(_uv_tool_bin_dir() / MINERU_EXECUTABLE),
+        shutil.which(MINERU_EXECUTABLE),
     ):
         if candidate and Path(candidate).exists():
             return candidate
     return None
 
 
+def _uv_tool_bin_dir() -> Path:
+    """Where ``uv tool install`` puts executables, as uv itself decides it.
+
+    An MCP client launches the server with a minimal environment, often without
+    ``~/.local/bin`` on ``PATH``, so the directory is looked up directly.
+    """
+    for var in ("UV_TOOL_BIN_DIR", "XDG_BIN_HOME"):
+        if os.environ.get(var):
+            return Path(os.environ[var]).expanduser()
+    if os.environ.get("XDG_DATA_HOME"):
+        return (Path(os.environ["XDG_DATA_HOME"]).expanduser() / ".." / "bin").resolve()
+    return Path("~/.local/bin").expanduser()
+
+
+def mineru_python(binary: str) -> str:
+    """The interpreter MinerU is installed in, read from its console script.
+
+    A console script's shebang names its environment's Python — for a uv tool,
+    a virtualenv of its own — and that is the only interpreter that can import
+    ``mineru``. Falls back to a ``python`` beside the resolved script.
+    """
+    path = Path(binary)
+    try:
+        first = path.read_bytes()[:1024].split(b"\n", 1)[0]
+    except OSError:
+        first = b""
+    if first.startswith(b"#!"):
+        interpreter = first[2:].decode("utf-8", errors="replace").strip().split()[0]
+        if Path(interpreter).exists() and Path(interpreter).name.startswith("python"):
+            return interpreter
+    sibling = path.resolve().parent / "python"
+    if sibling.exists():
+        return str(sibling)
+    raise ParseError(f"cannot tell which Python {binary} runs in. {_INSTALL_HINT}")
+
+
 def mineru_version() -> Optional[str]:
-    """The MinerU build in use, as it reports itself."""
+    """The MinerU build in use, as it reports itself (``4.2.3``)."""
     binary = find_mineru()
     if not binary:
         return None
     try:
         done = subprocess.run(
-            [binary, "--version"], capture_output=True, text=True, timeout=30, check=False
+            [binary, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+            env=_mineru_env(),
         )
     except (OSError, subprocess.SubprocessError):
         return None
-    return (done.stdout or done.stderr or "").strip() or None
+    text = (done.stdout or done.stderr or "").strip()
+    match = re.search(r"MinerU version:\s*(\S+)", text)
+    return match.group(1) if match else (text.splitlines()[0] if text else None)
+
+
+def _run(cmd: list[str], *, what: str, pdf: Path, timeout: int) -> None:
+    try:
+        subprocess.run(
+            cmd, check=True, capture_output=True, text=True, timeout=timeout, env=_mineru_env()
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ParseError(f"MinerU {what} timed out after {timeout}s on {pdf.name}") from exc
+    except subprocess.CalledProcessError as exc:
+        tail = ((exc.stderr or "") + (exc.stdout or ""))[-800:]
+        raise ParseError(f"MinerU {what} failed on {pdf.name}:\n{tail}") from exc
 
 
 def run_mineru(
     pdf: Path,
     out_dir: Path,
     *,
-    backend: str = "pipeline",
-    device: str = "cpu",
-    lang: str = "en",
+    tier: str = DEFAULT_TIER,
     timeout: int = 1800,
 ) -> Path:
-    """Run MinerU on *pdf*, returning the produced ``*_content_list.json``."""
+    """Run MinerU on *pdf*, returning the ``*_content_list.json`` made from it.
+
+    Two steps, both kept in *out_dir*: ``mineru-kit parse`` writes MinerU's
+    middle JSON — its own, lossless record of the parse — and MinerU's renderer
+    turns that into the Content List V1 this module reads.
+    """
     binary = find_mineru()
     if not binary:
-        raise ParseError(
-            "MinerU not found. Install it with `pip install \"mineru[core]\"`, or set "
-            "FAIRFLUIDS_MINERU_BIN to the executable."
-        )
+        raise ParseError(f"MinerU not found. {_INSTALL_HINT}")
     out_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        subprocess.run(
-            [binary, "-p", str(pdf), "-o", str(out_dir),
-             "-b", backend, "-d", device, "-l", lang],
-            check=True, capture_output=True, text=True, timeout=timeout,
-        )
-    except subprocess.TimeoutExpired as exc:
-        raise ParseError(f"MinerU timed out after {timeout}s on {pdf.name}") from exc
-    except subprocess.CalledProcessError as exc:
-        tail = (exc.stderr or "")[-800:]
-        raise ParseError(f"MinerU failed on {pdf.name}:\n{tail}") from exc
+    middle = out_dir / f"{pdf.stem}_middle.json"
+    content_list = out_dir / f"{pdf.stem}_content_list.json"
+    for stale in (middle, content_list):
+        # A re-parse must not read the previous run's output if this one fails.
+        stale.unlink(missing_ok=True)
 
-    matches = sorted(out_dir.glob(f"{pdf.stem}/**/*_content_list.json"))
-    if not matches:
+    _run(
+        [binary, "parse", str(pdf), "-o", str(middle), "-f", "middle_json",
+         "--tier", tier, "--disable-image-analysis"],
+        what="parse", pdf=pdf, timeout=timeout,
+    )
+    if not middle.exists():
+        raise ParseError(f"MinerU produced no middle JSON for {pdf.name}")
+    _run(
+        [mineru_python(binary), "-c", _RENDER_CONTENT_LIST, str(middle), str(content_list)],
+        what="content-list rendering", pdf=pdf, timeout=300,
+    )
+    if not content_list.exists():
         raise ParseError(f"MinerU produced no content list for {pdf.name}")
-    return matches[0]
+    return content_list
 
 
 #: Block types MinerU peels off the body as page furniture. They are where a
@@ -249,6 +400,7 @@ def read_content_list(path: Path, *, source_hash: str = "") -> ParsedDocument:
                 caption=_caption(block),
                 page=page,
                 cells=table_cells(block),
+                bbox=block.get("bbox"),
             )
             tables.append(table)
             # The table's caption stays in the markdown so a quote about it can
@@ -320,9 +472,7 @@ def parse_pdf(
     pdf: Path,
     work_dir: Path,
     *,
-    backend: str = "pipeline",
-    device: str = "cpu",
-    lang: str = "en",
+    tier: str = DEFAULT_TIER,
 ) -> ParsedDocument:
     """Parse *pdf* into markdown and tables, caching MinerU's output in *work_dir*."""
     pdf = Path(pdf).expanduser().resolve()
@@ -336,13 +486,28 @@ def parse_pdf(
             "recognising the layout again. Many Elsevier .docx supplements hold only "
             "figures, in which case there is nothing tabular to ingest."
         )
-    content_list = run_mineru(pdf, work_dir, backend=backend, device=device, lang=lang)
+    content_list = run_mineru(pdf, work_dir, tier=tier)
     parsed = read_content_list(content_list, source_hash=sha256_of(pdf))
+    verify_text_layer(parsed, pdf)
     parsed.parser = {
         "name": "mineru",
         "version": mineru_version(),
-        "backend": backend,
-        "device": device,
-        "lang": lang,
+        "tier": tier,
+        "output": "middle_json -> content_list v1",
     }
+    return parsed
+
+
+def verify_text_layer(parsed: ParsedDocument, pdf: Path) -> ParsedDocument:
+    """Check every table's cells against *pdf*'s own text layer, in place.
+
+    The parser reads tables from the page image; the text layer is what was
+    typeset. A number the cells hold that the text layer does not was put there
+    by the parser (an en dash read as ``1``). See :mod:`.textlayer`.
+    """
+    from .textlayer import check_tables
+
+    results = check_tables(Path(pdf), parsed.tables)
+    for table in parsed.tables:
+        table.text_layer = results.get(table.table_id)
     return parsed

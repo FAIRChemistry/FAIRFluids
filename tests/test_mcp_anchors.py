@@ -128,6 +128,16 @@ def test_a_number_spaced_out_by_the_formula_recogniser_is_readable_again():
     assert clean_latex(r"$2 4 . 0 \pm 0 . 5$") == "24.0 ± 0.5"
 
 
+def test_latex_spacing_in_a_unit_header_is_space_not_punctuation():
+    # MinerU 4 writes unit headers with \; and ~ between the factors.
+    from fairfluids.mcp.parse import clean_latex
+
+    header = r"$1 0 ^ { - 3 } \; d / \mathrm { k g } \; \mathrm { m } ^ { - 3 }$"
+    assert clean_latex(header) == "10 ^ - 3 d / k g m ^ - 3"
+    assert clean_latex(r"$\mathrm { { u / m ~ s ^ { - 1 } } }$") == "u / m s ^ - 1"
+    assert clean_latex(r"$a \, b \! c \: d$") == "a b c d"
+
+
 def test_digits_are_only_joined_inside_math_mode():
     # Inside $…$ whitespace separates LaTeX tokens and carries no meaning.
     # Outside it, a space between two numbers separates two numbers, and

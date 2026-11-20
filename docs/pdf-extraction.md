@@ -45,7 +45,8 @@ boundary, so a malformed extraction fails loudly instead of half-landing in a
 document.
 
 **4. Deterministic checks after assembly.** The validator, a numeric round trip
-of every measured value against the parsed cells, a check of the coordinates the
+of every measured value against the parsed cells, the parsed cells against the
+PDF's own text layer (below), a check of the coordinates the
 mapping *declares* against the header they claim to read, a check that every
 mapping still names a table of a registered file, anchor re-verification against
 the file each quote was found in, and offline compound-identity checks (CAS check
@@ -79,8 +80,38 @@ review is for, and why `human_reviewed` is never set automatically.
 
 ```bash
 pip install -e ".[mcp]"
-pip install "mineru[core]"     # separate: large, and optional (see below)
+uv tool install "mineru>=4.2,<5"                 # isolated, optional (see below)
+mineru-kit models download --tier basic          # once: ~820 MB of ONNX models
 ```
+
+MinerU goes into an environment of its own, not into this one. The server only
+calls it as a program (`mineru-kit parse`) plus one small render step in
+MinerU's own interpreter, so nothing of MinerU is imported here, and its
+dependency tree cannot move this environment's packages. Upgrade later with
+`uv tool upgrade mineru`.
+
+MinerU 4 picks quality by *tier*. The server uses `basic`: ONNX layout, OCR and
+table models on the CPU, the successor of MinerU 3's `pipeline` backend.
+`standard` adds a 1.2B vision-language model (run through llama.cpp); pass
+`tier="standard"` to `pipeline.ingest_pdf` once `mineru-kit models download
+--tier standard` has fetched it and `mineru-kit hardware info` reports llama.cpp
+as working.
+
+MinerU 4 writes its own record, the *middle JSON*; the server keeps it next to
+the parse (`parsed/<source>/mineru/<stem>_middle.json`) and renders it to the
+Content List V1 that the rest of the pipeline reads. MinerU's anonymous usage
+telemetry is switched off for every call (`MINERU_TELEMETRY_DISABLED=1`):
+`ingest_pdf` promises that nothing leaves the machine.
+
+That promise was measured on 2026-11-20, not only read from MinerU's source.
+MinerU 4's telemetry lives in its document library (`mineru.doclib`) and the
+`mineru` CLI; the `mineru-kit parse` path the server uses does not import it,
+and where it runs, the environment switch overrides any stored preference. A
+real 10-page parse under a Python audit hook made no DNS lookup and no socket
+connection, with the switch and without it; the same parse in a network
+namespace with no interface up completed normally (49 s). The audit hook sees
+Python only, the namespace run covers native code: nothing needs the network.
+Model downloads (`mineru-kit models download`) do, once, by design.
 
 Register the server with your MCP client — for Claude Code, a `.mcp.json` in the
 project root:
@@ -111,17 +142,20 @@ To verify the server runs before wiring it up:
 
 ```bash
 python -c "import asyncio; from fairfluids.mcp.server import mcp; \
-           print(len(asyncio.run(mcp.list_tools())), 'tools')"    # -> 24 tools
+           print(len(asyncio.run(mcp.list_tools())), 'tools')"    # -> 29 tools
 ```
 
-`FAIRFLUIDS_MINERU_BIN` overrides the MinerU executable if it is not next to the
-interpreter or on `PATH`.
+The server looks for `mineru-kit` next to its interpreter, then in uv's tool directory
+(`~/.local/bin`, or `UV_TOOL_BIN_DIR` / `XDG_BIN_HOME`), then on `PATH` — an MCP
+client often starts the server without `~/.local/bin` on `PATH`.
+`FAIRFLUIDS_MINERU_BIN` (the path of `mineru-kit`) overrides all of them.
 
 ## The workflow
 
 | tool | what it does |
 |---|---|
 | `ingest_pdf` | MinerU parses the PDF into markdown + one CSV per table (`pdf_base64` if the file is not on this machine) |
+| `job_status` / `cancel_job` | follow or stop a parse still running in the background |
 | `find_pdf` | search this host for a PDF by filename fragment, title word or year |
 | `ingest_doi` | fetch an *open-access* paper by DOI (Crossref + Unpaywall); closed articles stay local |
 | `ingest_table_file` | register a CSV or Excel file as tables, without MinerU |
@@ -141,6 +175,49 @@ interpreter or on `PATH`.
 | `read_document` | read the document back, with what changed since the build before |
 | `workspace_status` | what is done, what is missing; with no argument, one line per paper |
 | `drop_workspace` | delete a whole paper's workspace |
+
+### Parsing runs in the background
+
+MinerU needs about 5 s per page on a CPU (`basic` tier), longer than an MCP client waits for
+one tool call. So `ingest_pdf` and `ingest_doi` start the parse as a detached
+job (`fairfluids.mcp.jobs`) and wait up to `wait_seconds` (default 20). A short
+paper returns its tables as before; a longer one returns `state: running` and a
+`job_id`. The parse keeps going on its own, even if the request is cancelled or
+the server restarts, and stores the source when it is done. `job_status` reports
+the state and the log tail; a worker that died is reported as `failed`. While a
+parse runs, its slot is taken, and the workspace cannot be dropped.
+
+The job lives in `<workspace>/jobs/<job_id>/` (`job.json`, `log.txt`). From
+Python, `pipeline.ingest_pdf` stays synchronous unless `background=True`.
+
+### Tables are checked against the PDF's text layer
+
+MinerU reads a table from the page *image*. On a born-digital PDF the same
+characters also sit in the file's text layer, exactly as typeset, and where the
+two disagree the text layer is right. After parsing, every table's numbers are
+counted against the numbers the text layer holds inside the table's box
+(`fairfluids.mcp.textlayer`, via `pypdfium2`); a number the cells hold more
+often than the text was put there by the parser.
+
+The case that made this necessary: MinerU 4.2.3 read an en dash ("no literature
+value") as `1` in three cells of one table. The round trip cannot see that — the
+`1` is in the cell it was invented in.
+
+- `list_tables` shows each table's verdict (`ok`, `mismatch: …`, `unverified`).
+- `describe_table` and `map_table` start their `next` with a CAUTION naming the
+  suspect cells.
+- `build_document`'s `text_layer` check fails only when a suspect number reached
+  the document; one in a column nobody mapped is reported, not failed on.
+- Cells with super- or subscripts (`10 ^ 12 × κ`) are not counted: the text
+  layer runs `10^12` together into `1012`. They are unit headers, not values.
+
+Its limits: the comparison is by count inside the table's box, because MinerU
+gives a box per table, not per cell. A genuine `1` elsewhere in the same table
+can cover an invented one (on the test paper, one of four was covered this way).
+A rotated page is compared against the whole page, which is weaker. A scanned
+PDF, or a content list registered without `pdf_path`, has no text layer to
+compare against: its tables are `unverified`, and the check says so instead of
+passing silently.
 
 ### A paper is usually two files
 
@@ -351,7 +428,7 @@ end to end:
 ```python
 from fairfluids.mcp import pipeline as p
 
-p.register_parsed("paper_content_list.json", name="demo")                 # any MinerU output
+p.register_parsed("paper_content_list.json", name="demo")                 # a Content List V1
 p.register_parsed("si_content_list.json", name="demo", source="si")
 p.map_table("demo", "paper_t1", spec)
 p.register_extraction("demo", "method", {...}, quote="...")
