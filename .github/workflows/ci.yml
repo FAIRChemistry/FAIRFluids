@@ -70,25 +70,15 @@ jobs:
   schema-regen:
     name: generated schema matches spec
     runs-on: ubuntu-latest
-    env:
-      # Pinned: the generator's output must not move under us.
-      MDMODELS_VERSION: "0.2.5"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cargo/bin/md-models
-          key: md-models-${{ env.MDMODELS_VERSION }}
-      - name: Install md-models (Rust CLI)
-        run: |
-          if [ ! -x ~/.cargo/bin/md-models ]; then
-            cargo install mdmodels --version "$MDMODELS_VERSION" --locked
-          fi
-      # Compares against a fresh regeneration, normalising the @context blocks
-      # that md-models emits in non-deterministic order.
+      - uses: astral-sh/setup-uv@v5
+      # The generator's version is pinned by the `schema` extra.
+      - name: Install the schema generator
+        run: uv pip install --system -e ".[schema]"
       - name: Schema must match the spec
         run: python scripts/check_schema_sync.py
       # The class diagram is generated from the same spec; hand-maintained it

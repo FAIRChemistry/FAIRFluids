@@ -1,16 +1,18 @@
 """Check that the generated schema still matches the Markdown spec.
 
 ``src/fairfluids/core/lib.py`` is generated from ``specifications/model3.3.md``
-by md-models. This script regenerates it into a temporary file and compares.
+by ``mdmodels-core``, the Python build of md-models (the ``schema`` extra, where
+its version is pinned). This script regenerates it and compares.
 
-md-models emits the JSON-LD ``@context`` dictionaries in **non-deterministic
-order** (Rust hash-map iteration), so a byte-exact comparison produces spurious
-failures on every run. Since ``@context`` is a mapping, entry order carries no
-meaning; both sides are normalised by sorting the entries of each context block
-before diffing. Any other difference is a real drift and fails the check.
+The generator emits the prefixes of the JSON-LD ``@context`` dictionaries in
+**non-deterministic order** (Rust hash-map iteration). Since ``@context`` is a
+mapping, entry order carries no meaning: every context block is sorted before it
+is written or compared, so the same spec always gives the same file. Any
+difference is a real drift and fails the check.
 
 Usage::
 
+    uv pip install -e ".[schema]"
     python scripts/check_schema_sync.py            # check only, exit 1 on drift
     python scripts/check_schema_sync.py --write    # regenerate in place
 """
@@ -20,10 +22,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import re
-import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,16 +60,17 @@ def normalize(text: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def regenerate(destination: Path) -> None:
-    if shutil.which("md-models") is None:
+def generate() -> str:
+    """The Pydantic module the spec describes, with sorted ``@context`` blocks."""
+    try:
+        from mdmodels_core import DataModel, Templates
+    except ImportError:
         sys.exit(
-            "error: md-models not found on PATH.\n"
-            "Install it from https://fairchemistry.github.io/md-models/"
+            "error: mdmodels-core is not installed in this Python.\n"
+            'Install it with: uv pip install -e ".[schema]"'
         )
-    subprocess.run(
-        ["md-models", "convert", "-i", str(SPEC), "-t", "python-pydantic", "-o", str(destination)],
-        check=True,
-    )
+    model = DataModel.from_markdown(str(SPEC))
+    return normalize(model.convert_to(Templates.PythonPydantic, {}))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -80,16 +80,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    expected = generate()
+
     if args.write:
-        regenerate(TARGET)
+        TARGET.write_text(expected, encoding="utf-8")
         print(f"regenerated {TARGET.relative_to(ROOT)}")
         return 0
 
-    with tempfile.TemporaryDirectory() as tmp:
-        fresh = Path(tmp) / "lib.py"
-        regenerate(fresh)
-        expected = normalize(fresh.read_text(encoding="utf-8"))
-        actual = normalize(TARGET.read_text(encoding="utf-8"))
+    actual = TARGET.read_text(encoding="utf-8")
 
     if expected == actual:
         print(f"ok: {TARGET.relative_to(ROOT)} matches {SPEC.relative_to(ROOT)}")

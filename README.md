@@ -182,9 +182,11 @@ fairfluids-neo4j/   separate distribution: knowledge-graph loader
 the spec:
 
 ```bash
+uv pip install -e ".[schema]"                  # the pinned generator, mdmodels-core
 python scripts/check_schema_sync.py --write
 ```
 
 CI runs `python scripts/check_schema_sync.py` to verify the committed schema
-still matches the spec. The check normalises the JSON-LD `@context` blocks,
-which md-models emits in non-deterministic order; every other difference fails.
+still matches the spec. The script sorts the JSON-LD `@context` blocks, which
+the generator emits in non-deterministic order, so regenerating an unchanged
+spec changes nothing.

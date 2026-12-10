@@ -12,7 +12,7 @@ so two dumps of the same data are never equal — ingesting one table twice
 produces JSON that differs in every ``@id``. That defeats diffing two revisions
 of a document (the real change drowns in UUID noise), content-hashing one for
 provenance, deduplicating or merging a corpus, and any "did this pipeline
-change its output?" check in CI. md-models 0.2.5 embeds its templates at
+change its output?" check in CI. md-models embeds its templates at
 compile time and offers no hook for that factory, so the identifiers are minted
 here instead, after the objects exist.
 

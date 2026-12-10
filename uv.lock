@@ -591,6 +591,9 @@ notebooks = [
     { name = "nbclient" },
     { name = "nbformat" },
 ]
+schema = [
+    { name = "mdmodels-core" },
+]
 semantics = [
     { name = "rdflib" },
 ]
@@ -621,6 +624,7 @@ requires-dist = [
     { name = "marimo", marker = "extra == 'authoring'", specifier = ">=0.9" },
     { name = "matplotlib", marker = "extra == 'viz'", specifier = ">=3.7" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.2" },
+    { name = "mdmodels-core", marker = "extra == 'schema'", specifier = "==0.2.7" },
     { name = "nbclient", marker = "extra == 'notebooks'", specifier = ">=0.10" },
     { name = "nbformat", marker = "extra == 'notebooks'", specifier = ">=5.10" },
     { name = "numpy", specifier = ">=1.24" },
@@ -637,7 +641,7 @@ requires-dist = [
     { name = "scipy", marker = "extra == 'analysis'", specifier = ">=1.10" },
     { name = "sympy", marker = "extra == 'analysis'", specifier = ">=1.12" },
 ]
-provides-extras = ["viz", "semantics", "analysis", "bayesian", "tabular", "mcp", "authoring", "thermoml", "dev", "notebooks", "all"]
+provides-extras = ["viz", "semantics", "analysis", "bayesian", "tabular", "mcp", "authoring", "thermoml", "dev", "schema", "notebooks", "all"]
 
 [[package]]
 name = "fastjsonschema"
@@ -1397,6 +1401,35 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ae/91/762d7755d971aff8a28d75f7961656148edf27875c8026e6385aaab08ae7/mcp_types-2.2.0.tar.gz", hash = "sha256:d3ed53703ddd10d9c6399f29d322bb66f3f67ab41348ac8556ba23e07fedefad", size = 65892, upload-time = "2026-09-07T16:06:25.187Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8f/d7/6ffba5d8cd5dd9b8a19478875c50e04945314ba5074e84d749283f27f62d/mcp_types-2.2.0-py3-none-any.whl", hash = "sha256:ea476b73ee86709ab5abc9452385ed36cc05907e582355622e294595c9a04f13", size = 69106, upload-time = "2026-09-07T16:06:21.461Z" },
+]
+
+[[package]]
+name = "mdmodels-core"
+version = "0.2.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/0f/131e75fe45a6a477446ca63512e39372af707057d5c9fabb29d0d2fa70e8/mdmodels_core-0.2.7.tar.gz", hash = "sha256:fbb8d744ed947aa4d3b89ab49ea61ca0620bf7ba71a540e1f6816f7792524d6e", size = 159629, upload-time = "2025-09-24T10:53:55.807Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/95/2d/64a9bc9cfea7109657c4412e2a79bb3e26497387dcfeb37d354050bd05fd/mdmodels_core-0.2.7-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:4b396deb13b9b9d6d0fe249b1cad68866be0a531e89c5d19a8a154f7d9c089b6", size = 2351015, upload-time = "2025-09-24T10:53:52.871Z" },
+    { url = "https://files.pythonhosted.org/packages/f9/20/63edb5ae3a292672f7cd05612db258b07155f2fc61046c29268f1102b598/mdmodels_core-0.2.7-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:89fad194cb2024dadddc78154611339a683d89ae23961af657b56b755d73db0c", size = 2225037, upload-time = "2025-09-24T10:53:47.122Z" },
+    { url = "https://files.pythonhosted.org/packages/19/85/a0a5f19620d889a40b3fac73081133698ea98060958e171ef96e932282c4/mdmodels_core-0.2.7-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:53c0567e881847132f87ef5e73c714cdd6a618cb073d3c1a164c2cade92c8280", size = 2476338, upload-time = "2025-09-24T10:52:38.355Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/ac/17ef366525cec541fff01f138838c9b23ecda255b194e39e0225cbe39958/mdmodels_core-0.2.7-cp312-cp312-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:963308e86b5871ea4148729a759eee32fbb06079839bef7d631514b7454daea6", size = 2413706, upload-time = "2025-09-24T10:52:54.514Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/44/a3fa3369db5b8c72a86478f5665b7560055e264b4dc1ef6de560f90f4c7c/mdmodels_core-0.2.7-cp312-cp312-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:728738389e31729176dc5883d0d62d41af655646be692e6b1cc37d6b7c1245c2", size = 2785437, upload-time = "2025-09-24T10:53:09.152Z" },
+    { url = "https://files.pythonhosted.org/packages/23/7b/1c2a83c0177201cf31e8e05785cfe734889d39f10747afff0302f4020194/mdmodels_core-0.2.7-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:8dd15afe41241553789087bdafbad370698e1f53e266799e1d8fded05a1b6325", size = 2510283, upload-time = "2025-09-24T10:53:35.29Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/5a/a62b6675ac2fcff767e829ccddd1c7c1cc46f1354574287e7705fa3c3cd4/mdmodels_core-0.2.7-cp312-cp312-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:ab0f00503ce364d94388eb0c33f7cd296d8c3bc98c4ab11fe3941b58d3ba7e62", size = 2669453, upload-time = "2025-09-24T10:53:23.613Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/ad/04c23886dd50964f8cf0b98f153f48ec310465dff8d4dc0680c59c660b20/mdmodels_core-0.2.7-cp312-cp312-win_amd64.whl", hash = "sha256:b9edd2b40c52251d33cc5146d2ec2c4b3890befbd57ef12d36e6bd787627789e", size = 2060452, upload-time = "2025-09-24T10:54:00.571Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/98/245ee93b414fae3c84ad7da97851266e2c9300fd515cde615a27fba80fc3/mdmodels_core-0.2.7-cp313-cp313-macosx_10_12_x86_64.whl", hash = "sha256:bbad63ea3a30e3c2b947f6c6db7a30567de6daa4af7c6416f0063cf9048d9059", size = 2350835, upload-time = "2025-09-24T10:53:54.198Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/b8/9abd3a5bc86115c74393b27a2d8b4509aa11f93f49a9c3c336b0b45bcb1e/mdmodels_core-0.2.7-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:e141e0b58ae70123948ea5ae9d62ac4c83bb2a970e98ff8b8814135287b16036", size = 2225031, upload-time = "2025-09-24T10:53:48.451Z" },
+    { url = "https://files.pythonhosted.org/packages/7e/91/cf7deb03a9cd249fb3cf0dcd0adac485bf4e1934e596179e016216f4cf44/mdmodels_core-0.2.7-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:f42bd415b595175598f1fe2c47805f38d96570ab22dfdbda047637797d7ceb2c", size = 2475937, upload-time = "2025-09-24T10:52:39.886Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/9b/3c6cd8fd33afc14b07ad3d56093b05e9a5e1d7504f9074c325f6177aff95/mdmodels_core-0.2.7-cp313-cp313-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:cc860ccb29199e230eaaba2b3960cee5a56addacd7320e27c1d83c6333ac755a", size = 2413826, upload-time = "2025-09-24T10:52:56.287Z" },
+    { url = "https://files.pythonhosted.org/packages/cd/c8/ef58e727af898d67963a6fe03064d678b454f72085674f78362896fdcdf4/mdmodels_core-0.2.7-cp313-cp313-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:7322d0c156901c60b0011406cab3844f5045590fd2affc58b49f31b8373665c4", size = 2787702, upload-time = "2025-09-24T10:53:10.792Z" },
+    { url = "https://files.pythonhosted.org/packages/9a/a4/326869bba6711494493606dd2ab718fc60705b8e3c6f02aa4ac8dd138a2e/mdmodels_core-0.2.7-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:680bac28dff7baa562e7c40e6bd7dcd5b05be90d14b8fc9811eddf758e9f9df5", size = 2509957, upload-time = "2025-09-24T10:53:36.874Z" },
+    { url = "https://files.pythonhosted.org/packages/48/3f/d58e868ee47070a896932967445c9238c10c2e5ad514ff2e9e3f0ea69102/mdmodels_core-0.2.7-cp313-cp313-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:1f4540fc33395d90cfc5e738b9d264a41d166d4f5d9b695c81eeb085167a0f27", size = 2669241, upload-time = "2025-09-24T10:53:25.305Z" },
+    { url = "https://files.pythonhosted.org/packages/37/b8/585fbfe698a272a0cc5777ba6e77494ebe6b3eac60f14d3d54656356ab84/mdmodels_core-0.2.7-cp313-cp313-win_amd64.whl", hash = "sha256:7a9082dc5a1391d168058ed22361e89eea286a127dd70e20dcc148e047cb459c", size = 2060541, upload-time = "2025-09-24T10:54:01.959Z" },
+    { url = "https://files.pythonhosted.org/packages/53/d5/8e5ea53e2aa7358476c332c46be4cc0a5f4d07610347f41d0de84f4e1bc3/mdmodels_core-0.2.7-cp313-cp313t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:6ac610d20eb45b99d3d308748b36211ee0e15605f5e0c147c68ed0293d050d3b", size = 2476544, upload-time = "2025-09-24T10:52:41.647Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/2c/89ca6391c1021f5a8a235daa52564609b83b60231113a0c8876a43ee7c6b/mdmodels_core-0.2.7-cp313-cp313t-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:b74bdee8da5280ee621885eb23fc42decc27e06e485ebeec4fa8f7d2f12d79fe", size = 2413302, upload-time = "2025-09-24T10:52:57.521Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/88/a4f8b15d0728e1355b28e6efd02e22b0b2624ddf5a8701e6032b1e4b8e5b/mdmodels_core-0.2.7-cp313-cp313t-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:f4b9043a494202e4c168d9892fcb536d7cdc3a091515f9d59eaa701f9bbdd49b", size = 2788129, upload-time = "2025-09-24T10:53:12.033Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/3c/c8c0eb696ced23d9f49eea23d461dd45da9c2cbb88c11bf27ecd6b1d3d2f/mdmodels_core-0.2.7-cp314-cp314-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:9ea398e34f13c1c82429dc3c39293b73519ed72fc5f72178b32aa7988d24ca3f", size = 2507619, upload-time = "2025-09-24T10:53:38.199Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/47/ec8f74b31de2d7ae7061bdee5e1cef30a6b674d25d5652c4deafee27ed39/mdmodels_core-0.2.7-cp314-cp314-manylinux_2_5_i686.manylinux1_i686.whl", hash = "sha256:f4117dc9bc5cc53ea08585b418d3673613498d2458444310d07310fab79de379", size = 2671244, upload-time = "2025-09-24T10:53:26.753Z" },
 ]
 
 [[package]]
