@@ -132,11 +132,10 @@ def test_unread_element_is_class_a(tmp_path):
     p = tmp_path / "x.xml"
     p.write_text(xml, encoding="utf-8")
     sample = [x for x in loss_list(roundtrip_file(p)) if x[1] == "sample"]
+    # nSampleNm and nStep are numbering (structure), not facts.
     assert sample == [
-        ("context", "sample", "Compound/Sample/nSampleNm", "e", "no_schema_slot", 1),
         ("context", "sample", "Compound/Sample/purity/nPurityMass", "a", "not_read", 1),
         ("context", "sample", "Compound/Sample/purity/nPurityMassDigits", "e", "no_schema_slot", 1),
-        ("context", "sample", "Compound/Sample/purity/nStep", "e", "no_schema_slot", 1),
     ]
 
 

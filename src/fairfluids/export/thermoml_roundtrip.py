@@ -92,7 +92,10 @@ ELEMENT_TABLE: tuple[tuple[str, bool, bool], ...] = (
     # --- datasets ---
     (P, True, True),
     (f"{P}/Component", True, True),
-    (f"{P}/Component/nSampleNm", True, False),
+    # Only as `sample_link`: which of a compound's several samples a dataset
+    # used. The number is read, the sample it points to is not; the schema
+    # would hold the purity per series (Preparation.componentPurity).
+    (f"{P}/Component/nSampleNm", False, True),
     (f"{P}/eExpPurpose", True, True),  # kept as DataSet.name
     (f"{P}/PhaseID/ePhase", False, True),  # Series.phase / DataPoint.observedPhase
     (f"{P}/PhaseID/*", False, False),

@@ -205,3 +205,61 @@ def test_a_bare_zero_has_no_tolerance():
     assert not _close("0", None, 0.5)
     assert _close("0.000", None, 0.0004)
     assert not _close("0.000", None, 0.0006)
+
+
+# --- structure numbers --------------------------------------------------------
+
+
+def _with_samples(water: int = 1, ethanol: int = 2, numbers=(1, 2)) -> bytes:
+    """Base file with purity samples: one for water, two for ethanol.
+
+    *numbers* are the nSampleNm the two ethanol samples carry (99.5 % first,
+    99.9 % second); *ethanol* is the number the dataset's ethanol component
+    cites.
+    """
+    def sample(n, purity):
+        return (f"<Sample><nSampleNm>{n}</nSampleNm><eSource>Commercial source</eSource>"
+                f"<purity><nStep>1</nStep><nPurityMass>{purity}</nPurityMass>"
+                f"<nPurityMassDigits>3</nPurityMassDigits></purity></Sample>")
+
+    xml = v4.BASE_XML.replace(
+        "<sFormulaMolec>H2O</sFormulaMolec></Compound>",
+        f"<sFormulaMolec>H2O</sFormulaMolec>{sample(1, '99.8')}</Compound>",
+    ).replace(
+        "<sFormulaMolec>C2H6O</sFormulaMolec></Compound>",
+        f"<sFormulaMolec>C2H6O</sFormulaMolec>{sample(numbers[0], '99.5')}"
+        f"{sample(numbers[1], '99.9')}</Compound>",
+    ).replace(
+        "<Component><RegNum><nOrgNum>1</nOrgNum></RegNum></Component>",
+        f"<Component><RegNum><nOrgNum>1</nOrgNum></RegNum><nSampleNm>{water}</nSampleNm></Component>",
+    ).replace(
+        "<Component><RegNum><nOrgNum>2</nOrgNum></RegNum></Component>",
+        f"<Component><RegNum><nOrgNum>2</nOrgNum></RegNum><nSampleNm>{ethanol}</nSampleNm></Component>",
+    )
+    return xml.encode()
+
+
+def _findings(a: bytes, b: bytes) -> set[tuple]:
+    return {(o.kind, o.status, o.key, o.t0, o.t1) for o in diff(read(a), read(b)) if o.status != "ok"}
+
+
+def test_sample_numbers_are_structure():
+    # The ethanol samples numbered 1, 2 or 7, 3: the same file. Only the
+    # reference to the 99.9 % sample is a fact, whatever its number.
+    a = _with_samples(ethanol=2, numbers=(1, 2))
+    b = _with_samples(ethanol=3, numbers=(7, 3))
+    assert _findings(a, b) == set()
+    links = [o for o in diff(read(a), read(a)) if o.kind == "sample_link"]
+    # water has one sample: its reference is not a fact
+    assert [(o.key, o.status) for o in links] == [(f"ds1:{v4.ETHANOL_KEY}", "ok")]
+    xs = {o.xpath for o in diff(read(a), read(a))}
+    assert not {x for x in xs if x.endswith("/nSampleNm") and x.startswith("Compound")}
+    assert "Compound/Sample/purity/nStep" not in xs
+
+
+def test_relinked_sample_is_one_finding():
+    a = _with_samples(ethanol=2)  # the 99.9 % sample
+    b = _with_samples(ethanol=1)  # the 99.5 % sample
+    (f,) = _findings(a, b)
+    assert f[:3] == ("sample_link", "changed", f"ds1:{v4.ETHANOL_KEY}")
+    assert "nPurityMass=99.9" in f[3] and "nPurityMass=99.5" in f[4]

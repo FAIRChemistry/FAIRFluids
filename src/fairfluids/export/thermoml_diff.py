@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional, Union
 from xml.etree import ElementTree as ET
 
-__all__ = ["Outcome", "read", "diff", "facts", "summarize", "normalized_xpath"]
+__all__ = ["Outcome", "STRUCTURE_XPATHS", "is_structural", "read", "diff", "facts", "summarize", "normalized_xpath"]
 
 # ---------------------------------------------------------------------------
 # Reading
@@ -293,6 +293,36 @@ def _read_rows(pom: ET.Element) -> list[dict[str, Any]]:
     return rows
 
 
+#: Numbers that only tie one part of a file to another — a sample to the
+#: datasets that used it, the order of purification steps. They are not facts:
+#: an exporter numbers them afresh, and what they tie together is compared
+#: instead (``sample_link``). Like nOrgNum, nPropNumber, nVarNumber,
+#: nConstraintNumber, the dataset number and the uncertainty assessment
+#: numbers, which the reader never turns into facts at all.
+STRUCTURE_XPATHS = (
+    "Compound/Sample/nSampleNm",
+    "Compound/Sample/purity/nStep",
+    "Compound/Sample/ComponentSample/*",
+    f"{_POM}/Component/nSampleNm",
+    "ReactionData/Participant/nSampleNm",
+)
+
+
+def is_structural(xpath: str) -> bool:
+    return any(
+        xpath == p or (p.endswith("/*") and xpath.startswith(p[:-1])) for p in STRUCTURE_XPATHS
+    )
+
+
+def _sample_content(smp: ET.Element) -> list[tuple[str, str]]:
+    return [(p, t) for p, t in _leaves(smp, "Compound/Sample") if not is_structural(p)]
+
+
+def _sample_key(smp: ET.Element) -> str:
+    """A sample as what it is (source, purity …), whatever its number."""
+    return "; ".join(f"{p.rsplit('/', 1)[-1]}={t}" for p, t in sorted(_sample_content(smp)))
+
+
 def read(source: Union[str, Path, bytes]) -> dict[str, Any]:
     """Read a ThermoML file (path or bytes) into a plain-data *reading*."""
     if isinstance(source, (bytes, bytearray)):
@@ -340,8 +370,13 @@ def read(source: Union[str, Path, bytes]) -> dict[str, Any]:
                 ]
                 + [("Compound/sCommonName", n) for n in names[1:] if n == names[0]],
                 "sample": [
-                    lf for s in _children(c, "Sample") for lf in _leaves(s, "Compound/Sample")
+                    lf for smp in _children(c, "Sample") for lf in _sample_content(smp)
                 ],
+                # nSampleNm -> what that sample is, for the datasets' references
+                "samples": {
+                    _int(_child(smp, "nSampleNm")): _sample_key(smp)
+                    for smp in _children(c, "Sample")
+                },
             }
         )
 
@@ -351,18 +386,23 @@ def read(source: Union[str, Path, bytes]) -> dict[str, Any]:
         states += [_read_state(v, "con") for v in _children(pom, "Constraint")]
         comps = []
         sample = []
+        sample_refs = []
         for comp in _children(pom, "Component"):
             comps.append(_org(comp))
+            num = _int(_child(comp, "nSampleNm"))
+            if num is not None:
+                sample_refs.append((_org(comp), num))
             sample += [
                 (p, t) for p, t in _leaves(comp, f"{_POM}/Component")
                 if not p.endswith("/nOrgNum") and not p.endswith("/nCompIndex")
-                and not p.endswith("/nCASRNum")
+                and not p.endswith("/nCASRNum") and not is_structural(p)
             ]
         datasets.append(
             {
                 "number": _int(_child(pom, "nPureOrMixtureDataNumber")),
                 "components": comps,
                 "sample": sample,
+                "sample_refs": sample_refs,
                 "info": _leaves(pom, _POM, skip=_DS_HANDLED),
                 "props": [_read_property(p) for p in _children(pom, "Property")],
                 "states": states,
@@ -377,6 +417,7 @@ def read(source: Union[str, Path, bytes]) -> dict[str, Any]:
         if isinstance(el.tag, str)
         and _local(el.tag) not in ("Version", "Citation", "Compound", _POM)
         for lf in _leaves(el, _local(el.tag))
+        if not is_structural(lf[0])
     ]
     return {
         "citation": citation,
@@ -658,6 +699,7 @@ class _Diff:
                     missing_note=note)
         self.leaves("context", "sample", d["sample"], e["sample"], f"ds{n}", n, pclass,
                     missing_note=note)
+        self.sample_links(d, e, n, pclass, note)
         self.leaves("context", "dataset_info", d["info"], e["info"], f"ds{n}", n, pclass,
                     missing_note=note)
 
@@ -668,6 +710,32 @@ class _Diff:
         pmap = self.align_props(d, e, rmap, n, pclass, note)
         self.state_values(d, e, smap, rmap, n, pclass, note)
         self.prop_values(d, e, pmap, rmap, n, pclass, note)
+
+    def sample_links(self, d: dict, e: dict, n: int, pclass: str, note: str) -> None:
+        """Which sample a dataset used — a fact only where the compound has several.
+
+        With one sample per compound the reference says nothing the compound
+        does not; with several, it says which purity the measurement had.
+        """
+        samples_a = {c["org"]: c.get("samples", {}) for c in self.a["compounds"]}
+        samples_b = {c["org"]: c.get("samples", {}) for c in self.b["compounds"]}
+        refs_b = {self.ckey(org, "b"): num for org, num in e.get("sample_refs", [])}
+        x = f"{_POM}/Component/nSampleNm"
+        for org, num in d.get("sample_refs", []):
+            mine = samples_a.get(org, {})
+            if len(mine) < 2:
+                continue
+            label = f"ds{n}:{self.ckey(org, 'a')}"
+            t0 = mine.get(num)
+            key = self.ckey(org, "a")
+            num_b = refs_b.get(key)
+            org_b = next((ob for ob, oa in self.cmap.items() if oa == org), None)
+            t1 = samples_b.get(org_b, {}).get(num_b) if num_b is not None else None
+            if t1 is None:
+                self.emit("context", "sample_link", x, "missing", label, t0, None, n, pclass, note)
+            else:
+                self.emit("context", "sample_link", x, "ok" if t0 == t1 else "changed",
+                          label, t0, t1, n, pclass)
 
     # -- states ------------------------------------------------------------------
 
@@ -1283,7 +1351,7 @@ def _rows_contained(sigs: list[tuple[Optional[float], frozenset]],
 
 
 def _empty_dataset() -> dict:
-    return {"number": None, "components": [], "sample": [], "info": [], "props": [],
+    return {"number": None, "components": [], "sample": [], "sample_refs": [], "info": [], "props": [],
             "states": [], "rows": []}
 
 

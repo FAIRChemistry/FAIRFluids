@@ -26,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from fairfluids.export.thermoml_diff import STRUCTURE_XPATHS, is_structural  # noqa: E402
 from fairfluids.export.thermoml_roundtrip import LOSS_CLASSES, roundtrip_file  # noqa: E402
 
 _XSD = None
@@ -127,9 +128,12 @@ def report(args: argparse.Namespace) -> int:
             if c not in examples and exs:
                 examples[c] = [r["path"]] + exs[0]
     cov_lost: Counter = Counter()
+    structure: Counter = Counter()
     for r in ok:
         for x, (n0, n1) in r.get("coverage", {}).items():
-            if n0 > n1:
+            if is_structural(x):
+                structure[x] += n0  # numbering: not a fact, written afresh
+            elif n0 > n1:
                 cov_lost[x] += n0 - n1
     not_repr: Counter = Counter()
     skipped: Counter = Counter()
@@ -176,6 +180,11 @@ def report(args: argparse.Namespace) -> int:
         n = sum(c.values())
         rows.append([level, kind, n, _pct(c["kept"], n)] + [c[k] for k in CLASSES])
     p(_table(["level", "kind", "facts", "kept"] + list(CLASSES), rows))
+
+    p("\n#### Structure, not counted as facts\n")
+    p("Numbers that only tie parts of a file together; an export numbers them afresh "
+      f"({', '.join(f'`{x}`' for x in STRUCTURE_XPATHS)}):\n")
+    p(_table(["XPath", "elements in T0"], [[f"`{x}`", n] for x, n in structure.most_common()]))
 
     p("\n#### Top 20 lost XPaths (facts)\n")
     p(_table(["XPath", "class", "lost"],
