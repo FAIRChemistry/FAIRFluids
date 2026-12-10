@@ -46,6 +46,7 @@ fairfluids template -p density,viscosity -c water,glycerol -o study.xlsx
 | `-c, --compounds` | components; each gets a mole-fraction column |
 | `-u, --unit Q=UCUM` | override a default unit, e.g. `-u temperature=Cel` |
 | `--no-uncertainty` | drop the `u(...)` columns |
+| `--mides` | also ask for the MIDES context: lots, prepared batches, storage, water at use |
 | `--list-quantities` | print the quantity vocabulary |
 
 The workbook has four sheets: `README` (what to do), `data` (the measurements),
@@ -104,6 +105,8 @@ constants:
 | `uncertainty` | the standard uncertainty of another column |
 | `series_key` | a sample label — distinct values are distinct samples |
 | `preparation` | how the sample was made, not what was measured on it |
+| `sample` | which prepared batch a row was measured on (a sampleID) |
+| `storage` | the sample's storage at measurement: its age, its water content then |
 | `ignore` | carried in the file, not in the document |
 
 When the mixture is named outside the table ("Table 3: glyceline at
@@ -476,6 +479,68 @@ The value lands in that series' `Preparation`. Available fields are
 so its rows must agree about how it was made; rows that disagree are refused,
 because that means the grouping is wrong rather than that one row wins.
 
+### The solvent as used (MIDES)
+
+MIDES (Minimum Information for DES Experiments) asks what the solvent *was*
+when it was measured: which lots it was mixed from, how much of each, when,
+how it was stored, and its water content at use. A table rarely prints this;
+it is stated once in the mapping, and the rows only say which batch they were
+measured on:
+
+```yaml
+compounds:
+  chcl:
+    role: hba
+    lot:
+      - {source: commercial, supplier: "Example Chemicals", productNumber: EX-1001,
+         lotNumber: L-24-0317,
+         step: [{purity: 98.0, purityBasis: mass_fraction, analysisMethod: ["Stated by supplier"]},
+                {purificationMethod: ["Dried by vacuum heating"], waterMassPercent: 0.05,
+                 analysisMethod: ["Karl Fischer titration"]}]}
+methods:
+  karl_fischer: {name: "Coulometric Karl Fischer titration"}
+  rheometer: {name: "Rotational rheometer",
+              parameter: [{name: shearRate, numericValue: 100, unit: /s}]}
+samples:
+  glyceline_b1:
+    preparedAt: "2026-03-02T09:00"
+    preparation:
+      method: heating and stirring
+      temperature: 80
+      temperatureUnit: Cel
+      weighing: {chcl: {mass: 13.962, unit: g, balanceResolution: 0.0001}, ...}
+      waterContentMethod: karl_fischer
+  glyceline_b1_c1: {derivedFrom: glyceline_b1, reuseCycle: 1, recoveredFraction: 0.91, ...}
+storage: {container: "glass vial, PTFE cap", atmosphere: N2, temperature: 25,
+          temperatureUnit: Cel, lightExposure: dark, waterContentMethod: karl_fischer,
+          stabilityObservation: "clear liquid"}
+water_basis: water_included     # the mole fractions hold the water as measured
+series: {phase: liquid}
+columns:
+  batch: {role: sample}
+  "age / d": {role: storage, field: duration, unit: d}
+  "water at use / %": {role: storage, field: waterContent, unit: "%"}
+  "eta / mPa s": {role: output, quantity: viscosity, unit: mPa.s, method: rheometer}
+```
+
+- Rows on different batches are different series, as rows of different
+  compositions are; several series may stand on one batch (measured at two
+  ages, say) and then share one `Sample`.
+- A sample's lots default to the only lot of each compound in its
+  composition; a compound with several lots must be named in
+  `preparation.sourceLot`. Weighed masses are given per compound.
+- Storage is per series: the `storage` block holds what is the same for all,
+  `storage` columns what differs (age, water content at use).
+- The complete example is `scripts/make_mides_example.py`, which builds
+  `examples/mides_reference_glyceline.json` from a mapping like this one, and
+  `fairfluids validate … --profile mides` checks the result.
+
+For a lab that fills in a template instead, `fairfluids template … --mides`
+adds the sheets `lots` (one row per lot) and `samples` (one row per batch,
+with the weighed masses), a `sampleID` and two storage columns on `data`, and
+the storage, water-method, phase, pressure and composition-uncertainty fields
+on `metadata`. Reading it back needs no mapping file, as for any template.
+
 ### What the printed page did to the table
 
 A parsed table carries the page with it. Three artifacts are common enough to
@@ -581,6 +646,8 @@ modelling decision, not a formatting one:
   one `Series` each, with the composition fixed in `condition`.
 - A **`series_key`** column splits further, which is how replicate preparations
   of the same composition stay apart.
+- A **`sample`** column splits by prepared batch, and links each series to its
+  `Sample`: rows on different batches are different samples.
 - `series: {in_situ: true}` is the exception: one sample whose composition was
   changed in place (a titration). Then composition becomes an input dimension of
   a single `Series`, as the schema prescribes for that case.

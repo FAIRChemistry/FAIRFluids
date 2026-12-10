@@ -41,8 +41,21 @@ from .reshape import ReshapeSpec
 
 Role = Literal[
     "input", "output", "composition", "composition_ratio",
-    "series_key", "uncertainty", "preparation", "ignore",
+    "series_key", "uncertainty", "preparation", "sample", "storage", "ignore",
 ]
+
+#: Fields of ``SampleStorage`` a table column can fill (role='storage'), and
+#: whether the value is a number with a unit. Storage is per series: one
+#: sample can be measured at several ages, each with its own water content.
+STORAGE_FIELDS: dict[str, bool] = {
+    "duration": True,
+    "waterContent": True,
+    "temperature": True,
+    "container": False,
+    "atmosphere": False,
+    "lightExposure": False,
+    "stabilityObservation": False,
+}
 
 #: Fields of ``Preparation`` a table column can fill, and whether the value is
 #: a number with a unit. A formulation table routinely prints how the sample
@@ -117,7 +130,15 @@ class ColumnSpec(BaseModel):
         description="For role='preparation': which field of the sample's "
         f"Preparation the column fills — one of {sorted(PREPARATION_FIELDS)}. "
         "Use it for a column that describes how the sample was made (the "
-        "temperature it was synthesised at) rather than something measured on it.",
+        "temperature it was synthesised at) rather than something measured on it. "
+        "For role='storage': which field of the series' SampleStorage — one of "
+        f"{sorted(STORAGE_FIELDS)} (the sample's age and water content at use).",
+    )
+    method: Optional[str] = Field(
+        default=None,
+        description="For role='output': the key in `methods` of the method this "
+        "property was measured with, when it is not the table's `method` (a "
+        "viscosity from a rheometer next to a density from a densimeter).",
     )
 
     @model_validator(mode="after")
@@ -134,16 +155,19 @@ class ColumnSpec(BaseModel):
                 )
             if self.scale == 0:
                 raise ValueError("`scale` of 0 would erase every value in the column")
-        if self.role == "preparation":
-            if self.field not in PREPARATION_FIELDS:
+        if self.role in ("preparation", "storage"):
+            fields = PREPARATION_FIELDS if self.role == "preparation" else STORAGE_FIELDS
+            if self.field not in fields:
                 raise ValueError(
-                    f"role='preparation' needs a `field`, one of "
-                    f"{sorted(PREPARATION_FIELDS)} (got {self.field!r})"
+                    f"role={self.role!r} needs a `field`, one of "
+                    f"{sorted(fields)} (got {self.field!r})"
                 )
-            if PREPARATION_FIELDS[self.field] and not self.unit:
-                raise ValueError(f"preparation field {self.field!r} needs a `unit`")
+            if fields[self.field] and not self.unit:
+                raise ValueError(f"{self.role} field {self.field!r} needs a `unit`")
         elif self.field:
-            raise ValueError("`field` only applies to role='preparation'")
+            raise ValueError("`field` only applies to role='preparation' or 'storage'")
+        if self.method and self.role != "output":
+            raise ValueError("`method` only applies to role='output'")
         if self.role == "composition" and not self.compound:
             raise ValueError("role='composition' needs a `compound`")
         if self.role == "composition_ratio":
@@ -228,6 +252,49 @@ class ConstantSpec(BaseModel):
     )
 
 
+class PurificationStepSpec(BaseModel):
+    """One stage of a lot's purification history (schema: PurificationStep)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step: Optional[int] = Field(default=None, description="Ordinal; defaults to the position.")
+    purificationMethod: list[str] = Field(default_factory=list)
+    purity: Optional[float] = Field(default=None, description="Percent, in (0, 100].")
+    purityBasis: Optional[Literal["mole_fraction", "mass_fraction", "volume_fraction"]] = None
+    waterMassPercent: Optional[float] = None
+    waterMolePercent: Optional[float] = None
+    halideMassPercent: Optional[float] = None
+    halideMolePercent: Optional[float] = None
+    analysisMethod: list[str] = Field(
+        default_factory=list,
+        description="How the values were determined; 'Stated by supplier' for a "
+        "certificate of analysis.",
+    )
+
+
+class LotSpec(BaseModel):
+    """A lot of a source chemical (schema: ChemicalLot)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    lotID: Optional[str] = Field(
+        default=None, description="Defaults to '<compoundID>_lot_<n>'."
+    )
+    source: Optional[str] = Field(
+        default=None, description="A LotSource value, e.g. 'commercial'."
+    )
+    status: Optional[str] = None
+    supplier: Optional[str] = None
+    productNumber: Optional[str] = None
+    lotNumber: Optional[str] = None
+    step: list[PurificationStepSpec] = Field(default_factory=list)
+    externalReference: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Links, e.g. a certificate or an XDL drying protocol: "
+        "{referenceID, type, identifier, description}.",
+    )
+
+
 class CompoundSpec(BaseModel):
     """Identity of one compound. Only what is given is written."""
 
@@ -242,6 +309,25 @@ class CompoundSpec(BaseModel):
     molecularFormula: Optional[str] = None
     molecularWeight: Optional[float] = None
     pubChemID: Optional[int] = None
+    role: Optional[str] = Field(
+        default=None,
+        description="A ComponentRole value for this compound in the measured "
+        "system, e.g. 'hba' / 'hbd' for the acceptor and donor of a DES.",
+    )
+    lot: list[LotSpec] = Field(
+        default_factory=list, description="The lots of this compound that were used."
+    )
+
+
+class KeyValueSpec(BaseModel):
+    """A method setting (schema: KeyValue)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    value: Optional[str] = None
+    numericValue: Optional[float] = None
+    unit: Optional[str] = Field(default=None, description="UCUM code of numericValue.")
 
 
 class MethodSpec(BaseModel):
@@ -251,6 +337,92 @@ class MethodSpec(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     software: Optional[str] = None
+    parameter: list[KeyValueSpec] = Field(
+        default_factory=list,
+        description="Fixed settings: a rheometer's shear rate, pHScale = apparent …",
+    )
+
+
+class WeighingSpec(BaseModel):
+    """The mass of one compound's lot weighed in (schema: Weighing)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mass: float
+    unit: str = Field(default="g", description="UCUM code of mass and balanceResolution.")
+    balanceResolution: Optional[float] = None
+    lot: Optional[str] = Field(
+        default=None, description="The lotID; defaults to the compound's only lot."
+    )
+
+
+class PreparationSpec(BaseModel):
+    """How a sample was prepared (schema: Preparation)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    method: Optional[str] = None
+    description: Optional[str] = None
+    temperature: Optional[float] = None
+    temperatureUnit: Optional[str] = None
+    atmosphere: Optional[str] = None
+    dryingProcedure: Optional[str] = None
+    purityControl: Optional[str] = None
+    waterContent: Optional[float] = None
+    waterContentUnit: Optional[str] = None
+    waterContentMethod: Optional[str] = Field(
+        default=None, description="Key in `methods` of the water-content method."
+    )
+    sourceLot: list[str] = Field(
+        default_factory=list,
+        description="The lotIDs mixed. Defaults to the only lot of each compound "
+        "in the sample's composition.",
+    )
+    weighing: dict[str, WeighingSpec] = Field(
+        default_factory=dict, description="Weighed mass per compoundID."
+    )
+
+
+class SampleSpec(BaseModel):
+    """One prepared batch (schema: Sample), referenced by a `sample` column."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: Optional[str] = None
+    preparedAt: Optional[str] = Field(default=None, description="ISO 8601 date or date-time.")
+    derivedFrom: Optional[str] = Field(
+        default=None, description="Key in `samples` of the batch this one was recovered from."
+    )
+    reuseCycle: Optional[int] = None
+    recoveryMethod: Optional[str] = None
+    recoveredFraction: Optional[float] = None
+    preparation: Optional[PreparationSpec] = None
+    externalReference: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Links, e.g. an NMR spectrum of the batch (type 'spectral') "
+        "or its XDL preparation protocol (type 'xdl').",
+    )
+
+
+class StorageSpec(BaseModel):
+    """Storage shared by every series (schema: SampleStorage); `storage`
+    columns override it per series."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    container: Optional[str] = None
+    atmosphere: Optional[str] = None
+    temperature: Optional[float] = None
+    temperatureUnit: Optional[str] = None
+    lightExposure: Optional[str] = None
+    duration: Optional[float] = None
+    durationUnit: Optional[str] = None
+    waterContent: Optional[float] = None
+    waterContentUnit: Optional[str] = None
+    waterContentMethod: Optional[str] = Field(
+        default=None, description="Key in `methods` of the water-content method."
+    )
+    stabilityObservation: Optional[str] = None
 
 
 class CitationSpec(BaseModel):
@@ -362,6 +534,11 @@ class SeriesSpec(BaseModel):
         "with the composition columns unless `in_situ` is set.",
     )
     in_situ: bool = False
+    phase: Optional[str] = Field(
+        default=None,
+        description="The phase state of every sample at use (a Phase value, e.g. "
+        "'liquid'): MIDES asks for the appearance at the measuring temperature.",
+    )
 
 
 class TableSpec(BaseModel):
@@ -374,7 +551,23 @@ class TableSpec(BaseModel):
     system: SystemSpec = Field(default_factory=SystemSpec)
     series: SeriesSpec = Field(default_factory=SeriesSpec)
     method: Optional[MethodSpec] = None
+    methods: dict[str, MethodSpec] = Field(
+        default_factory=dict,
+        description="Further methods by key: one per property measured with a "
+        "different instrument, and the water-content method of samples and storage.",
+    )
     compounds: dict[str, CompoundSpec] = Field(default_factory=dict)
+    samples: dict[str, SampleSpec] = Field(
+        default_factory=dict,
+        description="The prepared batches by sampleID. A `sample` column says "
+        "which batch each row was measured on; several series may share one.",
+    )
+    storage: Optional[StorageSpec] = None
+    water_basis: Optional[Literal["nominal", "water_included"]] = Field(
+        default=None,
+        description="'water_included' when the composition columns hold the water "
+        "as measured (Karl Fischer) — MIDES reports the solvent as used.",
+    )
     compound_names: dict[str, str] = Field(
         default_factory=dict,
         description="Compound names as *printed in the table* → compoundID, e.g. "
@@ -453,6 +646,48 @@ class TableSpec(BaseModel):
     @property
     def preparation_columns(self) -> dict[str, ColumnSpec]:
         return self.by_role("preparation")
+
+    @property
+    def storage_columns(self) -> dict[str, ColumnSpec]:
+        return self.by_role("storage")
+
+    def lot_ids(self) -> dict[str, list[str]]:
+        """compoundID -> its lotIDs, defaults filled in."""
+        return {
+            cid: [lot.lotID or f"{cid}_lot_{n}" for n, lot in enumerate(c.lot, 1)]
+            for cid, c in self.compounds.items()
+        }
+
+    def _check_samples(self) -> None:
+        if len(self.by_role("sample")) > 1:
+            raise ValueError("only one column can name the sample (role='sample')")
+        method_keys = set(self.methods)
+        for col, s in self.columns.items():
+            if s.method and s.method not in method_keys:
+                raise ValueError(f"column {col!r} names method {s.method!r}, not in `methods`")
+        lots = {lid for ids in self.lot_ids().values() for lid in ids}
+        for sid, sample in self.samples.items():
+            if sample.derivedFrom and sample.derivedFrom not in self.samples:
+                raise ValueError(f"sample {sid!r} is derived from {sample.derivedFrom!r}, "
+                                 "which is not in `samples`")
+            prep = sample.preparation
+            if prep is None:
+                continue
+            if prep.waterContentMethod and prep.waterContentMethod not in method_keys:
+                raise ValueError(f"sample {sid!r}: waterContentMethod "
+                                 f"{prep.waterContentMethod!r} is not in `methods`")
+            for lid in prep.sourceLot:
+                if lid not in lots:
+                    raise ValueError(f"sample {sid!r} names lot {lid!r}, which no compound has")
+            for cid, w in prep.weighing.items():
+                if cid not in self.compounds:
+                    raise ValueError(f"sample {sid!r} weighs undeclared compound {cid!r}")
+                if w.lot and w.lot not in self.lot_ids()[cid]:
+                    raise ValueError(f"sample {sid!r}: lot {w.lot!r} is not a lot of {cid!r}")
+        if self.storage and self.storage.waterContentMethod \
+                and self.storage.waterContentMethod not in method_keys:
+            raise ValueError(f"storage: waterContentMethod {self.storage.waterContentMethod!r} "
+                             "is not in `methods`")
 
     @model_validator(mode="after")
     def _check(self) -> "TableSpec":
@@ -550,6 +785,7 @@ class TableSpec(BaseModel):
         for key in self.series.key:
             if key not in known:
                 raise ValueError(f"series.key names unknown column {key!r}")
+        self._check_samples()
         if self.row_band is not None:
             self._check_row_band(known)
         return self

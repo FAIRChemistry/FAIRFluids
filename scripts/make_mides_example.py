@@ -55,16 +55,25 @@ ETA = {  # mPa.s
 
 def _table() -> pd.DataFrame:
     rows = []
-    for batch in ("fresh", "cycle_1"):
+    for batch, sample, age, water in (
+        ("fresh", "glyceline_b1", 2.0, 0.36),
+        ("cycle_1", "glyceline_b1_c1", 1.0, 2.10),
+    ):
         for i, t in enumerate(T):
             x_chcl, x_gly, x_w = X[batch]
             rows.append({
+                "batch": sample, "age / d": age, "water at use / %": water,
                 "T / K": t, "x(ChCl)": x_chcl, "x(glycerol)": x_gly, "x(water)": x_w,
                 "rho / kg m-3": RHO[batch][i], "eta / mPa s": ETA[batch][i],
                 "u(eta) / mPa s": round(0.02 * ETA[batch][i], 1),
             })
     return pd.DataFrame(rows)
 
+
+WEIGHED = {
+    "chcl": {"mass": 13.9620, "unit": "g", "balanceResolution": 0.0001},
+    "glycerol": {"mass": 18.4188, "unit": "g", "balanceResolution": 0.0001},
+}
 
 SPEC = {
     "document": {
@@ -77,6 +86,21 @@ SPEC = {
         "name": "Vibrating-tube density meter (Example DM 500)",
         "description": "Oscillating U-tube; calibrated with air and degassed water at 293.15 K.",
     },
+    "methods": {
+        "rheometer": {
+            "type": "experimental",
+            "name": "Rotational rheometer, cone-plate (Example RM 100)",
+            "description": "Cone-plate 50 mm / 1 deg, Peltier plate; Newtonian behaviour "
+            "checked between 10 and 500 1/s.",
+            "parameter": [{"name": "shearRate", "numericValue": 100.0, "unit": "/s"}],
+        },
+        "karl_fischer": {
+            "type": "experimental",
+            "name": "Coulometric Karl Fischer titration (Example KF 30)",
+            "description": "About 0.1 g of sample per determination, triplicate; "
+            "checked against a 0.1 % water standard.",
+        },
+    },
     "compounds": {
         "chcl": {
             "commonName": "Choline chloride",
@@ -85,6 +109,24 @@ SPEC = {
             "casNumber": "67-48-1",
             "pubChemID": 6209,
             "molecularWeight": 139.62,
+            "role": "hba",
+            "lot": [{
+                "source": "commercial",
+                "supplier": "Example Chemicals, >= 98 %",
+                "productNumber": "EX-1001",
+                "lotNumber": "L-24-0317",
+                "step": [
+                    {"purity": 98.0, "purityBasis": "mass_fraction",
+                     "analysisMethod": ["Stated by supplier"]},
+                    {"purificationMethod": ["Dried by vacuum heating"],
+                     "waterMassPercent": 0.05, "analysisMethod": ["Karl Fischer titration"]},
+                ],
+                "externalReference": [{
+                    "referenceID": "xdl_chcl_drying", "type": "xdl",
+                    "identifier": "protocols/chcl_drying.xdl",
+                    "description": "Drying of choline chloride: 24 h at 353 K under vacuum.",
+                }],
+            }],
         },
         "glycerol": {
             "commonName": "Glycerol",
@@ -93,6 +135,19 @@ SPEC = {
             "casNumber": "56-81-5",
             "pubChemID": 753,
             "molecularWeight": 92.094,
+            "role": "hbd",
+            "lot": [{
+                "source": "commercial",
+                "supplier": "Example Chemicals, >= 99.5 %",
+                "productNumber": "EX-2002",
+                "lotNumber": "L-24-0522",
+                "step": [
+                    {"purity": 99.5, "purityBasis": "mass_fraction",
+                     "analysisMethod": ["Stated by supplier"]},
+                    {"purificationMethod": ["Dried by vacuum heating"],
+                     "waterMassPercent": 0.08, "analysisMethod": ["Karl Fischer titration"]},
+                ],
+            }],
         },
         "water": {
             "commonName": "Water",
@@ -101,9 +156,61 @@ SPEC = {
             "casNumber": "7732-18-5",
             "pubChemID": 962,
             "molecularWeight": 18.015,
+            "role": "solvent_minor",
         },
     },
+    "samples": {
+        "glyceline_b1": {
+            "description": "Glyceline, ChCl : glycerol 1 : 2 (molar), batch 1.",
+            "preparedAt": "2026-03-02T09:00",
+            "reuseCycle": 0,
+            "preparation": {
+                "method": "heating and stirring",
+                "description": "Weighed into a closed vial in a nitrogen glovebox; stirred "
+                "at 353 K until a clear liquid had formed (about 1 h).",
+                "temperature": 80.0, "temperatureUnit": "Cel",
+                "atmosphere": "N2",
+                "sourceLot": ["chcl_lot_1", "glycerol_lot_1"],
+                "weighing": WEIGHED,
+                "waterContent": 0.35, "waterContentUnit": "%",
+                "waterContentMethod": "karl_fischer",
+                "purityControl": "1H NMR in DMSO-d6: no signals of choline esters.",
+            },
+        },
+        "glyceline_b1_c1": {
+            "description": "Batch 1 recovered after its first use in a biocatalytic reaction.",
+            "preparedAt": "2026-03-09T14:00",
+            "derivedFrom": "glyceline_b1",
+            "reuseCycle": 1,
+            "recoveryMethod": "Product extracted with ethyl acetate (3 x 5 mL); "
+            "solvent then vacuum-dried for 2 h at 333 K.",
+            "recoveredFraction": 0.91,
+            "preparation": {
+                "method": "recovery after use",
+                "temperature": 60.0, "temperatureUnit": "Cel",
+                "atmosphere": "vacuum",
+                "sourceLot": ["chcl_lot_1", "glycerol_lot_1"],
+                "waterContent": 2.08, "waterContentUnit": "%",
+                "waterContentMethod": "karl_fischer",
+                "purityControl": "1H NMR in DMSO-d6 after recovery: unchanged, "
+                "no ethyl acetate.",
+            },
+        },
+    },
+    "storage": {
+        "container": "glass vial, PTFE-lined screw cap",
+        "atmosphere": "N2, in a desiccator",
+        "temperature": 25.0, "temperatureUnit": "Cel",
+        "lightExposure": "dark",
+        "waterContentMethod": "karl_fischer",
+        "stabilityObservation": "clear, colourless liquid; no crystals or phase separation",
+    },
+    "water_basis": "water_included",
+    "series": {"phase": "liquid"},
     "columns": {
+        "batch": {"role": "sample"},
+        "age / d": {"role": "storage", "field": "duration", "unit": "d"},
+        "water at use / %": {"role": "storage", "field": "waterContent", "unit": "%"},
         "T / K": {"role": "input", "quantity": "temperature", "unit": "K"},
         "x(ChCl)": {"role": "composition", "quantity": "mole_fraction", "compound": "chcl"},
         "x(glycerol)": {"role": "composition", "quantity": "mole_fraction", "compound": "glycerol"},
@@ -111,7 +218,8 @@ SPEC = {
         "rho / kg m-3": {"role": "output", "quantity": "density", "unit": "kg/m3"},
         "eta / mPa s": {
             "role": "output", "quantity": "viscosity", "unit": "mPa.s",
-            "uncertainty": "u(eta) / mPa s",
+            "uncertainty": "u(eta) / mPa s", "uncertainty_type": "standard",
+            "method": "rheometer",
         },
         "u(eta) / mPa s": {"role": "uncertainty"},
     },
@@ -128,168 +236,11 @@ SPEC = {
     ],
 }
 
-#: The two batches, in the order the table groups them into series.
-BATCHES = ("fresh", "cycle_1")
-
-LOTS = {
-    "chcl": {
-        "lotID": "chcl_lot_1",
-        "source": "commercial",
-        "supplier": "Example Chemicals, >= 98 %",
-        "productNumber": "EX-1001",
-        "lotNumber": "L-24-0317",
-        "step": [
-            {"step": 1, "purity": 98.0, "purityBasis": "mass_fraction",
-             "analysisMethod": ["Stated by supplier"]},
-            {"step": 2, "purificationMethod": ["Dried by vacuum heating"],
-             "waterMassPercent": 0.05, "analysisMethod": ["Karl Fischer titration"]},
-        ],
-        "externalReference": [{
-            "referenceID": "xdl_chcl_drying", "type": "xdl",
-            "identifier": "protocols/chcl_drying.xdl",
-            "description": "Drying of choline chloride: 24 h at 353 K under vacuum.",
-        }],
-    },
-    "glycerol": {
-        "lotID": "glycerol_lot_1",
-        "source": "commercial",
-        "supplier": "Example Chemicals, >= 99.5 %",
-        "productNumber": "EX-2002",
-        "lotNumber": "L-24-0522",
-        "step": [
-            {"step": 1, "purity": 99.5, "purityBasis": "mass_fraction",
-             "analysisMethod": ["Stated by supplier"]},
-            {"step": 2, "purificationMethod": ["Dried by vacuum heating"],
-             "waterMassPercent": 0.08, "analysisMethod": ["Karl Fischer titration"]},
-        ],
-    },
-}
-
-METHODS = [
-    {
-        "methodID": "rheometer",
-        "type": "experimental",
-        "name": "Rotational rheometer, cone-plate (Example RM 100)",
-        "description": "Cone-plate 50 mm / 1 deg, Peltier plate; Newtonian behaviour "
-        "checked between 10 and 500 1/s.",
-        "parameter": [{"name": "shearRate", "numericValue": 100.0, "unit": {"ucumCode": "/s"}}],
-    },
-    {
-        "methodID": "karl_fischer",
-        "type": "experimental",
-        "name": "Coulometric Karl Fischer titration (Example KF 30)",
-        "description": "About 0.1 g of sample per determination, triplicate; "
-        "checked against a 0.1 % water standard.",
-    },
-]
-
-PERCENT = {"ucumCode": "%"}
-
-
-def _samples() -> list[dict]:
-    lots = [LOTS["chcl"]["lotID"], LOTS["glycerol"]["lotID"]]
-    fresh = {
-        "sampleID": "glyceline_b1",
-        "description": "Glyceline, ChCl : glycerol 1 : 2 (molar), batch 1.",
-        "preparedAt": "2026-03-02T09:00",
-        "reuseCycle": 0,
-        "preparation": {
-            "method": "heating and stirring",
-            "description": "Weighed into a closed vial in a nitrogen glovebox; stirred "
-            "at 353 K until a clear liquid had formed (about 1 h).",
-            "temperature": 80.0,
-            "temperatureUnit": {"ucumCode": "Cel"},
-            "atmosphere": "N2",
-            "sourceLot": lots,
-            "weighing": [
-                {"lotID": lots[0], "mass": 13.9620, "massUnit": {"ucumCode": "g"},
-                 "balanceResolution": 0.0001},
-                {"lotID": lots[1], "mass": 18.4188, "massUnit": {"ucumCode": "g"},
-                 "balanceResolution": 0.0001},
-            ],
-            "waterContent": 0.35,
-            "waterContentUnit": PERCENT,
-            "waterContentMethodID": "karl_fischer",
-            "purityControl": "1H NMR in DMSO-d6: no signals of choline esters.",
-        },
-    }
-    recovered = {
-        "sampleID": "glyceline_b1_c1",
-        "description": "Batch 1 recovered after its first use in a biocatalytic reaction.",
-        "preparedAt": "2026-03-09T14:00",
-        "derivedFrom": fresh["sampleID"],
-        "reuseCycle": 1,
-        "recoveryMethod": "Product extracted with ethyl acetate (3 x 5 mL); "
-        "solvent then vacuum-dried for 2 h at 333 K.",
-        "recoveredFraction": 0.91,
-        "preparation": {
-            "method": "recovery after use",
-            "temperature": 60.0,
-            "temperatureUnit": {"ucumCode": "Cel"},
-            "atmosphere": "vacuum",
-            "sourceLot": lots,
-            "waterContent": 2.08,
-            "waterContentUnit": PERCENT,
-            "waterContentMethodID": "karl_fischer",
-            "purityControl": "1H NMR in DMSO-d6 after recovery: unchanged, no ethyl acetate.",
-        },
-    }
-    return [fresh, recovered]
-
-
-def _storage(days: float, water: float) -> dict:
-    return {
-        "container": "glass vial, PTFE-lined screw cap",
-        "atmosphere": "N2, in a desiccator",
-        "temperature": 25.0,
-        "temperatureUnit": {"ucumCode": "Cel"},
-        "lightExposure": "dark",
-        "duration": days,
-        "durationUnit": {"ucumCode": "d"},
-        "waterContent": water,
-        "waterContentUnit": PERCENT,
-        "waterContentMethodID": "karl_fischer",
-        "stabilityObservation": "clear, colourless liquid; no crystals or phase separation",
-    }
-
 
 def build() -> dict:
+    """The document, entirely from the mapping: no step after the ingest."""
     doc = build_document(_table(), SPEC)
-    data = json.loads(doc.model_dump_json(by_alias=True, exclude_none=True))
-
-    for compound in data["compound"]:
-        if compound["compoundID"] in LOTS:
-            compound["lot"] = [LOTS[compound["compoundID"]]]
-    roles = {"chcl": "hba", "glycerol": "hbd", "water": "solvent_minor"}
-    for system in data["system"]:
-        for component in system["component"]:
-            component["role"] = roles[component["compoundID"]]
-
-    data["method"].extend(METHODS)
-    for dim in data["stateSpace"][0]["outputProperty"]:
-        if dim["quantity"].startswith("viscosity"):
-            dim["methodID"] = "rheometer"
-
-    data["sample"] = _samples()
-    storage = {"fresh": _storage(2.0, 0.36), "cycle_1": _storage(1.0, 2.10)}
-    series = data["dataset"][0]["series"]
-    for s, batch, sample in zip(series, BATCHES, data["sample"], strict=True):
-        water = next(
-            e["value"] for c in s["condition"] if c.get("composition")
-            for e in c["composition"]["entry"] if e["compoundID"] == "water"
-        )
-        assert water == X[batch][2], f"series {s['seriesID']} is not batch {batch!r}"
-        s["sampleID"] = sample["sampleID"]
-        s["phase"] = "liquid"
-        s["sampleStorage"] = storage[batch]
-        for cond in s["condition"]:
-            if cond.get("composition"):
-                cond["composition"]["waterBasis"] = "water_included"
-        for point in s["datapoint"]:
-            for v in point.get("outputValue", []) + point.get("inputValue", []):
-                if v.get("uncertainty") and not v["uncertainty"].get("type"):
-                    v["uncertainty"]["type"] = "standard_uncertainty"
-    return canonical_ids(data)
+    return canonical_ids(json.loads(doc.model_dump_json(by_alias=True, exclude_none=True)))
 
 
 def render() -> str:

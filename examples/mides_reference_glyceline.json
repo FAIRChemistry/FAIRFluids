@@ -59,11 +59,24 @@
           "step": [
             {
               "step": 1,
+              "purificationMethod": [],
               "purity": 98.0,
               "purityBasis": "mass_fraction",
               "analysisMethod": [
                 "Stated by supplier"
-              ]
+              ],
+              "@id": "fairfluids:PurificationStep/chcl/chcl_lot_1/204adbef0eae1da4",
+              "@type": [
+                "fairfluids:PurificationStep"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/"
+              }
             },
             {
               "step": 2,
@@ -73,7 +86,19 @@
               "waterMassPercent": 0.05,
               "analysisMethod": [
                 "Karl Fischer titration"
-              ]
+              ],
+              "@id": "fairfluids:PurificationStep/chcl/chcl_lot_1/aa722fb03193f6fa",
+              "@type": [
+                "fairfluids:PurificationStep"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/"
+              }
             }
           ],
           "externalReference": [
@@ -81,9 +106,39 @@
               "referenceID": "xdl_chcl_drying",
               "type": "xdl",
               "identifier": "protocols/chcl_drying.xdl",
-              "description": "Drying of choline chloride: 24 h at 353 K under vacuum."
+              "description": "Drying of choline chloride: 24 h at 353 K under vacuum.",
+              "@id": "fairfluids:ExternalReference/chcl/chcl_lot_1/xdl_chcl_drying",
+              "@type": [
+                "fairfluids:ExternalReference"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "referenceID": {
+                  "@type": "@id"
+                }
+              }
             }
-          ]
+          ],
+          "@id": "fairfluids:ChemicalLot/chcl/chcl_lot_1",
+          "@type": [
+            "fairfluids:ChemicalLot"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "lotID": {
+              "@type": "@id"
+            }
+          }
         }
       ],
       "@id": "fairfluids:Compound/chcl",
@@ -121,11 +176,24 @@
           "step": [
             {
               "step": 1,
+              "purificationMethod": [],
               "purity": 99.5,
               "purityBasis": "mass_fraction",
               "analysisMethod": [
                 "Stated by supplier"
-              ]
+              ],
+              "@id": "fairfluids:PurificationStep/glycerol/glycerol_lot_1/d6bb9ec3b04b9349",
+              "@type": [
+                "fairfluids:PurificationStep"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/"
+              }
             },
             {
               "step": 2,
@@ -135,9 +203,37 @@
               "waterMassPercent": 0.08,
               "analysisMethod": [
                 "Karl Fischer titration"
-              ]
+              ],
+              "@id": "fairfluids:PurificationStep/glycerol/glycerol_lot_1/0fc39d35d5adeffa",
+              "@type": [
+                "fairfluids:PurificationStep"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/"
+              }
             }
-          ]
+          ],
+          "externalReference": [],
+          "@id": "fairfluids:ChemicalLot/glycerol/glycerol_lot_1",
+          "@type": [
+            "fairfluids:ChemicalLot"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "lotID": {
+              "@type": "@id"
+            }
+          }
         }
       ],
       "@id": "fairfluids:Compound/glycerol",
@@ -189,6 +285,7 @@
       "component": [
         {
           "compoundID": "chcl",
+          "role": "hba",
           "@id": "fairfluids:Component/sys_chcl_glycerol_water/chcl",
           "@type": [
             "fairfluids:Component"
@@ -203,11 +300,11 @@
             "compoundID": {
               "@type": "@id"
             }
-          },
-          "role": "hba"
+          }
         },
         {
           "compoundID": "glycerol",
+          "role": "hbd",
           "@id": "fairfluids:Component/sys_chcl_glycerol_water/glycerol",
           "@type": [
             "fairfluids:Component"
@@ -222,11 +319,11 @@
             "compoundID": {
               "@type": "@id"
             }
-          },
-          "role": "hbd"
+          }
         },
         {
           "compoundID": "water",
+          "role": "solvent_minor",
           "@id": "fairfluids:Component/sys_chcl_glycerol_water/water",
           "@type": [
             "fairfluids:Component"
@@ -241,8 +338,7 @@
             "compoundID": {
               "@type": "@id"
             }
-          },
-          "role": "solvent_minor"
+          }
         }
       ],
       "@id": "fairfluids:System/sys_chcl_glycerol_water",
@@ -273,9 +369,42 @@
         "description": "Weighed into a closed vial in a nitrogen glovebox; stirred at 353 K until a clear liquid had formed (about 1 h).",
         "temperature": 80.0,
         "temperatureUnit": {
-          "ucumCode": "Cel"
+          "ucumCode": "Cel",
+          "baseUnit": [],
+          "@id": "fairfluids:UnitDefinition/glyceline_b1/443b5f4320b45f3a/Cel",
+          "@type": [
+            "fairfluids:UnitDefinition"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "ucumCode": "qudt:ucumCode"
+          }
         },
         "atmosphere": "N2",
+        "waterContent": 0.35,
+        "waterContentUnit": {
+          "ucumCode": "%",
+          "baseUnit": [],
+          "@id": "fairfluids:UnitDefinition/glyceline_b1/443b5f4320b45f3a/%25",
+          "@type": [
+            "fairfluids:UnitDefinition"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "ucumCode": "qudt:ucumCode"
+          }
+        },
+        "purityControl": "1H NMR in DMSO-d6: no signals of choline esters.",
         "sourceLot": [
           "chcl_lot_1",
           "glycerol_lot_1"
@@ -285,25 +414,116 @@
             "lotID": "chcl_lot_1",
             "mass": 13.962,
             "massUnit": {
-              "ucumCode": "g"
+              "ucumCode": "g",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/glyceline_b1/443b5f4320b45f3a/chcl_lot_1/g",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
             },
-            "balanceResolution": 0.0001
+            "balanceResolution": 0.0001,
+            "@id": "fairfluids:Weighing/glyceline_b1/443b5f4320b45f3a/chcl_lot_1",
+            "@type": [
+              "fairfluids:Weighing"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "lotID": {
+                "@type": "@id"
+              }
+            }
           },
           {
             "lotID": "glycerol_lot_1",
             "mass": 18.4188,
             "massUnit": {
-              "ucumCode": "g"
+              "ucumCode": "g",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/glyceline_b1/443b5f4320b45f3a/glycerol_lot_1/g",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
             },
-            "balanceResolution": 0.0001
+            "balanceResolution": 0.0001,
+            "@id": "fairfluids:Weighing/glyceline_b1/443b5f4320b45f3a/glycerol_lot_1",
+            "@type": [
+              "fairfluids:Weighing"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "lotID": {
+                "@type": "@id"
+              }
+            }
           }
         ],
-        "waterContent": 0.35,
-        "waterContentUnit": {
-          "ucumCode": "%"
-        },
         "waterContentMethodID": "karl_fischer",
-        "purityControl": "1H NMR in DMSO-d6: no signals of choline esters."
+        "externalReference": [],
+        "@id": "fairfluids:Preparation/glyceline_b1/443b5f4320b45f3a",
+        "@type": [
+          "fairfluids:Preparation"
+        ],
+        "@context": {
+          "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+          "quantitykind": "http://qudt.org/vocab/quantitykind/",
+          "qudt": "http://qudt.org/schema/qudt/",
+          "unit": "http://qudt.org/vocab/unit/",
+          "prov": "http://www.w3.org/ns/prov#",
+          "schema": "https://schema.org/",
+          "sourceLot": {
+            "@type": "@id"
+          },
+          "waterContentMethodID": {
+            "@type": "@id"
+          }
+        }
+      },
+      "externalReference": [],
+      "@id": "fairfluids:Sample/glyceline_b1",
+      "@type": [
+        "fairfluids:Sample"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "sampleID": {
+          "@type": "@id"
+        },
+        "derivedFrom": {
+          "@type": "@id"
+        }
       }
     },
     {
@@ -318,19 +538,86 @@
         "method": "recovery after use",
         "temperature": 60.0,
         "temperatureUnit": {
-          "ucumCode": "Cel"
+          "ucumCode": "Cel",
+          "baseUnit": [],
+          "@id": "fairfluids:UnitDefinition/glyceline_b1_c1/d95a17bd9963aa83/Cel",
+          "@type": [
+            "fairfluids:UnitDefinition"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "ucumCode": "qudt:ucumCode"
+          }
         },
         "atmosphere": "vacuum",
+        "waterContent": 2.08,
+        "waterContentUnit": {
+          "ucumCode": "%",
+          "baseUnit": [],
+          "@id": "fairfluids:UnitDefinition/glyceline_b1_c1/d95a17bd9963aa83/%25",
+          "@type": [
+            "fairfluids:UnitDefinition"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "ucumCode": "qudt:ucumCode"
+          }
+        },
+        "purityControl": "1H NMR in DMSO-d6 after recovery: unchanged, no ethyl acetate.",
         "sourceLot": [
           "chcl_lot_1",
           "glycerol_lot_1"
         ],
-        "waterContent": 2.08,
-        "waterContentUnit": {
-          "ucumCode": "%"
-        },
+        "weighing": [],
         "waterContentMethodID": "karl_fischer",
-        "purityControl": "1H NMR in DMSO-d6 after recovery: unchanged, no ethyl acetate."
+        "externalReference": [],
+        "@id": "fairfluids:Preparation/glyceline_b1_c1/d95a17bd9963aa83",
+        "@type": [
+          "fairfluids:Preparation"
+        ],
+        "@context": {
+          "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+          "quantitykind": "http://qudt.org/vocab/quantitykind/",
+          "qudt": "http://qudt.org/schema/qudt/",
+          "unit": "http://qudt.org/vocab/unit/",
+          "prov": "http://www.w3.org/ns/prov#",
+          "schema": "https://schema.org/",
+          "sourceLot": {
+            "@type": "@id"
+          },
+          "waterContentMethodID": {
+            "@type": "@id"
+          }
+        }
+      },
+      "externalReference": [],
+      "@id": "fairfluids:Sample/glyceline_b1_c1",
+      "@type": [
+        "fairfluids:Sample"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "sampleID": {
+          "@type": "@id"
+        },
+        "derivedFrom": {
+          "@type": "@id"
+        }
       }
     }
   ],
@@ -671,6 +958,7 @@
             }
           },
           "axisIndex": 1,
+          "methodID": "rheometer",
           "uncertaintyComponent": [],
           "@id": "fairfluids:Dimension/ss/viscosity",
           "@type": [
@@ -699,8 +987,7 @@
             "derivationID": {
               "@type": "@id"
             }
-          },
-          "methodID": "rheometer"
+          }
         }
       ],
       "@id": "fairfluids:StateSpace/ss",
@@ -753,16 +1040,73 @@
           "name": "shearRate",
           "numericValue": 100.0,
           "unit": {
-            "ucumCode": "/s"
+            "ucumCode": "/s",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/rheometer/shearRate/%2Fs",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "@id": "fairfluids:KeyValue/rheometer/shearRate",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/"
           }
         }
-      ]
+      ],
+      "@id": "fairfluids:Method/rheometer",
+      "@type": [
+        "fairfluids:Method"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "methodID": {
+          "@type": "@id"
+        }
+      }
     },
     {
       "methodID": "karl_fischer",
       "type": "experimental",
       "name": "Coulometric Karl Fischer titration (Example KF 30)",
-      "description": "About 0.1 g of sample per determination, triplicate; checked against a 0.1 % water standard."
+      "description": "About 0.1 g of sample per determination, triplicate; checked against a 0.1 % water standard.",
+      "parameter": [],
+      "@id": "fairfluids:Method/karl_fischer",
+      "@type": [
+        "fairfluids:Method"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "methodID": {
+          "@type": "@id"
+        }
+      }
     }
   ],
   "derivation": [],
@@ -776,7 +1120,7 @@
       "series": [
         {
           "seriesID": "series_1",
-          "description": "x(ChCl)=0.32647, x(glycerol)=0.65292, x(water)=0.02061",
+          "description": "batch=glyceline_b1, x(ChCl)=0.32647, x(glycerol)=0.65292, x(water)=0.02061",
           "condition": [
             {
               "conditionID": "fix_pressure",
@@ -843,6 +1187,7 @@
               "conditionID": "composition",
               "composition": {
                 "type": "mole_fraction",
+                "waterBasis": "water_included",
                 "entry": [
                   {
                     "compoundID": "chcl",
@@ -976,8 +1321,7 @@
                   "compositionID": {
                     "@type": "@id"
                   }
-                },
-                "waterBasis": "water_included"
+                }
               },
               "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_1/composition",
               "@type": [
@@ -1003,6 +1347,84 @@
               }
             }
           ],
+          "phase": "liquid",
+          "sampleID": "glyceline_b1",
+          "sampleStorage": {
+            "container": "glass vial, PTFE-lined screw cap",
+            "atmosphere": "N2, in a desiccator",
+            "temperature": 25.0,
+            "temperatureUnit": {
+              "ucumCode": "Cel",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_1/172ff42c15f1e415/Cel",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "lightExposure": "dark",
+            "duration": 2.0,
+            "durationUnit": {
+              "ucumCode": "d",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_1/172ff42c15f1e415/d",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "waterContent": 0.36,
+            "waterContentUnit": {
+              "ucumCode": "%",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_1/172ff42c15f1e415/%25",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "waterContentMethodID": "karl_fischer",
+            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation",
+            "@id": "fairfluids:SampleStorage/dataset_chcl_glycerol_water/series_1/172ff42c15f1e415",
+            "@type": [
+              "fairfluids:SampleStorage"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "waterContentMethodID": {
+                "@type": "@id"
+              }
+            }
+          },
           "externalReference": [],
           "datapoint": [
             {
@@ -1733,32 +2155,11 @@
             "sampleID": {
               "@type": "@id"
             }
-          },
-          "sampleID": "glyceline_b1",
-          "phase": "liquid",
-          "sampleStorage": {
-            "container": "glass vial, PTFE-lined screw cap",
-            "atmosphere": "N2, in a desiccator",
-            "temperature": 25.0,
-            "temperatureUnit": {
-              "ucumCode": "Cel"
-            },
-            "lightExposure": "dark",
-            "duration": 2.0,
-            "durationUnit": {
-              "ucumCode": "d"
-            },
-            "waterContent": 0.36,
-            "waterContentUnit": {
-              "ucumCode": "%"
-            },
-            "waterContentMethodID": "karl_fischer",
-            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation"
           }
         },
         {
           "seriesID": "series_2",
-          "description": "x(ChCl)=0.29537, x(glycerol)=0.59074, x(water)=0.11389",
+          "description": "batch=glyceline_b1_c1, x(ChCl)=0.29537, x(glycerol)=0.59074, x(water)=0.11389",
           "condition": [
             {
               "conditionID": "fix_pressure",
@@ -1825,6 +2226,7 @@
               "conditionID": "composition",
               "composition": {
                 "type": "mole_fraction",
+                "waterBasis": "water_included",
                 "entry": [
                   {
                     "compoundID": "chcl",
@@ -1958,8 +2360,7 @@
                   "compositionID": {
                     "@type": "@id"
                   }
-                },
-                "waterBasis": "water_included"
+                }
               },
               "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_2/composition",
               "@type": [
@@ -1985,6 +2386,84 @@
               }
             }
           ],
+          "phase": "liquid",
+          "sampleID": "glyceline_b1_c1",
+          "sampleStorage": {
+            "container": "glass vial, PTFE-lined screw cap",
+            "atmosphere": "N2, in a desiccator",
+            "temperature": 25.0,
+            "temperatureUnit": {
+              "ucumCode": "Cel",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_2/42c1ace74dcb2460/Cel",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "lightExposure": "dark",
+            "duration": 1.0,
+            "durationUnit": {
+              "ucumCode": "d",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_2/42c1ace74dcb2460/d",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "waterContent": 2.1,
+            "waterContentUnit": {
+              "ucumCode": "%",
+              "baseUnit": [],
+              "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_2/42c1ace74dcb2460/%25",
+              "@type": [
+                "fairfluids:UnitDefinition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "ucumCode": "qudt:ucumCode"
+              }
+            },
+            "waterContentMethodID": "karl_fischer",
+            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation",
+            "@id": "fairfluids:SampleStorage/dataset_chcl_glycerol_water/series_2/42c1ace74dcb2460",
+            "@type": [
+              "fairfluids:SampleStorage"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "waterContentMethodID": {
+                "@type": "@id"
+              }
+            }
+          },
           "externalReference": [],
           "datapoint": [
             {
@@ -2715,27 +3194,6 @@
             "sampleID": {
               "@type": "@id"
             }
-          },
-          "sampleID": "glyceline_b1_c1",
-          "phase": "liquid",
-          "sampleStorage": {
-            "container": "glass vial, PTFE-lined screw cap",
-            "atmosphere": "N2, in a desiccator",
-            "temperature": 25.0,
-            "temperatureUnit": {
-              "ucumCode": "Cel"
-            },
-            "lightExposure": "dark",
-            "duration": 1.0,
-            "durationUnit": {
-              "ucumCode": "d"
-            },
-            "waterContent": 2.1,
-            "waterContentUnit": {
-              "ucumCode": "%"
-            },
-            "waterContentMethodID": "karl_fischer",
-            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation"
           }
         }
       ],

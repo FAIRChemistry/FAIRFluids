@@ -17,11 +17,23 @@ Sheets
 ``data``       the measurements — one row per measured point
 ``compounds``  identity of each component (CAS/InChIKey/SMILES)
 ``metadata``   document, citation, dataset and method context, asked once
+
+With ``mides=True`` (``fairfluids template --mides``) the workbook also asks
+what MIDES (Minimum Information for DES Experiments) requires:
+
+``lots``       one row per lot of a source chemical: supplier, product and lot
+               number, purity, pre-treatment, water content
+``samples``    one row per prepared batch: date, procedure, weighed masses,
+               reuse; the ``data`` sheet names the batch of each row
+``data``       gains ``sampleID`` and the sample's age and water content at use
+``metadata``   gains storage, the water-content method, the phase at use and
+               the uncertainty of the mole fractions
 """
 
 from __future__ import annotations
 
 import re
+from copy import copy
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -36,6 +48,47 @@ DATA_SHEET = "data"
 COMPOUND_SHEET = "compounds"
 METADATA_SHEET = "metadata"
 README_SHEET = "README"
+LOTS_SHEET = "lots"
+SAMPLES_SHEET = "samples"
+
+#: MIDES columns of the data sheet: header -> ColumnSpec arguments.
+MIDES_DATA_COLUMNS: dict[str, dict] = {
+    "sampleID": {"role": "sample"},
+    "storage.duration [d]": {"role": "storage", "field": "duration", "unit": "d"},
+    "storage.waterContent [%]": {"role": "storage", "field": "waterContent", "unit": "%"},
+}
+
+#: Extra columns of the compounds sheet in a MIDES template.
+MIDES_COMPOUND_COLUMNS = ["role", "pubChemID"]
+
+#: lots sheet: one row per lot; the first purity stage is the material as
+#: received, a second one (pre-treatment, water) is written when given.
+LOT_COLUMNS = [
+    "compoundID", "lotID", "source", "supplier", "productNumber", "lotNumber",
+    "purity [%]", "purityBasis", "purityStatedBy", "pretreatment",
+    "water [mass %]", "waterMethod",
+]
+
+#: samples sheet: one row per prepared batch; mass(<compound>) [g] columns follow.
+SAMPLE_COLUMNS = [
+    "sampleID", "preparedAt", "method", "description", "temperature [Cel]",
+    "atmosphere", "purityControl", "waterContent [%]", "derivedFrom", "reuseCycle",
+    "recoveryMethod", "recoveredFraction", "balanceResolution [g]",
+]
+
+#: metadata sheet, MIDES block: (field, default, help text)
+MIDES_METADATA_FIELDS: list[tuple[str, str, str]] = [
+    ("waterMethod.name", "", "Water-content method (e.g. 'Coulometric Karl Fischer titration')."),
+    ("waterMethod.description", "", "Instrument, sample size, check standard."),
+    ("storage.container", "", "Container and closure (e.g. 'glass vial, PTFE-lined cap')."),
+    ("storage.atmosphere", "", "Storage atmosphere (e.g. 'N2, in a desiccator')."),
+    ("storage.temperature [Cel]", "", "Storage temperature in °C."),
+    ("storage.lightExposure", "", "e.g. 'dark', 'amber vial'."),
+    ("storage.stabilityObservation", "", "What was seen in storage (crystals, colour, none)."),
+    ("series.phase", "liquid", "Phase at use: liquid, solid, gel, biphasic_liquid …"),
+    ("pressure [kPa]", "", "Pressure of all measurements, if not a column on 'data' (e.g. 101.3)."),
+    ("composition.uncertainty", "", "Standard uncertainty of each mole fraction (e.g. 0.0005)."),
+]
 
 #: Sensible default unit per quantity, so a template never ships unitless.
 DEFAULT_UNITS: dict[str, str] = {
@@ -114,6 +167,20 @@ README_TEXT = [
 ]
 
 
+MIDES_README_TEXT = [
+    ("", False),
+    ("MIDES (Minimum Information for DES Experiments)", True),
+    ("", False),
+    ("'lots': one row per lot of each chemical you weighed in.", False),
+    ("'samples': one row per prepared batch, with the weighed masses.", False),
+    ("'data': give in 'sampleID' the batch each row was measured on, and in", False),
+    ("   the storage columns its age and water content when measured.", False),
+    ("The mole fractions on 'data' include the water as measured at use", False),
+    ("(Karl Fischer), not as weighed: MIDES reports the solvent as used.", False),
+    ("Check the result with:  fairfluids validate document.json --profile mides", False),
+]
+
+
 class TemplateError(ValueError):
     """A template cannot be built or read as asked."""
 
@@ -153,6 +220,7 @@ def build_template_spec(
     uncertainty: bool = True,
     composition: bool = True,
     document_id: str = "my_measurements",
+    mides: bool = False,
 ) -> TableSpec:
     """Describe the table a scientist should fill in.
 
@@ -167,6 +235,9 @@ def build_template_spec(
         raise TemplateError("a template needs at least one measured property")
 
     columns: dict[str, ColumnSpec] = {}
+    if mides:
+        for head, args in MIDES_DATA_COLUMNS.items():
+            columns[head] = ColumnSpec(**args)
 
     for cid in compounds if composition else []:
         columns[header_for("mole_fraction", unit="1", compound=cid)] = ColumnSpec(
@@ -191,7 +262,11 @@ def build_template_spec(
         unit = units.get(q, DEFAULT_UNITS.get(q, "1"))
         head = header_for(q, unit=unit)
         u_head = f"u({head})" if uncertainty else None
-        columns[head] = ColumnSpec(role="output", quantity=q, unit=unit, uncertainty=u_head)
+        columns[head] = ColumnSpec(
+            role="output", quantity=q, unit=unit, uncertainty=u_head,
+            # The README defines the u(...) columns as standard uncertainties.
+            uncertainty_type="standard" if u_head else None,
+        )
         if u_head:
             columns[u_head] = ColumnSpec(role="uncertainty")
 
@@ -254,7 +329,7 @@ def _write_xlsx(spec: TableSpec, path: Path, *, n_rows: int) -> Path:
     ws = wb.create_sheet(DATA_SHEET)
     header_row(ws, list(spec.columns))
     for i, (col, cs) in enumerate(spec.columns.items(), start=1):
-        if cs.role == "ignore":
+        if cs.role in ("ignore", "sample"):
             continue
         letter = get_column_letter(i)
         # Numeric-only guard rail: catches "20 °C" typed into a number column.
@@ -294,6 +369,14 @@ def _write_xlsx(spec: TableSpec, path: Path, *, n_rows: int) -> Path:
         if field == "documentID":
             ws.cell(row=r, column=2, value=spec.document.documentID)
 
+    mides = any(cs.role == "sample" for cs in spec.columns.values())
+    if mides:
+        start = len(METADATA_FIELDS) + 2
+        for r, (field, default, help_text) in enumerate(MIDES_METADATA_FIELDS, start=start):
+            ws.cell(row=r, column=1, value=field).font = Font(bold=True)
+            ws.cell(row=r, column=2, value=default or None)
+            ws.cell(row=r, column=3, value=help_text).font = note_font
+
     method_row = next(
         r for r, (f, _, _) in enumerate(METADATA_FIELDS, start=2) if f == "method.type"
     )
@@ -304,8 +387,62 @@ def _write_xlsx(spec: TableSpec, path: Path, *, n_rows: int) -> Path:
     ws.add_data_validation(dv)
     dv.add(f"B{method_row}")
 
+    if mides:
+        _write_mides_sheets(wb, spec, header_row, note_font)
+
     wb.save(path)
     return path
+
+
+def _write_mides_sheets(wb: Any, spec: TableSpec, header_row: Any, note_font: Any) -> None:
+    from openpyxl.styles import Font
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    readme = wb[README_SHEET]
+    start = readme.max_row + 1
+    for r, (line, bold) in enumerate(MIDES_README_TEXT, start=start):
+        cell = readme.cell(row=r, column=1, value=line)
+        if bold:
+            cell.font = Font(bold=True)
+
+    from fairfluids.core.lib import ComponentRole, LotSource
+
+    def pick(ws: Any, column: str, choices: list[str], rows: int = 30) -> None:
+        dv = DataValidation(type="list", formula1=f'"{",".join(choices)}"', allow_blank=True,
+                            showErrorMessage=True, errorTitle="Pick one",
+                            error=f"one of: {', '.join(choices)}")
+        ws.add_data_validation(dv)
+        dv.add(f"{column}2:{column}{rows + 1}")
+
+    ws = wb.create_sheet(LOTS_SHEET)
+    header_row(ws, LOT_COLUMNS)
+    for r, cid in enumerate(spec.compounds, start=2):
+        ws.cell(row=r, column=1, value=cid)
+    pick(ws, "C", [m.value for m in LotSource])
+    pick(ws, "H", ["mass_fraction", "mole_fraction", "volume_fraction"])
+    ws.cell(row=2, column=len(LOT_COLUMNS) + 2,
+            value="One row per lot used. purityStatedBy: 'Stated by supplier' for a "
+                  "certificate, else the analysis (e.g. 'Gas chromatography'). Leave a "
+                  "compound out if it was not weighed in (residual water).").font = note_font
+
+    ws = wb.create_sheet(SAMPLES_SHEET)
+    masses = [f"mass({cid}) [g]" for cid in spec.compounds]
+    header_row(ws, SAMPLE_COLUMNS + masses)
+    ws.cell(row=2, column=len(SAMPLE_COLUMNS) + len(masses) + 2,
+            value="One row per prepared batch. sampleID is what the 'data' sheet's "
+                  "sampleID column refers to. preparedAt: 2026-03-14 or 2026-03-14T10:30. "
+                  "A recovered batch names its parent in derivedFrom.").font = note_font
+
+    # Roles of the compounds (HBA/HBD) and their PubChem CID go on the
+    # compounds sheet, after its own columns.
+    from openpyxl.utils import get_column_letter
+
+    comp = wb[COMPOUND_SHEET]
+    for offset, name in enumerate(MIDES_COMPOUND_COLUMNS, start=1):
+        cell = comp.cell(row=1, column=len(COMPOUND_COLUMNS) + offset, value=name)
+        cell.font = copy(comp.cell(row=1, column=1).font)
+        cell.fill = copy(comp.cell(row=1, column=1).fill)
+    pick(comp, get_column_letter(len(COMPOUND_COLUMNS) + 1), [m.value for m in ComponentRole])
 
 
 # ---------------------------------------------------------------------------
@@ -329,8 +466,21 @@ def read_filled(path: Union[str, Path]) -> tuple[pd.DataFrame, TableSpec]:
     data = book[DATA_SHEET].dropna(how="all")
 
     spec, _notes = scaffold_spec(data)
+    for head, args in MIDES_DATA_COLUMNS.items():
+        if head in data.columns:
+            spec.columns[head] = ColumnSpec(**args)
     _apply_compounds(spec, book.get(COMPOUND_SHEET))
     _apply_metadata(spec, book.get(METADATA_SHEET))
+    if "sampleID" in data.columns or SAMPLES_SHEET in book:
+        _apply_mides(spec, book, data)
+    # The u(...) columns of a template are standard uncertainties (README).
+    for s in spec.columns.values():
+        if s.role == "output" and s.uncertainty and s.uncertainty_type is None:
+            s.uncertainty_type = "standard"
+    try:  # re-run the cross-checks on what the sheets added
+        spec = TableSpec.model_validate(spec.model_dump())
+    except ValueError as exc:
+        raise TemplateError(f"{path.name}: {exc}") from exc
     return data, spec
 
 
@@ -354,11 +504,17 @@ def _apply_compounds(spec: TableSpec, sheet: Optional[pd.DataFrame]) -> None:
         cid = _clean(row.get("compoundID"))
         if not cid or not _IDENTIFIER.match(cid):
             continue
-        props = {
+        props: dict[str, Any] = {
             k: _clean(row.get(k))
-            for k in COMPOUND_COLUMNS
+            for k in [*COMPOUND_COLUMNS, *MIDES_COMPOUND_COLUMNS]
             if k != "compoundID" and _clean(row.get(k))
         }
+        if "pubChemID" in props:
+            try:
+                props["pubChemID"] = int(float(props["pubChemID"]))
+            except ValueError as exc:
+                raise TemplateError(f"{COMPOUND_SHEET}: pubChemID of {cid!r} is not a "
+                                    f"number ({props['pubChemID']!r})") from exc
         spec.compounds[cid] = CompoundSpec(**props)
 
 
@@ -388,3 +544,157 @@ def _apply_metadata(spec: TableSpec, sheet: Optional[pd.DataFrame]) -> None:
     citation = {k.split(".", 1)[1]: v for k, v in values.items() if k.startswith("citation.")}
     if citation:
         spec.document.citation = CitationSpec(**citation)
+
+
+# ---------------------------------------------------------------------------
+# MIDES sheets
+# ---------------------------------------------------------------------------
+
+
+def _number(value: Any, where: str) -> Optional[float]:
+    text = _clean(value)
+    if text is None:
+        return None
+    try:
+        return float(text.replace(",", ".") if text.count(",") == 1 else text)
+    except ValueError as exc:
+        raise TemplateError(f"{where}: {text!r} is not a number") from exc
+
+
+def _apply_mides(spec: TableSpec, book: dict, data: pd.DataFrame) -> None:
+    from .spec import (
+        LotSpec,
+        MethodSpec,
+        PreparationSpec,
+        PurificationStepSpec,
+        SampleSpec,
+        StorageSpec,
+        UncertaintySpec,
+        WeighingSpec,
+    )
+
+    meta: dict[str, str] = {}
+    sheet = book.get(METADATA_SHEET)
+    if sheet is not None:
+        for _, row in sheet.iterrows():
+            field, value = _clean(row.get("field")), _clean(row.get("value"))
+            if field and value:
+                meta[field] = value
+
+    water_method = None
+    if meta.get("waterMethod.name"):
+        water_method = "water_method"
+        spec.methods[water_method] = MethodSpec(
+            name=meta["waterMethod.name"], description=meta.get("waterMethod.description")
+        )
+
+    # -- lots ----------------------------------------------------------------
+    lots = book.get(LOTS_SHEET)
+    for i, row in (lots.iterrows() if lots is not None else []):
+        cid = _clean(row.get("compoundID"))
+        if not cid or not _IDENTIFIER.match(cid):
+            continue
+        if not any(_clean(row.get(c)) for c in LOT_COLUMNS if c != "compoundID"):
+            continue  # the pre-filled id of a compound that was not weighed in
+        if cid not in spec.compounds:
+            raise TemplateError(f"{LOTS_SHEET} row {i + 2}: compound {cid!r} is not on "
+                                f"the '{COMPOUND_SHEET}' sheet")
+        where = f"{LOTS_SHEET} row {i + 2}"
+        received = PurificationStepSpec(
+            purity=_number(row.get("purity [%]"), where),
+            purityBasis=_clean(row.get("purityBasis")),
+            analysisMethod=[m for m in [_clean(row.get("purityStatedBy"))] if m],
+        )
+        steps = [received]
+        pretreatment = _clean(row.get("pretreatment"))
+        water = _number(row.get("water [mass %]"), where)
+        if pretreatment or water is not None:
+            steps.append(PurificationStepSpec(
+                purificationMethod=[pretreatment] if pretreatment else [],
+                waterMassPercent=water,
+                analysisMethod=[m for m in [_clean(row.get("waterMethod"))] if m],
+            ))
+        spec.compounds[cid].lot.append(LotSpec(
+            lotID=_clean(row.get("lotID")),
+            source=_clean(row.get("source")),
+            supplier=_clean(row.get("supplier")),
+            productNumber=_clean(row.get("productNumber")),
+            lotNumber=_clean(row.get("lotNumber")),
+            step=steps,
+        ))
+
+    # -- samples -------------------------------------------------------------
+    samples = book.get(SAMPLES_SHEET)
+    for i, row in (samples.iterrows() if samples is not None else []):
+        sid = _clean(row.get("sampleID"))
+        if not sid:
+            continue
+        where = f"{SAMPLES_SHEET} row {i + 2}"
+        if not _IDENTIFIER.match(sid):
+            raise TemplateError(f"{where}: {sid!r} is not a valid sampleID "
+                                "(lowercase, starting with a letter)")
+        resolution = _number(row.get("balanceResolution [g]"), where)
+        weighing = {}
+        for cid in spec.compounds:
+            mass = _number(row.get(f"mass({cid}) [g]"), where)
+            if mass is not None:
+                weighing[cid] = WeighingSpec(mass=mass, unit="g", balanceResolution=resolution)
+        temperature = _number(row.get("temperature [Cel]"), where)
+        water = _number(row.get("waterContent [%]"), where)
+        cycle = _number(row.get("reuseCycle"), where)
+        spec.samples[sid] = SampleSpec(
+            preparedAt=_iso(row.get("preparedAt")),
+            description=_clean(row.get("description")),
+            derivedFrom=_clean(row.get("derivedFrom")),
+            reuseCycle=int(cycle) if cycle is not None else None,
+            recoveryMethod=_clean(row.get("recoveryMethod")),
+            recoveredFraction=_number(row.get("recoveredFraction"), where),
+            preparation=PreparationSpec(
+                method=_clean(row.get("method")),
+                description=_clean(row.get("description")),
+                temperature=temperature,
+                temperatureUnit="Cel" if temperature is not None else None,
+                atmosphere=_clean(row.get("atmosphere")),
+                purityControl=_clean(row.get("purityControl")),
+                waterContent=water,
+                waterContentUnit="%" if water is not None else None,
+                waterContentMethod=water_method if water is not None else None,
+                weighing=weighing,
+            ),
+        )
+
+    # -- storage, phase, composition uncertainty -------------------------------
+    temperature = _number(meta.get("storage.temperature [Cel]"), METADATA_SHEET)
+    spec.storage = StorageSpec(
+        container=meta.get("storage.container"),
+        atmosphere=meta.get("storage.atmosphere"),
+        temperature=temperature,
+        temperatureUnit="Cel" if temperature is not None else None,
+        lightExposure=meta.get("storage.lightExposure"),
+        stabilityObservation=meta.get("storage.stabilityObservation"),
+        waterContentMethod=water_method if "storage.waterContent [%]" in data.columns else None,
+    )
+    if meta.get("series.phase"):
+        spec.series.phase = meta["series.phase"]
+    u = _number(meta.get("composition.uncertainty"), METADATA_SHEET)
+    if u is not None:
+        for col in spec.composition_columns:
+            spec.uncertainties.setdefault(col, UncertaintySpec(value=u))
+    spec.water_basis = "water_included"
+    pressure = _number(meta.get("pressure [kPa]"), METADATA_SHEET)
+    if pressure is not None and not any(
+        s.quantity == "pressure" for s in spec.by_role("input").values()
+    ):
+        from .spec import ConstantSpec
+
+        spec.constants.append(ConstantSpec(quantity="pressure", value=pressure, unit="kPa"))
+
+
+def _iso(value: Any) -> Optional[str]:
+    """A date cell as ISO 8601: Excel hands back a datetime for a typed date."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    if hasattr(value, "isoformat"):
+        text = value.isoformat()
+        return text[:10] if text.endswith("T00:00:00") else text
+    return _clean(value)

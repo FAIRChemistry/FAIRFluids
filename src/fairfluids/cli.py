@@ -115,6 +115,7 @@ def _cmd_template(args: argparse.Namespace) -> int:
             units=units,
             uncertainty=not args.no_uncertainty,
             document_id=args.document_id,
+            mides=args.mides,
         )
         out = write_template(spec, args.out, n_rows=args.rows)
     except TemplateError as exc:
@@ -431,6 +432,12 @@ def build_parser() -> argparse.ArgumentParser:
     tpl.add_argument("--rows", type=int, default=24, help="pre-validated rows (default: 24)")
     tpl.add_argument("--document-id", default="my_measurements")
     tpl.add_argument("--no-uncertainty", action="store_true", help="omit the u(...) columns")
+    tpl.add_argument(
+        "--mides",
+        action="store_true",
+        help="also ask for the MIDES minimum information: lots, prepared batches, "
+        "storage and water content at use (sheets 'lots' and 'samples')",
+    )
     tpl.add_argument(
         "--list-quantities", action="store_true", help="print the quantity vocabulary and exit"
     )

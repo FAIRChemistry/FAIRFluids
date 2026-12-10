@@ -126,6 +126,13 @@ class PurityPayload(BaseModel):
     supplier: Optional[str] = None
     waterContent: Optional[float] = None
     waterContentUnit: Optional[str] = None
+    source: Optional[str] = Field(
+        default=None,
+        description="commercial | synthesized_by_authors | synthesized_by_others | "
+        "reference_material | natural_product | not_stated.",
+    )
+    productNumber: Optional[str] = Field(default=None, description="Catalogue number, as printed.")
+    lotNumber: Optional[str] = Field(default=None, description="Lot or batch number, as printed.")
 
 
 class StoragePayload(BaseModel):
@@ -137,6 +144,14 @@ class StoragePayload(BaseModel):
     temperatureUnit: Optional[str] = None
     lightExposure: Optional[str] = None
     stabilityObservation: Optional[str] = None
+    duration: Optional[float] = Field(
+        default=None, description="Time between preparation and measurement."
+    )
+    durationUnit: Optional[str] = Field(default=None, description="UCUM, e.g. 'h', 'd'.")
+    waterContent: Optional[float] = Field(
+        default=None, description="Water content measured just before the measurement."
+    )
+    waterContentUnit: Optional[str] = Field(default=None, description="UCUM, e.g. '%', '[ppm]'.")
 
 
 class SystemPayload(BaseModel):

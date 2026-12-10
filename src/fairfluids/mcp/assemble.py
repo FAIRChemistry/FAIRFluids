@@ -220,7 +220,8 @@ def _apply_preparation(doc: dict, workspace: Workspace, purities: list[dict]) ->
         return
 
     lot_of = _attach_lots(doc, purities)
-    shared = dict(prep or {})
+    shared = _with_units(dict(prep or {}))
+    storage = _with_units(dict(storage)) if storage else None
     samples = doc.setdefault("sample", [])
     by_id = {s.get("sampleID"): s for s in samples}
     members = {
@@ -245,6 +246,14 @@ def _apply_preparation(doc: dict, workspace: Workspace, purities: list[dict]) ->
                 series["sampleStorage"] = storage
 
 
+def _with_units(fields: dict) -> dict:
+    """A fragment states units as UCUM text; the schema holds UnitDefinitions."""
+    return {
+        k: {"ucumCode": v} if k.endswith("Unit") and isinstance(v, str) else v
+        for k, v in fields.items()
+    }
+
+
 def _attach_lots(doc: dict, purities: list[dict]) -> dict[str, str]:
     """Each purity statement as a lot under its compound; compoundID -> lotID.
 
@@ -261,8 +270,9 @@ def _attach_lots(doc: dict, purities: list[dict]) -> dict[str, str]:
             continue
         lots = compound.setdefault("lot", [])
         lot: dict = {"lotID": f"{cid}_lot_{len(lots) + 1}"}
-        if p.get("supplier"):
-            lot["supplier"] = p["supplier"]
+        for name in ("source", "supplier", "productNumber", "lotNumber"):
+            if p.get(name):
+                lot[name] = p[name]
         step = _purification_step(p)
         if step:
             lot["step"] = [step]

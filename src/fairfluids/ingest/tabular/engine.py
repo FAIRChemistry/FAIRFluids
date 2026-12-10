@@ -53,6 +53,7 @@ from fairfluids.core.lib import (
     FAIRFluidsDocument,
     Method,
     MethodType,
+    Phase,
     Preparation,
     QuantityKind,
     ReviewStatus,
@@ -62,11 +63,12 @@ from fairfluids.core.lib import (
     Uncertainty,
     UncertaintyType,
     UnitDefinition,
+    WaterBasis,
 )
-from fairfluids.core.lib import Sample as PhysicalSample
 from fairfluids.core.precision import rounding_budget
 from fairfluids.core.version import SCHEMA_VERSION
 
+from . import samples as sample_context
 from .layout import split_footnote_markers
 from .ratio import (
     RatioError,
@@ -74,7 +76,14 @@ from .ratio import (
     parse_ratio,
     resolve_components,
 )
-from .spec import MOLALITY, MOLALITY_UNIT, PREPARATION_FIELDS, ColumnSpec, load_spec
+from .spec import (
+    MOLALITY,
+    MOLALITY_UNIT,
+    PREPARATION_FIELDS,
+    STORAGE_FIELDS,
+    ColumnSpec,
+    load_spec,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +269,17 @@ def _unit(ucum: str) -> UnitDefinition:
     return UnitDefinition(ucumCode=ucum)
 
 
+def _enum_phase(value: Optional[str]) -> Optional[Phase]:
+    if value is None:
+        return None
+    try:
+        return Phase(value)
+    except ValueError as exc:
+        raise TabularIngestError(
+            f"series.phase: {value!r} is not one of {sorted(p.value for p in Phase)}"
+        ) from exc
+
+
 def _quantity(name: Any, *, where: str) -> QuantityKind:
     """Resolve a QuantityKind, naming the closest alternatives when it fails.
 
@@ -328,6 +348,7 @@ def _resolve_footnotes(df: pd.DataFrame, spec: Any) -> pd.DataFrame:
         col for col, s in spec.columns.items()
         if s.role in _NUMERIC_ROLES
         or (s.role == "preparation" and PREPARATION_FIELDS.get(s.field))
+        or (s.role == "storage" and STORAGE_FIELDS.get(s.field))
     ]
     if not numeric:
         return df
@@ -846,10 +867,17 @@ def build_document(
         )
 
     # -- compounds --------------------------------------------------------
+    lots = sample_context.lots_of(spec)
     compounds = [
-        Compound(compoundID=cid, **c.model_dump(exclude_none=True))
+        Compound(
+            compoundID=cid,
+            **c.model_dump(exclude_none=True, exclude={"role", "lot"}),
+            lot=lots[cid],
+        )
         for cid, c in spec.compounds.items()
     ]
+    # Method keys of the mapping are the document's methodIDs.
+    method_ids = {key: key for key in spec.methods}
     if not compounds:
         logger.warning(
             "the mapping declares no compounds, so the document does not say which "
@@ -905,6 +933,7 @@ def build_document(
             unit=_unit(s.unit),
             appliesTo=s.compound,
             phase=s.phase,
+            methodID=method_ids.get(s.method) if s.method else None,
         )
         out_dims.append(d)
         dim_of_column[col] = d
@@ -957,6 +986,9 @@ def build_document(
 
     # -- group rows into series ------------------------------------------
     group_cols = list(spec.series.key)
+    # Rows measured on different prepared batches are different samples, so
+    # different series — as rows of different compositions are.
+    group_cols += [c for c in spec.by_role("sample") if c not in group_cols]
     if not spec.series.in_situ:
         group_cols += [c for c in comp_cols if c not in group_cols]
         # A different ratio — or the same ratio between different compounds —
@@ -974,7 +1006,7 @@ def build_document(
 
     molar_masses = _molar_masses(spec)
     series_list: list[Series] = []
-    samples: list[PhysicalSample] = []
+    sample_links: list[sample_context.SeriesSample] = []
     for gi, (key, chunk) in enumerate(groups, start=1):
         first = chunk.iloc[0]
         conditions = list(const_conditions)
@@ -991,6 +1023,8 @@ def build_document(
                 molar_masses=molar_masses,
             )
             if comp is not None:
+                if spec.water_basis:
+                    comp.waterBasis = WaterBasis(spec.water_basis)
                 conditions.append(Condition(conditionID="composition", composition=comp))
 
         datapoints = []
@@ -1021,24 +1055,29 @@ def build_document(
         if not datapoints:
             continue
         # A series' rows are one prepared sample (the grouping says so); what
-        # the table states about its preparation goes on that Sample.
-        preparation = _preparation_for(chunk, spec.preparation_columns)
-        sample_id = None
-        if preparation is not None:
-            sample_id = f"series_{gi}_sample"
-            samples.append(PhysicalSample(sampleID=sample_id, preparation=preparation))
-        series_list.append(
-            Series(
-                seriesID=f"series_{gi}",
-                description=_series_label(group_cols, key),
-                sampleID=sample_id,
-                condition=conditions,
-                datapoint=datapoints,
+        # the table states about it — which batch, how it was prepared, how it
+        # was stored — is linked once every series exists (samples.attach).
+        series = Series(
+            seriesID=f"series_{gi}",
+            description=_series_label(group_cols, key),
+            phase=_enum_phase(spec.series.phase),
+            sampleStorage=sample_context.storage_for(chunk, spec, method_ids),
+            condition=conditions,
+            datapoint=datapoints,
+        )
+        series_list.append(series)
+        sample_links.append(
+            sample_context.SeriesSample(
+                series=series,
+                ref=sample_context.sample_ref(chunk, spec),
+                preparation=_preparation_for(chunk, spec.preparation_columns),
+                index=gi,
             )
         )
 
     if not series_list:
         raise TabularIngestError("the table produced no data points — is it empty?")
+    samples = sample_context.attach(sample_links, spec, method_ids)
 
     method = None
     if spec.method:
@@ -1076,7 +1115,7 @@ def build_document(
             system=systems,
             sample=samples,
             stateSpace=[state_space],
-            method=[method] if method else [],
+            method=([method] if method else []) + sample_context.further_methods(spec),
             dataset=datasets,
         )
     )
@@ -1141,7 +1180,10 @@ def _split_by_system(
                 if single or not spec.system.name
                 else f"{spec.system.name} — {label}",
                 description=spec.system.description,
-                component=[Component(compoundID=cid) for cid in ids],
+                component=[
+                    Component(compoundID=cid, role=sample_context.role_of(spec, cid))
+                    for cid in ids
+                ],
             )
         )
         datasets.append(
