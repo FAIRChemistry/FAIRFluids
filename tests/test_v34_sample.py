@@ -170,3 +170,86 @@ def test_a_lost_digit_count_is_not_counted_again_as_a_changed_lot_reference(tmp_
     p.write_text(xml, encoding="utf-8")
     lost = {(x[2], x[3], x[4]) for x in loss_list(roundtrip_file(p)) if x[1] in ("sample", "sample_link")}
     assert lost == {("Compound/Sample/purity/nPurityMassDigits", "e", "no_schema_slot")}
+
+
+# --- MIDES fields (REF008 / SMP002) --------------------------------------------
+
+
+def _mides(doc: dict) -> dict:
+    """The fixture with a fresh batch, its weighing, and one recovered cycle."""
+    lot = _water(doc)["lot"][1]["lotID"]
+    method = doc["method"][0]["methodID"]
+    fresh, reused = doc["sample"][0], doc["sample"][1]
+    fresh.update(preparedAt="2026-03-14T10:30", reuseCycle=0)
+    fresh["preparation"].update(
+        weighing=[{"lotID": lot, "mass": 1.2345, "massUnit": {"ucumCode": "g"},
+                   "balanceResolution": 0.0001}],
+        waterContentMethodID=method,
+    )
+    reused.update(preparedAt="2026-03-20", derivedFrom=fresh["sampleID"], reuseCycle=1,
+                  recoveryMethod="product extracted with ethyl acetate; vacuum-dried 2 h at 333 K",
+                  recoveredFraction=0.92)
+    doc["dataset"][0]["series"][0]["sampleStorage"] = {"waterContentMethodID": method}
+    _water(doc)["lot"][1].update(productNumber="W4502", lotNumber="SHBK1234")
+    return doc
+
+
+def test_a_complete_mides_sample_validates(doc):
+    report = validate(_mides(doc))
+    assert report.ok(), [(i.code, i.path, i.message) for i in report if i.severity.name == "ERROR"]
+
+
+def test_derived_from_must_resolve_and_must_not_loop(doc):
+    doc = _mides(doc)
+    doc["sample"][1]["derivedFrom"] = "nowhere"
+    assert _codes(doc, "REF008") == ["/sample/1/derivedFrom"]
+    doc["sample"][1]["derivedFrom"] = doc["sample"][0]["sampleID"]
+    doc["sample"][0]["derivedFrom"] = doc["sample"][1]["sampleID"]
+    assert sorted(_codes(doc, "REF008")) == ["/sample/0/derivedFrom", "/sample/1/derivedFrom"]
+
+
+def test_a_weighed_lot_must_be_a_source_lot_and_weighed_once(doc):
+    doc = _mides(doc)
+    weighing = doc["sample"][0]["preparation"]["weighing"]
+    weighing.append(dict(weighing[0]))
+    assert _codes(doc, "REF008") == ["/sample/0/preparation/weighing/1/lotID"]
+    weighing[1]["lotID"] = _water(doc)["lot"][0]["lotID"]  # a lot not mixed in
+    assert _codes(doc, "REF008") == ["/sample/0/preparation/weighing/1/lotID"]
+
+
+def test_water_content_methods_must_resolve(doc):
+    doc = _mides(doc)
+    doc["sample"][0]["preparation"]["waterContentMethodID"] = "kf"
+    doc["dataset"][0]["series"][0]["sampleStorage"]["waterContentMethodID"] = "kf"
+    assert sorted(_codes(doc, "REF008")) == [
+        "/dataset/0/series/0/sampleStorage/waterContentMethodID",
+        "/sample/0/preparation/waterContentMethodID",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("where", "field", "value"),
+    [
+        ("sample", "preparedAt", "14.03.2026"),
+        ("sample", "reuseCycle", -1),
+        ("sample", "recoveredFraction", 0.0),
+        ("sample", "recoveredFraction", 1.2),
+        ("weighing", "mass", 0.0),
+        ("weighing", "balanceResolution", -0.001),
+    ],
+)
+def test_sample_values_are_in_range(doc, where, field, value):
+    doc = _mides(doc)
+    target = doc["sample"][0] if where == "sample" else doc["sample"][0]["preparation"]["weighing"][0]
+    target[field] = value
+    path = "/sample/0/" + ("" if where == "sample" else "preparation/weighing/0/") + field
+    assert _codes(doc, "SMP002") == [path]
+
+
+def test_mides_fields_do_not_reach_thermoml_and_say_so(doc):
+    """ThermoML has no place for them: the export leaves them out and lists
+    them as not representable instead of dropping them silently."""
+    _, report = to_thermoml(_mides(doc))
+    lost = set(report.not_representable)
+    assert {"sample.preparedAt", "sample.derivedFrom", "sample.reuseCycle",
+            "sample.preparation.weighing.mass", "compound.lot.lotNumber"} <= lost

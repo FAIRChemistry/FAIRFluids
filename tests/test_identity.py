@@ -240,16 +240,30 @@ def test_identifier_fields_exist_in_the_generated_schema():
         assert field in cls.model_fields, f"{class_name}.{field} is no longer in the schema"
 
 
+#: Classes whose only *ID fields point at other objects: they have no
+#: identifier of their own and are addressed by a content hash on purpose.
+_REFERENCE_ONLY = {
+    "Preparation": {"waterContentMethodID"},
+    "SampleStorage": {"waterContentMethodID"},
+}
+
+
 def test_every_class_with_an_id_field_is_accounted_for():
     """A new *ID field in the spec should not silently fall back to a hash."""
     unmapped = {
-        name: [f for f in cls.model_fields if f.endswith("ID")]
+        name: [
+            f for f in cls.model_fields
+            if f.endswith("ID") and f not in _REFERENCE_ONLY.get(name, set())
+        ]
         for name, cls in vars(lib).items()
         if isinstance(cls, type)
         and issubclass(cls, BaseModel)
         and cls is not BaseModel
         and name not in IDENTIFIER_FIELDS
-        and any(f.endswith("ID") for f in cls.model_fields)
+        and any(
+            f.endswith("ID") and f not in _REFERENCE_ONLY.get(name, set())
+            for f in cls.model_fields
+        )
     }
     assert unmapped == {}
 

@@ -194,3 +194,49 @@ def smp001_purification_percentages(doc: dict, idx: Indexes, cfg: Config) -> lis
                             {"field": name, "value": value},
                         ))
     return issues
+
+
+def _iso_8601(text: str) -> bool:
+    from datetime import date, datetime
+
+    for parse in (date.fromisoformat, datetime.fromisoformat):
+        try:
+            parse(text)
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+@rule("SMP002", level=6, severity=Severity.ERROR)
+def smp002_sample_values(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """MIDES values of a sample (v3.4): ``preparedAt`` is an ISO 8601 date or
+    date-time, ``reuseCycle`` is not negative, ``recoveredFraction`` is in
+    (0, 1], and a weighed mass and its balance resolution are positive."""
+    sev = cfg.severity_for("SMP002", Severity.ERROR)
+    issues: list[Issue] = []
+
+    def bad(path: str, field: str, value, why: str) -> None:
+        issues.append(Issue("SMP002", sev, path, f"{field} = {value!r} {why}",
+                            {"field": field, "value": value}))
+
+    for si, sample in enumerate(doc.get("sample", []) or []):
+        base = json_pointer("sample", si)
+        at = sample.get("preparedAt")
+        if at is not None and not (isinstance(at, str) and _iso_8601(at)):
+            bad(base + json_pointer("preparedAt"), "preparedAt", at,
+                "is not an ISO 8601 date or date-time")
+        cycle = sample.get("reuseCycle")
+        if cycle is not None and cycle < 0:
+            bad(base + json_pointer("reuseCycle"), "reuseCycle", cycle, "is negative")
+        frac = sample.get("recoveredFraction")
+        if frac is not None and not (0 < frac <= 1):
+            bad(base + json_pointer("recoveredFraction"), "recoveredFraction", frac,
+                "is outside (0, 1]")
+        for wi, w in enumerate((sample.get("preparation") or {}).get("weighing") or []):
+            for field in ("mass", "balanceResolution"):
+                value = w.get(field)
+                if value is not None and value <= 0:
+                    bad(base + json_pointer("preparation", "weighing", wi, field), field,
+                        value, "is not positive")
+    return issues

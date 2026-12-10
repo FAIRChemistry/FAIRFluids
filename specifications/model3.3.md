@@ -941,7 +941,10 @@ dimension, so consumers never walk the precedence chain at query time.
     genuinely scanned is an input dimension of the state space instead
     (WAVELENGTH, FREQUENCY, SHEAR_RATE), and a key here MUST NOT
     duplicate a quantity declared as a dimension of a dataset using
-    this method.
+    this method. A pH measured in a non-aqueous medium (a deep eutectic
+    solvent) is not on the aqueous scale: its method carries the key
+    `pHScale` with the value 'apparent', and the electrode, calibration
+    buffers and any dilution are stated in `description`.
 
 ### Derivation
 
@@ -1056,6 +1059,31 @@ measured several times.
 - description
   - Type: string
   - Description: Optional free-text note on the sample.
+- preparedAt
+  - Type: string
+  - Description: When the sample was prepared, ISO 8601 date or date-time
+    (e.g. '2026-03-14', '2026-03-14T10:30'). With the storage duration of
+    a series it states how old the sample was when measured.
+- derivedFrom
+  - Type: Identifier
+  - Description: The sampleID of the sample this one was obtained from —
+    the recovered solvent of the previous reuse cycle, a re-dried or
+    diluted batch. MUST resolve; the chain MUST NOT return to a sample.
+- reuseCycle
+  - Type: integer
+  - Description: The reuse cycle this sample stands for: 0 (or absent) for
+    a freshly prepared solvent, n for the solvent recovered after its
+    n-th use. From cycle 1 on, `derivedFrom` names the sample of the
+    previous cycle.
+- recoveryMethod
+  - Type: string
+  - Description: How the sample was recovered from the previous cycle
+    (e.g. 'product extracted with ethyl acetate, 3 × 5 mL; solvent
+    vacuum-dried 2 h at 333 K').
+- recoveredFraction
+  - Type: float
+  - Description: Recovered mass of the sample as a fraction of the mass
+    of the sample it was derived from, in (0, 1].
 - preparation
   - Type: Preparation
   - Description: How the sample was prepared and from which lots.
@@ -1103,9 +1131,39 @@ How a physical sample was prepared before measurement.
   - Description: The lotIDs of the chemical lots (`Compound.lot`) mixed to
     prepare the sample. Each MUST resolve; a compound contributes at most
     one lot.
+- weighing
+  - Type: Weighing[]
+  - Description: The mass of each lot weighed in, the gravimetric basis of
+    the sample's composition and of its uncertainty. Each names a lot of
+    `sourceLot`, at most once. Intentionally added water is a lot of
+    water weighed in like any other.
+- waterContentMethodID
+  - Type: Identifier
+  - Description: References the document-level Method that measured
+    `waterContent` (e.g. coulometric Karl Fischer titration). MUST
+    resolve.
 - externalReference
   - Type: ExternalReference[]
   - Description: Link to a detailed external protocol.
+
+### Weighing
+
+The mass of one chemical lot weighed in to prepare a sample.
+
+- __lotID__
+  - Type: Identifier
+  - Description: The lot weighed in. MUST be listed in the preparation's
+    `sourceLot`.
+- __mass__
+  - Type: float
+  - Description: The weighed mass. MUST be positive.
+- __massUnit__
+  - Type: UnitDefinition
+  - Description: Unit of `mass` and of `balanceResolution`.
+- balanceResolution
+  - Type: float
+  - Description: Readability of the balance, in `massUnit`. MUST be
+    positive.
 
 ### ChemicalLot
 
@@ -1124,6 +1182,13 @@ chemical *as supplied and treated*; the prepared mixture is the Sample.
   - Type: string
   - Description: Supplier and grade as stated (e.g. 'Sigma-Aldrich,
     ≥ 99 %').
+- productNumber
+  - Type: string
+  - Description: The supplier's product or catalogue number.
+- lotNumber
+  - Type: string
+  - Description: The supplier's lot or batch number. Impurity profile and
+    water content differ between lots of one product.
 - status
   - Type: LotStatus
   - Description: Set when the source says why no lot is described (not
@@ -1210,6 +1275,10 @@ How a sample was stored between preparation and measurement.
 - waterContentUnit
   - Type: UnitDefinition
   - Description: Unit of `waterContent`.
+- waterContentMethodID
+  - Type: Identifier
+  - Description: References the document-level Method that measured
+    `waterContent`. MUST resolve.
 - stabilityObservation
   - Type: string
   - Description: Free-text observation about sample stability in storage.
@@ -1600,8 +1669,14 @@ SOLUTE = solute
 ELECTROLYTE = electrolyte
 ION = ion
 DISPERSED_PHASE = dispersed_phase
+HBA = hba
+HBD = hbd
 UNSPECIFIED = unspecified
 ```
+
+`HBA` and `HBD` are the hydrogen-bond acceptor and donor of a deep
+eutectic solvent. The role belongs to the system: one compound can be
+the acceptor in one system and the donor in another.
 
 ### LotSource
 
@@ -2045,6 +2120,15 @@ the terms of FAIRFluids v1 and ThermoML. The structure is unchanged: both
 are lists of `Dimension`, and the role, not the quantity, decides which
 list an axis belongs to. `DataPoint.inputValue`/`outputValue` keep their
 names, which pair with the new ones by prefix.
+
+**MIDES fields** (Minimum Information for DES Experiments), all optional:
+`Sample.preparedAt`, `derivedFrom`, `reuseCycle`, `recoveryMethod`,
+`recoveredFraction` (sample age and solvent reuse); `Preparation.weighing:
+Weighing[]` (mass per lot and balance resolution) and
+`waterContentMethodID`, also on `SampleStorage`; `ChemicalLot.productNumber`
+and `lotNumber`; `ComponentRole` `HBA` and `HBD`. An apparent pH is a
+`Method.parameter` convention (key `pHScale`, value 'apparent'), not a quantity of
+its own: ThermoML knows one pH, and a second kind would collapse on export.
 
 **Breaking, without migration.** Documents are re-ingested from their
 source. A reader refuses a document whose series still carry

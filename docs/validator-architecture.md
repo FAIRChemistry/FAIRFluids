@@ -125,6 +125,10 @@ Each rule is a pure function `document_dict → list[Issue]`.
   `Preparation.sourceLot` entry to a `ChemicalLot` (lots live under their
   Compound but are document-unique; REF001 checks them in scope `lot`), and a
   preparation names at most one lot per compound.
+- `REF008` (v3.4, MIDES) `Sample.derivedFrom` resolves and the chain never
+  returns to a sample; every `Weighing.lotID` is one of its preparation's
+  `sourceLot`, at most once; `waterContentMethodID` (Preparation,
+  SampleStorage) resolves to a Method.
 
 **L2 — State space**
 - `SS001` No quantity both fixed (`condition`) and varying (`inputValue`) in one
@@ -245,6 +249,9 @@ Each rule is a pure function `document_dict → list[Issue]`.
 - `FIT002` `FittedModel.appliesTo` conditions valid (as L2/L3 for the fit).
 - `SMP001` (v3.4) Purification-step values are percentages: `purity` in
   (0, 100], water and halide contents in [0, 100].
+- `SMP002` (v3.4, MIDES) `Sample.preparedAt` is an ISO 8601 date or date-time,
+  `reuseCycle` is not negative, `recoveredFraction` is in (0, 1], and a
+  weighed mass and its balance resolution are positive.
 
 **L7 — Cross-doc/ontology (opt-in, external)**
 - `EXT001` InChIKey consistent with `molecularFormula`/`pubChemID` (lookup).

@@ -94,6 +94,7 @@ IDENTIFIER_FIELDS: dict[str, str] = {
     "DimensionValue": "dimensionID",
     "FittedParameter": "name",
     "MolarBasisConstituent": "compoundID",
+    "Weighing": "lotID",
     "ModelVariable": "symbol",
     "UnitDefinition": "ucumCode",
     "KeyValue": "name",

@@ -63,6 +63,7 @@ EXPECTED = {
     "Sample": {"sampleID"},
     "ChemicalLot": {"lotID"},
     "PurificationStep": {"step"},
+    "Weighing": {"lotID", "mass", "massUnit"},
 }
 
 
@@ -111,7 +112,7 @@ def _skeleton() -> dict:
     """A document whose every typed object omits its required fields."""
     return {
         "compound": [{"lot": [{"step": [{}]}]}],
-        "sample": [{"preparation": {}}],
+        "sample": [{"preparation": {"weighing": [{}]}}],
         "system": [{"component": [{}]}],
         "stateSpace": [
             {

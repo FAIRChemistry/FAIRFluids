@@ -321,3 +321,65 @@ def ref007_sample_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
                 ))
             by_compound.setdefault(cid, lid)
     return issues
+
+
+@rule("REF008", level=1, severity=Severity.ERROR)
+def ref008_sample_lineage_and_methods(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """MIDES references of a sample (v3.4): ``Sample.derivedFrom`` resolves and
+    the chain never returns to a sample; every ``Weighing.lotID`` is one of
+    its preparation's ``sourceLot``, at most once; ``waterContentMethodID``
+    of a Preparation or SampleStorage resolves to a Method."""
+    sev = cfg.severity_for("REF008", Severity.ERROR)
+    issues: list[Issue] = []
+    samples = doc.get("sample", []) or []
+    parent = {s.get("sampleID"): s.get("derivedFrom") for s in samples if s.get("sampleID")}
+
+    def method_ref(ref, path: str) -> None:
+        if ref is not None and idx.method(ref) is None:
+            issues.append(Issue("REF008", sev, path,
+                                f"waterContentMethodID {ref!r} does not resolve to a Method",
+                                {"field": "waterContentMethodID", "value": ref}))
+
+    for si, sample in enumerate(samples):
+        sid = sample.get("sampleID")
+        ref = sample.get("derivedFrom")
+        base = json_pointer("sample", si)
+        if ref is not None:
+            if ref not in parent:
+                issues.append(Issue("REF008", sev, base + json_pointer("derivedFrom"),
+                                    f"derivedFrom {ref!r} does not resolve to a Sample",
+                                    {"field": "derivedFrom", "value": ref}))
+            else:
+                seen, cur = {sid}, ref
+                while cur is not None and cur in parent:
+                    if cur in seen:
+                        issues.append(Issue("REF008", sev, base + json_pointer("derivedFrom"),
+                                            f"derivedFrom chain of {sid!r} returns to {cur!r}",
+                                            {"field": "derivedFrom", "value": ref}))
+                        break
+                    seen.add(cur)
+                    cur = parent[cur]
+        prep = sample.get("preparation") or {}
+        lots = set(prep.get("sourceLot") or [])
+        weighed: set[str] = set()
+        for wi, w in enumerate(prep.get("weighing") or []):
+            lid = w.get("lotID")
+            path = base + json_pointer("preparation", "weighing", wi, "lotID")
+            if lid not in lots:
+                issues.append(Issue("REF008", sev, path,
+                                    f"weighed lot {lid!r} is not in the preparation's sourceLot",
+                                    {"field": "lotID", "value": lid}))
+            elif lid in weighed:
+                issues.append(Issue("REF008", sev, path,
+                                    f"lot {lid!r} is weighed twice in one preparation",
+                                    {"field": "lotID", "value": lid}))
+            weighed.add(lid)
+        method_ref(prep.get("waterContentMethodID"),
+                   base + json_pointer("preparation", "waterContentMethodID"))
+    for dsi, ds in enumerate(doc.get("dataset", []) or []):
+        for sei, series in enumerate(ds.get("series", []) or []):
+            storage = series.get("sampleStorage") or {}
+            method_ref(storage.get("waterContentMethodID"),
+                       json_pointer("dataset", dsi, "series", sei, "sampleStorage",
+                                    "waterContentMethodID"))
+    return issues

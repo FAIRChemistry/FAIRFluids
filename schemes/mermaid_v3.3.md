@@ -233,6 +233,11 @@ classDiagram
     class Sample {
         +sampleID?: string
         +description?: string
+        +preparedAt?: string
+        +derivedFrom?: string
+        +reuseCycle?: integer
+        +recoveryMethod?: string
+        +recoveredFraction?: float
         +preparation?: Preparation
         +externalReference[0..*]: ExternalReference
     }
@@ -248,13 +253,24 @@ classDiagram
         +waterContentUnit?: UnitDefinition
         +purityControl?: string
         +sourceLot[0..*]: string
+        +weighing[0..*]: Weighing
+        +waterContentMethodID?: string
         +externalReference[0..*]: ExternalReference
+    }
+
+    class Weighing {
+        +lotID?: string
+        +mass?: float
+        +massUnit?: UnitDefinition
+        +balanceResolution?: float
     }
 
     class ChemicalLot {
         +lotID?: string
         +source?: LotSource
         +supplier?: string
+        +productNumber?: string
+        +lotNumber?: string
         +status?: LotStatus
         +step[0..*]: PurificationStep
         +externalReference[0..*]: ExternalReference
@@ -282,6 +298,7 @@ classDiagram
         +durationUnit?: UnitDefinition
         +waterContent?: float
         +waterContentUnit?: UnitDefinition
+        +waterContentMethodID?: string
         +stabilityObservation?: string
     }
 
@@ -391,6 +408,8 @@ classDiagram
         COSOLVENT
         DISPERSED_PHASE
         ELECTROLYTE
+        HBA
+        HBD
         ION
         SOLUTE
         SOLVENT_MAJOR
@@ -722,7 +741,9 @@ classDiagram
     Sample "1" <|-- "*" ExternalReference
     Preparation "1" <|-- "1" UnitDefinition
     Preparation "1" <|-- "1" UnitDefinition
+    Preparation "1" <|-- "*" Weighing
     Preparation "1" <|-- "*" ExternalReference
+    Weighing "1" <|-- "1" UnitDefinition
     ChemicalLot "1" <|-- "1" LotSource
     ChemicalLot "1" <|-- "1" LotStatus
     ChemicalLot "1" <|-- "*" PurificationStep
