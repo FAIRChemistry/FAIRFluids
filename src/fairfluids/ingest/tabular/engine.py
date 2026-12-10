@@ -269,6 +269,26 @@ def _unit(ucum: str) -> UnitDefinition:
     return UnitDefinition(ucumCode=ucum)
 
 
+#: Phases in which a measurement on the prepared liquid could not be made.
+_FAILED_PHASES = frozenset(Phase) - {
+    Phase.LIQUID, Phase.GAS, Phase.SUPERCRITICAL, Phase.UNSPECIFIED,
+}
+
+
+def _row_phase(cell: Any, row: int) -> Optional[Phase]:
+    """The phase a row states (role='phase'), or None for a blank cell."""
+    if cell is None or (isinstance(cell, float) and math.isnan(cell)) or not str(cell).strip():
+        return None
+    try:
+        return Phase(str(cell).strip().lower())
+    except ValueError as exc:
+        raise TabularIngestError(
+            f"row {row}: {cell!r} is not a phase — one of {sorted(p.value for p in Phase)}. "
+            "Anything else seen on the sample goes into a storage column with "
+            "field 'stabilityObservation'."
+        ) from exc
+
+
 def _enum_phase(value: Optional[str]) -> Optional[Phase]:
     if value is None:
         return None
@@ -997,6 +1017,9 @@ def build_document(
             for c in [col, *(s.component_columns or [])]:
                 if c not in group_cols:
                     group_cols.append(c)
+        # One sample stored differently is a different state of it.
+        df, states = sample_context.split_by_storage(df, spec, group_cols)
+        group_cols += states
 
     if group_cols:
         grouped = df.groupby(group_cols, dropna=False, sort=False)
@@ -1007,6 +1030,8 @@ def build_document(
     molar_masses = _molar_masses(spec)
     series_list: list[Series] = []
     sample_links: list[sample_context.SeriesSample] = []
+    phase_col = next(iter(spec.by_role("phase")), None)
+    left_out: list[int] = []  # rows that hold no value, no failure and no note
     for gi, (key, chunk) in enumerate(groups, start=1):
         first = chunk.iloc[0]
         conditions = list(const_conditions)
@@ -1028,6 +1053,7 @@ def build_document(
                 conditions.append(Condition(conditionID="composition", composition=comp))
 
         datapoints = []
+        empty: dict[int, str] = {}  # row without a value -> the id its point would have
         for n, (idx, row) in enumerate(chunk.iterrows(), start=1):
             row_no = int(idx) + 2  # 1-based, past the header — matches the spreadsheet
             in_vals, out_vals = [], []
@@ -1046,22 +1072,46 @@ def build_document(
                     uncertainty=_uncertainty(row, s, row_no, col, stated_uncertainties),
                 )
                 (out_vals if s.role == "output" else in_vals).append(dv)
-            if not in_vals and not out_vals:
+            phase = _row_phase(row.get(phase_col), row_no) if phase_col else None
+            # A row without a value still says something when the sample had
+            # failed: "attempted but impossible" (schema, DataPoint.outputValue).
+            if not in_vals and not out_vals and phase not in _FAILED_PHASES:
+                empty[row_no] = f"s{gi}_p{n}"
                 continue
             datapoints.append(
-                DataPoint(datapointID=f"s{gi}_p{n}", inputValue=in_vals, outputValue=out_vals)
+                DataPoint(
+                    datapointID=f"s{gi}_p{n}",
+                    inputValue=in_vals,
+                    outputValue=out_vals,
+                    observedPhase=phase,
+                )
             )
 
+        storage = sample_context.storage_for(chunk, spec, method_ids)
+        if not datapoints and sample_context.notes_an_observation(chunk, spec):
+            # Nothing measured, but the rows say what became of the sample.
+            datapoints = [DataPoint(datapointID=pid) for pid in empty.values()]
+            empty = {}
+        left_out += empty
         if not datapoints:
             continue
+        # One phase throughout is the series'; a point keeps its own only
+        # where it differs, or where it explains a missing value.
+        series_phase = _enum_phase(spec.series.phase)
+        observed = {p.observedPhase for p in datapoints}
+        if len(observed) == 1 and None not in observed:
+            series_phase = observed.pop()
+            for p in datapoints:
+                if p.outputValue:
+                    p.observedPhase = None
         # A series' rows are one prepared sample (the grouping says so); what
         # the table states about it — which batch, how it was prepared, how it
         # was stored — is linked once every series exists (samples.attach).
         series = Series(
             seriesID=f"series_{gi}",
             description=_series_label(group_cols, key),
-            phase=_enum_phase(spec.series.phase),
-            sampleStorage=sample_context.storage_for(chunk, spec, method_ids),
+            phase=series_phase,
+            sampleStorage=storage,
             condition=conditions,
             datapoint=datapoints,
         )
@@ -1077,6 +1127,8 @@ def build_document(
 
     if not series_list:
         raise TabularIngestError("the table produced no data points — is it empty?")
+    if left_out:
+        logger.warning("row(s) %s hold no value and were left out", sorted(left_out))
     samples = sample_context.attach(sample_links, spec, method_ids)
 
     method = None

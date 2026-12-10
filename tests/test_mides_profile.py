@@ -164,6 +164,34 @@ def test_a_lot_shared_by_two_samples_is_reported_once(doc):
     assert [i.code for i in check_mides(doc).issues] == ["MID103"]
 
 
+LOT_ITEMS = {"MID103", "MID104", "MID105", "MID106", "MID107"}
+
+
+def test_a_sample_without_lots_leaves_every_lot_item_open(doc):
+    doc["sample"][0]["preparation"].pop("sourceLot")
+    doc["sample"][0]["preparation"].pop("weighing")
+    doc["sample"][1]["preparation"].pop("sourceLot")  # recovered: its batch answers for it
+    issues = check_mides(doc).issues
+    assert {i.code for i in issues} == LOT_ITEMS
+    assert {i.context["compoundID"] for i in issues} == {"chcl", "glycerol"}  # water is residual
+    assert all(i.path.startswith("/sample/0") for i in issues)
+
+
+def test_a_series_without_a_sample_leaves_open_what_a_sample_would_say(doc):
+    for c in doc["compound"]:
+        c.pop("lot", None)
+    doc["sample"] = []
+    for s in doc["dataset"][0]["series"]:
+        s.pop("sampleID")
+    assert LOT_ITEMS | {"MID201", "MID202"} == _codes(doc)
+
+
+def test_the_batch_of_a_recovered_sample_is_checked_too(doc):
+    doc["dataset"][0]["series"].pop(0)  # only the recovered batch was measured
+    doc["sample"][0].pop("preparedAt")
+    assert [(i.code, i.path) for i in check_mides(doc).issues] == [("MID201", "/sample/0")]
+
+
 def test_composition_entries_need_their_uncertainty(doc):
     comp = next(c for c in _series(doc)["condition"] if c.get("composition"))["composition"]
     comp["entry"][0].pop("uncertainty")

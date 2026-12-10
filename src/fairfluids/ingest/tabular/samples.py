@@ -9,9 +9,10 @@ to the series the engine built.
 
 Rules, so that a document says no more than the table did:
 
-- Each series stands on one sample. Rows of one series must agree on their
-  `sample`, `preparation` and `storage` cells; they disagree only when the
-  grouping is wrong, and taking the first row would bury that.
+- Each series stands on one sample in one state of storage. Rows on different
+  samples, or on one sample stored differently (longer, in another vessel), are
+  different series. On everything else — the water content, the preparation —
+  the rows of a series must agree: taking the first row would bury a mistake.
 - Several series may stand on one sample (one batch, measured at several
   ages or in several tables). What the table says about that sample must then
   agree across them.
@@ -175,6 +176,65 @@ def sample_ref(chunk: pd.DataFrame, spec: Any) -> Optional[str]:
                 "starting with a letter, e.g. 'batch_1')"
             )
     return ref
+
+
+#: The storage fields that tell states of one sample apart, in the order they
+#: are applied: age first, so that "open" and "closed" are compared at one age.
+#: Water content and observations are what storage *did*, not what it was.
+_STORAGE_STATE = ("duration", "container", "atmosphere", "temperature", "lightExposure")
+
+
+def _blank(value: Any) -> bool:
+    return value is None or (isinstance(value, float) and math.isnan(value)) or not str(value).strip()
+
+
+def split_by_storage(
+    df: pd.DataFrame, spec: Any, group_cols: list[str]
+) -> tuple[pd.DataFrame, list[str]]:
+    """The `storage` columns that split *group_cols*' groups into states, and
+    the table with their blanks filled where only one state is stated.
+
+    A blank next to several stated states is an error: which one the row
+    belongs to is not for the ingest to guess.
+    """
+    order = {name: i for i, name in enumerate(_STORAGE_STATE)}
+    candidates = sorted(
+        (c for c, s in spec.storage_columns.items()
+         if s.field in order and c in df.columns and c not in group_cols),
+        key=lambda c: order[spec.columns[c].field],
+    )
+    out, splitting = df, []
+    for col in candidates:
+        keys = [*group_cols, *splitting]
+        chunks = [c for _, c in out.groupby(keys, dropna=False, sort=False)] if keys else [out]
+        fill: dict[Any, Any] = {}
+        splits = False
+        for chunk in chunks:
+            blank = [i for i, v in chunk[col].items() if _blank(v)]
+            stated = list(dict.fromkeys(v for v in chunk[col] if not _blank(v)))
+            if len(stated) > 1:
+                splits = True
+                if blank:
+                    raise _error(
+                        f"column {col!r} tells the storage states {stated} of one sample "
+                        f"apart, but is blank in row(s) {[int(i) + 2 for i in blank]}"
+                    )
+            elif stated:
+                fill.update(dict.fromkeys(blank, stated[0]))
+        if splits:
+            if fill:
+                out = out.copy()
+                out[col] = [fill.get(i, v) for i, v in out[col].items()]
+            splitting.append(col)
+    return out, splitting
+
+
+def notes_an_observation(chunk: pd.DataFrame, spec: Any) -> bool:
+    """Whether the rows themselves (not a table-wide default) say what was seen."""
+    return any(
+        s.field == "stabilityObservation" and not all(_blank(v) for v in chunk[col])
+        for col, s in spec.storage_columns.items()
+    )
 
 
 def storage_for(chunk: pd.DataFrame, spec: Any, method_ids: dict[str, str]) -> Optional[SampleStorage]:

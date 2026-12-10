@@ -24,7 +24,7 @@ import re
 from typing import Optional
 
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class LookupSpec(BaseModel):
@@ -44,6 +44,14 @@ class LookupSpec(BaseModel):
         default_factory=list,
         description="Columns to bring over. Empty means all of them.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _yaml_on(cls, data: object) -> object:
+        # YAML 1.1 reads an unquoted `on:` key as the boolean true.
+        if isinstance(data, dict) and True in data and "on" not in data:
+            return {("on" if k is True else k): v for k, v in data.items()}
+        return data
 
 
 def _norm(value: object) -> str:

@@ -150,9 +150,13 @@ class _Checker:
                 path = json_pointer("dataset", di, "series", si)
                 yield from self.series(path, series, members, space)
                 sid = series.get("sampleID")
-                if sid in self.samples and sid not in checked_samples:
+                if sid not in self.samples:
+                    yield from self.no_sample(path, members)
+                # The batch a recovered sample came from carries its lots.
+                while sid in self.samples and sid not in checked_samples:
                     checked_samples.add(sid)
                     yield from self.sample(*self.samples[sid], members)
+                    sid = self.samples[sid][1].get("derivedFrom")
 
     # -- 3.1 compounds and lots ------------------------------------------------
 
@@ -193,7 +197,29 @@ class _Checker:
         ):
             yield self.miss("MID106", path, f"lot {lot_id!r} states no water content", **ctx)
 
+    def no_lot(self, cid: str, path: str) -> Iterable[Issue]:
+        """Every item a lot would have answered, for a compound without one."""
+        for code in ("MID103", "MID104", "MID105", "MID106"):
+            yield self.miss(code, path, f"no lot of {cid!r} is named", compoundID=cid)
+        yield self.miss("MID107", path, f"no lot of {cid!r} is named, so its weighed mass "
+                        "cannot be", compoundID=cid)
+
     # -- 3.1 / 3.2 / 3.6 the sample ----------------------------------------------
+
+    def no_sample(self, path: str, members: list[str]) -> Iterable[Issue]:
+        """A series that names no sample leaves open all a sample would say."""
+        for cid in members:
+            if self._is_water(cid):
+                continue
+            lots = [lot.get("lotID") for lot in (self.compounds.get(cid) or {}).get("lot") or []]
+            for lid in lots:
+                yield from self.lot_checks(lid, path, {})
+            if lots:
+                yield self.miss("MID107", path, f"no sample says how much of {cid!r} was "
+                                "weighed in", compoundID=cid)
+            else:
+                yield from self.no_lot(cid, path)
+        yield self.miss("MID202", path, "no sample says how it was prepared")
 
     def sample(self, index: int, sample: dict, members: list[str]) -> Iterable[Issue]:
         path = json_pointer("sample", index)
@@ -216,9 +242,7 @@ class _Checker:
             if lid is None and self._is_water(cid):
                 continue  # residual water: measured at use (MID301), not weighed
             if lid is None:
-                yield self.miss("MID107", path + json_pointer("preparation", "sourceLot"),
-                                f"no lot of {cid!r} is named, so its weighed mass cannot be",
-                                compoundID=cid)
+                yield from self.no_lot(cid, path + json_pointer("preparation", "sourceLot"))
             elif lid not in weighed:
                 yield self.miss("MID107", path + json_pointer("preparation", "weighing"),
                                 f"lot {lid!r} has no weighed mass with balance resolution",

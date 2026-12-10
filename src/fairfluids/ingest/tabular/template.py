@@ -25,7 +25,8 @@ what MIDES (Minimum Information for DES Experiments) requires:
                number, purity, pre-treatment, water content
 ``samples``    one row per prepared batch: date, procedure, weighed masses,
                reuse; the ``data`` sheet names the batch of each row
-``data``       gains ``sampleID`` and the sample's age and water content at use
+``data``       gains ``sampleID``, the sample's storage (age, container,
+               temperature), and its water content, look and phase at use
 ``metadata``   gains storage, the water-content method, the phase at use and
                the uncertainty of the mole fractions
 """
@@ -40,9 +41,9 @@ from typing import Any, Optional, Union
 import pandas as pd
 
 from fairfluids.core.identity import IDENTIFIER_PATTERN
-from fairfluids.core.lib import MethodType, QuantityKind
+from fairfluids.core.lib import MethodType, Phase, QuantityKind
 
-from .spec import ColumnSpec, TableSpec
+from .spec import STORAGE_FIELDS, ColumnSpec, TableSpec
 
 DATA_SHEET = "data"
 COMPOUND_SHEET = "compounds"
@@ -56,6 +57,10 @@ MIDES_DATA_COLUMNS: dict[str, dict] = {
     "sampleID": {"role": "sample"},
     "storage.duration [d]": {"role": "storage", "field": "duration", "unit": "d"},
     "storage.waterContent [%]": {"role": "storage", "field": "waterContent", "unit": "%"},
+    "storage.container": {"role": "storage", "field": "container"},
+    "storage.temperature [Cel]": {"role": "storage", "field": "temperature", "unit": "Cel"},
+    "storage.stabilityObservation": {"role": "storage", "field": "stabilityObservation"},
+    "phase": {"role": "phase"},
 }
 
 #: The note beside the compounds sheet's table.
@@ -181,6 +186,11 @@ MIDES_README_TEXT = [
     ("'samples': one row per prepared batch, with the weighed masses.", False),
     ("'data': give in 'sampleID' the batch each row was measured on, and in", False),
     ("   the storage columns its age and water content when measured.", False),
+    ("   A batch stored in several ways (open, closed, fridge) is told apart by", False),
+    ("   'storage.container' and 'storage.temperature'; left blank on every row,", False),
+    ("   they take what 'metadata' says.", False),
+    ("   A sample that could not be measured keeps its row: leave the value blank", False),
+    ("   and pick what happened in 'phase' (crystallized, precipitated ...).", False),
     ("The mole fractions on 'data' include the water as measured at use", False),
     ("(Karl Fischer), not as weighed: MIDES reports the solvent as used.", False),
     ("Check the result with:  fairfluids validate document.json --profile mides", False),
@@ -335,9 +345,18 @@ def _write_xlsx(spec: TableSpec, path: Path, *, n_rows: int) -> Path:
     ws = wb.create_sheet(DATA_SHEET)
     header_row(ws, list(spec.columns))
     for i, (col, cs) in enumerate(spec.columns.items(), start=1):
-        if cs.role in ("ignore", "sample"):
-            continue
         letter = get_column_letter(i)
+        if cs.role == "phase":
+            dv = DataValidation(type="list", formula1=f'"{",".join(p.value for p in Phase)}"',
+                                allow_blank=True, showErrorMessage=True, errorTitle="Pick one",
+                                error="Pick a phase from the list, or leave it blank.")
+            ws.add_data_validation(dv)
+            dv.add(f"{letter}2:{letter}{n_rows + 1}")
+            continue
+        if cs.role in ("ignore", "sample") or (
+            cs.role == "storage" and not STORAGE_FIELDS[cs.field]
+        ):
+            continue
         # Numeric-only guard rail: catches "20 °C" typed into a number column.
         dv = DataValidation(
             type="decimal",

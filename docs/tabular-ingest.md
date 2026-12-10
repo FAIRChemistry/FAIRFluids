@@ -107,6 +107,7 @@ constants:
 | `preparation` | how the sample was made, not what was measured on it |
 | `sample` | which prepared batch a row was measured on (a sampleID) |
 | `storage` | the sample's storage at measurement: its age, its water content then |
+| `phase` | the phase the sample was found in (`liquid`, `crystallized`, …) |
 | `ignore` | carried in the file, not in the document |
 
 When the mixture is named outside the table ("Table 3: glyceline at
@@ -531,14 +532,24 @@ columns:
   `preparation.sourceLot`. Weighed masses are given per compound.
 - Storage is per series: the `storage` block holds what is the same for all,
   `storage` columns what differs (age, water content at use).
+- One batch stored differently — longer, in an open or a closed vessel, in the
+  fridge — is one `Sample` in several series. `duration`, `container`,
+  `atmosphere`, `temperature` and `lightExposure` columns tell the states
+  apart by themselves; a blank beside several states is an error. Within a
+  series the rows must agree on the water content and the observation.
+- A sample that could not be measured keeps its row: leave the value blank
+  and give the `phase` (`crystallized`, `precipitated`, …). It is stored as an
+  attempted measurement. What has no phase of its own ("dead") goes into a
+  `stabilityObservation` column. Rows that state neither are left out, with a
+  warning that names them.
 - The complete example is `scripts/make_mides_example.py`, which builds
   `examples/mides_reference_glyceline.json` from a mapping like this one, and
   `fairfluids validate … --profile mides` checks the result.
 
 For a lab that fills in a template instead, `fairfluids template … --mides`
 adds the sheets `lots` (one row per lot) and `samples` (one row per batch,
-with the weighed masses), a `sampleID` and two storage columns on `data`, and
-the storage, water-method, phase, pressure and composition-uncertainty fields
+with the weighed masses), a `sampleID`, the storage columns and a `phase` on
+`data`, and the storage, water-method, phase, pressure and composition-uncertainty fields
 on `metadata`. Reading it back needs no mapping file, as for any template.
 
 ### What the printed page did to the table

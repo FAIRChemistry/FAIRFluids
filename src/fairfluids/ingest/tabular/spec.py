@@ -41,7 +41,8 @@ from .reshape import ReshapeSpec
 
 Role = Literal[
     "input", "output", "composition", "composition_ratio",
-    "series_key", "uncertainty", "preparation", "sample", "storage", "ignore",
+    "series_key", "uncertainty", "preparation", "sample", "storage", "phase",
+    "ignore",
 ]
 
 #: Fields of ``SampleStorage`` a table column can fill (role='storage'), and
@@ -659,8 +660,9 @@ class TableSpec(BaseModel):
         }
 
     def _check_samples(self) -> None:
-        if len(self.by_role("sample")) > 1:
-            raise ValueError("only one column can name the sample (role='sample')")
+        for role, what in (("sample", "name the sample"), ("phase", "state the phase")):
+            if len(self.by_role(role)) > 1:
+                raise ValueError(f"only one column can {what} (role={role!r})")
         method_keys = set(self.methods)
         for col, s in self.columns.items():
             if s.method and s.method not in method_keys:

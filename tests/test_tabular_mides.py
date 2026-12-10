@@ -194,6 +194,135 @@ def test_a_sample_only_named_as_parent_is_still_in_the_document():
     assert validate(doc).ok()
 
 
+# --- storage states and failed samples ------------------------------------------------
+
+#: One batch, fresh and after 45 days open, closed and in the fridge. In the
+#: fridge it crystallized: there is no value to report, and that is the result.
+STUDY = pd.DataFrame({
+    "batch": ["b1"] * 8,
+    "days": [1, 1, 45, 45, 45, 45, 45, 45],
+    "vessel": [None, None, "open", "open", "closed", "closed", "fridge", "fridge"],
+    "aw": [0.009, 0.008, 0.042, 0.046, 0.009, 0.007, None, None],
+    "phase": ["liquid"] * 6 + ["crystallized"] * 2,
+})
+STUDY_SPEC = {
+    "compounds": {"chcl": {}, "gly": {}},
+    "composition": {"type": "mole_fraction", "entry": {"chcl": 0.33, "gly": 0.67}},
+    "constants": [{"quantity": "temperature", "value": 298.15, "unit": "K"}],
+    "columns": {
+        "batch": {"role": "sample"},
+        "days": {"role": "storage", "field": "duration", "unit": "d"},
+        "vessel": {"role": "storage", "field": "container"},
+        "aw": {"role": "output", "quantity": "water_activity", "unit": "1"},
+        "phase": {"role": "phase"},
+    },
+}
+
+
+def _study(rows=STUDY, **columns):
+    spec = copy.deepcopy(STUDY_SPEC)
+    spec["columns"].update(columns)
+    doc = _doc(spec, rows)
+    return doc, [s for d in doc["dataset"] for s in d["series"]]
+
+
+def test_one_batch_stored_differently_is_one_sample_in_several_series():
+    doc, series = _study()
+    assert validate(doc).ok()
+    assert [s["sampleID"] for s in doc["sample"]] == ["b1"]
+    assert [(s["sampleStorage"]["duration"], s["sampleStorage"].get("container"))
+            for s in series] == [(1.0, None), (45.0, "open"), (45.0, "closed"), (45.0, "fridge")]
+    assert {s["sampleID"] for s in series} == {"b1"}
+
+
+def test_storage_states_need_no_series_key():
+    with_key, without = _doc(), _doc(_spec(series__key=None))
+    a, b = ([(s["sampleID"], s["sampleStorage"]["duration"], len(s["datapoint"]))
+             for s in d["dataset"][0]["series"]] for d in (with_key, without))
+    assert a == b and len(b) == 3
+
+
+def test_a_blank_beside_several_storage_states_is_refused():
+    rows = STUDY.copy()
+    rows.loc[3, "vessel"] = None
+    with pytest.raises(TabularIngestError, match=r"blank in row\(s\) \[5\]"):
+        _study(rows)
+
+
+def test_a_blank_takes_the_only_storage_state_there_is():
+    rows = STUDY.copy()
+    rows.loc[1, "days"] = None  # only meant once; the rest of the batch is blank-free
+    rows = rows[rows["days"].isna() | (rows["days"] == 1)]
+    _, series = _study(rows)
+    assert len(series) == 1 and len(series[0]["datapoint"]) == 2
+
+
+def test_a_failed_sample_is_kept_as_an_attempted_measurement():
+    doc, series = _study()
+    fresh, *_, fridge = series
+    assert fridge["phase"] == "crystallized"
+    assert [(p.get("outputValue", []), p["observedPhase"]) for p in fridge["datapoint"]] == [
+        ([], "crystallized")] * 2
+    assert fresh["phase"] == "liquid"
+    assert all("observedPhase" not in p for p in fresh["datapoint"])
+
+
+def test_a_point_keeps_its_phase_where_the_series_has_several():
+    rows = STUDY.copy()
+    rows.loc[1, ["aw", "phase"]] = [None, "precipitated"]
+    _, series = _study(rows)
+    assert "phase" not in series[0]
+    assert [p["observedPhase"] for p in series[0]["datapoint"]] == ["liquid", "precipitated"]
+
+
+def test_a_phase_must_be_one_the_schema_knows():
+    rows = STUDY.copy()
+    rows.loc[7, "phase"] = "dead"
+    with pytest.raises(TabularIngestError, match="row 9: 'dead' is not a phase.*stabilityObs"):
+        _study(rows)
+
+
+def test_an_observation_alone_keeps_a_series_without_values():
+    rows = STUDY.rename(columns={"phase": "seen"})
+    rows["seen"] = [None] * 6 + ["dead", "dead"]
+    spec = copy.deepcopy(STUDY_SPEC)
+    spec["columns"].pop("phase")
+    spec["columns"]["seen"] = {"role": "storage", "field": "stabilityObservation"}
+    doc = _doc(spec, rows)
+    last = doc["dataset"][0]["series"][-1]
+    assert last["sampleStorage"]["stabilityObservation"] == "dead"
+    assert len(last["datapoint"]) == 2 and validate(doc).ok()
+
+
+def test_a_table_wide_observation_does_not_keep_rows_without_values(monkeypatch):
+    from fairfluids.ingest.tabular import engine
+
+    said = []  # not caplog: other tests switch logging off for the process
+    monkeypatch.setattr(engine.logger, "warning", lambda msg, *args: said.append(msg % args))
+    rows = STUDY.drop(columns="phase")
+    spec = copy.deepcopy(STUDY_SPEC)
+    spec["columns"].pop("phase")
+    spec["storage"] = {"stabilityObservation": "clear"}
+    doc = _doc(spec, rows)
+    assert len(doc["dataset"][0]["series"]) == 3
+    assert "row(s) [8, 9] hold no value and were left out" in said
+
+
+def test_failed_samples_survive_the_thermoml_export():
+    from fairfluids.export.thermoml import to_thermoml
+
+    doc, _ = _study(aw={"role": "output", "quantity": "density", "unit": "kg/m3"})
+    xml, _report = to_thermoml(doc)
+    assert xml.count(b"<nPropValue>") == 6  # the two failed points add none
+
+
+def test_an_unquoted_on_in_a_yaml_lookup_is_understood():
+    from fairfluids.ingest.tabular import load_spec
+
+    spec = load_spec("lookup:\n  table: t\n  on: sampleID\n")
+    assert spec.lookup.on == "sampleID"
+
+
 # --- the lab template ----------------------------------------------------------------
 
 
@@ -307,6 +436,54 @@ def test_a_template_with_the_hint_in_the_pubchem_column_still_reads(tmp_path):
     wb.save(path)
     _, spec = read_filled(path)
     assert spec.compounds["a"].pubChemID is None
+
+
+def test_a_template_holds_a_storage_study(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    from fairfluids.ingest.tabular import build_template_spec, write_template
+    from fairfluids.ingest.tabular.template import read_filled
+
+    path = write_template(build_template_spec(properties=["water_activity"],
+                                              compounds=["chcl", "gly"], mides=True),
+                          tmp_path / "study.xlsx")
+    wb = openpyxl.load_workbook(path)
+    aw = next(c.value for c in wb["data"][1] if str(c.value).startswith("water_activity"))
+    base = {"sampleID": "b1", "mole_fraction(chcl)": 0.33, "mole_fraction(gly)": 0.67,
+            "temperature [K]": 298.15}
+    _fill(wb["data"], [
+        {**base, "storage.duration [d]": 1, aw: 0.009},
+        {**base, "storage.duration [d]": 45, "storage.container": "open", aw: 0.042},
+        {**base, "storage.duration [d]": 45, "storage.container": "closed", aw: 0.009},
+        {**base, "storage.duration [d]": 45, "storage.container": "fridge",
+         "storage.temperature [Cel]": 4, "phase": "crystallized",
+         "storage.stabilityObservation": "needles"},
+    ])
+    wb.save(path)
+    data, spec = read_filled(path)
+    doc = json.loads(build_document(data, spec).model_dump_json(by_alias=True, exclude_none=True))
+    assert validate(doc).ok()
+    series = doc["dataset"][0]["series"]
+    assert [s["sampleStorage"].get("container") for s in series] == [None, "open", "closed", "fridge"]
+    assert [s["phase"] for s in series] == ["liquid"] * 3 + ["crystallized"]
+    assert series[-1]["sampleStorage"]["temperature"] == 4
+    assert series[-1]["sampleStorage"]["stabilityObservation"] == "needles"
+
+
+def test_a_template_without_the_newer_columns_still_reads(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    from fairfluids.ingest.tabular import build_template_spec, write_template
+    from fairfluids.ingest.tabular.template import read_filled
+
+    path = write_template(build_template_spec(properties=["density"], compounds=["a"],
+                                              mides=True), tmp_path / "old.xlsx")
+    wb = openpyxl.load_workbook(path)
+    ws = wb["data"]
+    for head in ("storage.container", "storage.temperature [Cel]",
+                 "storage.stabilityObservation", "phase"):
+        ws.delete_cols([c.value for c in ws[1]].index(head) + 1)
+    wb.save(path)
+    _, spec = read_filled(path)
+    assert spec.columns["sampleID"].role == "sample" and not spec.by_role("phase")
 
 
 # --- the PDF pipeline ------------------------------------------------------------------
