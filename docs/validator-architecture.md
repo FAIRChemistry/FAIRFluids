@@ -365,6 +365,10 @@ invariants) that SHACL expresses only awkwardly. L7 is external (lookups).
 - **API:** validate incoming documents before persistence.
 - **Authoring tooling:** `Report.to_json()` → editor diagnostics (path = jump
   target).
+- **Reporting profiles:** `validation/mides.py` checks a valid document for
+  the MIDES minimum information (`fairfluids validate --profile mides`),
+  outside the rule layers because it asks what a document *reports*, not
+  whether it is consistent. See [MIDES profile](mides-profile.md).
 
 ---
 

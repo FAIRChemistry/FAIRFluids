@@ -176,6 +176,10 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     if args.external:
         cfg.allow_external = True
     report = validate(args.input, level=args.level, config=cfg)
+    if args.profile == "mides":
+        from fairfluids.validation.mides import check_mides
+
+        report.extend(check_mides(json.loads(args.input.read_text(encoding="utf-8"))).issues)
 
     if args.format == "json":
         print(json.dumps(report.to_json(), indent=2, ensure_ascii=False))
@@ -353,6 +357,12 @@ def build_parser() -> argparse.ArgumentParser:
     val.add_argument("--level", type=int, metavar="L", help="cap the highest rule layer (0–7)")
     val.add_argument(
         "--external", action="store_true", help="enable L7 external-consistency rules (opt-in)"
+    )
+    val.add_argument(
+        "--profile",
+        choices=["mides"],
+        help="also check a reporting profile: 'mides' = Minimum Information for DES "
+        "Experiments (missing R/R* items are ERRORs, Rec items INFO)",
     )
     val.add_argument("--format", choices=["text", "json"], default="text")
     val.add_argument("-q", "--quiet", action="store_true", help="hide INFO-level issues")

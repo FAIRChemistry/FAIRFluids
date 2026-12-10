@@ -36,7 +36,9 @@ notebooks/output/
 
 # Real ThermoML corpus files and documents ingested from them: allowed
 # locally, never in git (audit decision 7.4). The shipped examples are the
-# synthetic ones from scripts/make_examples.py.
+# synthetic ones from scripts/make_examples.py, and the synthetic MIDES
+# reference from scripts/make_mides_example.py.
 examples/*
 !examples/synthetic_*
+!examples/mides_reference_*
 .coverage

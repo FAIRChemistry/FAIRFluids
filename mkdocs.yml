@@ -21,5 +21,6 @@ nav:
   - Tabular ingest: tabular-ingest.md
   - PDF extraction: pdf-extraction.md
   - Validator: validator-architecture.md
+  - MIDES profile: mides-profile.md
   - Rules and best practices: rules-and-best-practices.md
   - Model comparison: data-model-comparison.md

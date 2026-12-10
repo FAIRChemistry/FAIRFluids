@@ -1,0 +1,2786 @@
+{
+  "documentID": "fairfluids-example-mides-glyceline",
+  "version": "3.4",
+  "citation": {
+    "title": "Synthetic MIDES reference example (not measured) - FAIRFluids",
+    "author": [],
+    "identifier": [],
+    "@id": "fairfluids:Citation/1399e7beec435456",
+    "@type": [
+      "fairfluids:Citation"
+    ],
+    "@context": {
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "unit": "http://qudt.org/vocab/unit/",
+      "prov": "http://www.w3.org/ns/prov#",
+      "schema": "https://schema.org/",
+      "doi": "schema:identifier",
+      "title": "schema:name"
+    }
+  },
+  "curation": {
+    "date": "2026-12-10",
+    "extractionMethod": "programmatic",
+    "tool": "fairfluids.ingest.tabular",
+    "toolVersion": "3.3.2",
+    "reviewStatus": "unreviewed",
+    "@id": "fairfluids:Curation/2ade0ee3e5afb5fa",
+    "@type": [
+      "fairfluids:Curation"
+    ],
+    "@context": {
+      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "unit": "http://qudt.org/vocab/unit/",
+      "prov": "http://www.w3.org/ns/prov#",
+      "schema": "https://schema.org/"
+    }
+  },
+  "compound": [
+    {
+      "compoundID": "chcl",
+      "standardInChIKey": "SGMZJAMFUVOLNK-UHFFFAOYSA-M",
+      "smiles": "C[N+](C)(C)CCO.[Cl-]",
+      "commonName": "Choline chloride",
+      "pubChemID": 6209,
+      "casNumber": "67-48-1",
+      "molecularWeight": 139.62,
+      "tag": [],
+      "lot": [
+        {
+          "lotID": "chcl_lot_1",
+          "source": "commercial",
+          "supplier": "Example Chemicals, >= 98 %",
+          "productNumber": "EX-1001",
+          "lotNumber": "L-24-0317",
+          "step": [
+            {
+              "step": 1,
+              "purity": 98.0,
+              "purityBasis": "mass_fraction",
+              "analysisMethod": [
+                "Stated by supplier"
+              ]
+            },
+            {
+              "step": 2,
+              "purificationMethod": [
+                "Dried by vacuum heating"
+              ],
+              "waterMassPercent": 0.05,
+              "analysisMethod": [
+                "Karl Fischer titration"
+              ]
+            }
+          ],
+          "externalReference": [
+            {
+              "referenceID": "xdl_chcl_drying",
+              "type": "xdl",
+              "identifier": "protocols/chcl_drying.xdl",
+              "description": "Drying of choline chloride: 24 h at 353 K under vacuum."
+            }
+          ]
+        }
+      ],
+      "@id": "fairfluids:Compound/chcl",
+      "@type": [
+        "fairfluids:Compound"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "compoundID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "compoundID": "glycerol",
+      "standardInChIKey": "PEDCQBHIVMGVHV-UHFFFAOYSA-N",
+      "smiles": "C(C(CO)O)O",
+      "commonName": "Glycerol",
+      "pubChemID": 753,
+      "casNumber": "56-81-5",
+      "molecularWeight": 92.094,
+      "tag": [],
+      "lot": [
+        {
+          "lotID": "glycerol_lot_1",
+          "source": "commercial",
+          "supplier": "Example Chemicals, >= 99.5 %",
+          "productNumber": "EX-2002",
+          "lotNumber": "L-24-0522",
+          "step": [
+            {
+              "step": 1,
+              "purity": 99.5,
+              "purityBasis": "mass_fraction",
+              "analysisMethod": [
+                "Stated by supplier"
+              ]
+            },
+            {
+              "step": 2,
+              "purificationMethod": [
+                "Dried by vacuum heating"
+              ],
+              "waterMassPercent": 0.08,
+              "analysisMethod": [
+                "Karl Fischer titration"
+              ]
+            }
+          ]
+        }
+      ],
+      "@id": "fairfluids:Compound/glycerol",
+      "@type": [
+        "fairfluids:Compound"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "compoundID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "compoundID": "water",
+      "standardInChIKey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
+      "smiles": "O",
+      "commonName": "Water",
+      "pubChemID": 962,
+      "casNumber": "7732-18-5",
+      "molecularWeight": 18.015,
+      "tag": [],
+      "lot": [],
+      "@id": "fairfluids:Compound/water",
+      "@type": [
+        "fairfluids:Compound"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "compoundID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "system": [
+    {
+      "systemID": "sys_chcl_glycerol_water",
+      "component": [
+        {
+          "compoundID": "chcl",
+          "@id": "fairfluids:Component/sys_chcl_glycerol_water/chcl",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          },
+          "role": "hba"
+        },
+        {
+          "compoundID": "glycerol",
+          "@id": "fairfluids:Component/sys_chcl_glycerol_water/glycerol",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          },
+          "role": "hbd"
+        },
+        {
+          "compoundID": "water",
+          "@id": "fairfluids:Component/sys_chcl_glycerol_water/water",
+          "@type": [
+            "fairfluids:Component"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "compoundID": {
+              "@type": "@id"
+            }
+          },
+          "role": "solvent_minor"
+        }
+      ],
+      "@id": "fairfluids:System/sys_chcl_glycerol_water",
+      "@type": [
+        "fairfluids:System"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "systemID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "sample": [
+    {
+      "sampleID": "glyceline_b1",
+      "description": "Glyceline, ChCl : glycerol 1 : 2 (molar), batch 1.",
+      "preparedAt": "2026-03-02T09:00",
+      "reuseCycle": 0,
+      "preparation": {
+        "method": "heating and stirring",
+        "description": "Weighed into a closed vial in a nitrogen glovebox; stirred at 353 K until a clear liquid had formed (about 1 h).",
+        "temperature": 80.0,
+        "temperatureUnit": {
+          "ucumCode": "Cel"
+        },
+        "atmosphere": "N2",
+        "sourceLot": [
+          "chcl_lot_1",
+          "glycerol_lot_1"
+        ],
+        "weighing": [
+          {
+            "lotID": "chcl_lot_1",
+            "mass": 13.962,
+            "massUnit": {
+              "ucumCode": "g"
+            },
+            "balanceResolution": 0.0001
+          },
+          {
+            "lotID": "glycerol_lot_1",
+            "mass": 18.4188,
+            "massUnit": {
+              "ucumCode": "g"
+            },
+            "balanceResolution": 0.0001
+          }
+        ],
+        "waterContent": 0.35,
+        "waterContentUnit": {
+          "ucumCode": "%"
+        },
+        "waterContentMethodID": "karl_fischer",
+        "purityControl": "1H NMR in DMSO-d6: no signals of choline esters."
+      }
+    },
+    {
+      "sampleID": "glyceline_b1_c1",
+      "description": "Batch 1 recovered after its first use in a biocatalytic reaction.",
+      "preparedAt": "2026-03-09T14:00",
+      "derivedFrom": "glyceline_b1",
+      "reuseCycle": 1,
+      "recoveryMethod": "Product extracted with ethyl acetate (3 x 5 mL); solvent then vacuum-dried for 2 h at 333 K.",
+      "recoveredFraction": 0.91,
+      "preparation": {
+        "method": "recovery after use",
+        "temperature": 60.0,
+        "temperatureUnit": {
+          "ucumCode": "Cel"
+        },
+        "atmosphere": "vacuum",
+        "sourceLot": [
+          "chcl_lot_1",
+          "glycerol_lot_1"
+        ],
+        "waterContent": 2.08,
+        "waterContentUnit": {
+          "ucumCode": "%"
+        },
+        "waterContentMethodID": "karl_fischer",
+        "purityControl": "1H NMR in DMSO-d6 after recovery: unchanged, no ethyl acetate."
+      }
+    }
+  ],
+  "stateSpace": [
+    {
+      "stateSpaceID": "ss",
+      "name": "Glyceline with water: density and viscosity",
+      "inputParameter": [
+        {
+          "dimensionID": "temperature",
+          "quantity": "temperature",
+          "unit": {
+            "ucumCode": "K",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/temperature/K",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/temperature",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "pressure",
+          "quantity": "pressure",
+          "unit": {
+            "ucumCode": "kPa",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/pressure/kPa",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 1,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/pressure",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "x_chcl",
+          "quantity": "mole_fraction",
+          "unit": {
+            "ucumCode": "1",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/x_chcl/1",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 2,
+          "appliesTo": "chcl",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/x_chcl",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "x_glycerol",
+          "quantity": "mole_fraction",
+          "unit": {
+            "ucumCode": "1",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/x_glycerol/1",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 3,
+          "appliesTo": "glycerol",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/x_glycerol",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "x_water",
+          "quantity": "mole_fraction",
+          "unit": {
+            "ucumCode": "1",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/x_water/1",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 4,
+          "appliesTo": "water",
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/x_water",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        }
+      ],
+      "outputProperty": [
+        {
+          "dimensionID": "density",
+          "quantity": "density",
+          "unit": {
+            "ucumCode": "kg/m3",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/density/kg%2Fm3",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 0,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/density",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          }
+        },
+        {
+          "dimensionID": "viscosity",
+          "quantity": "viscosity",
+          "unit": {
+            "ucumCode": "mPa.s",
+            "baseUnit": [],
+            "@id": "fairfluids:UnitDefinition/ss/viscosity/mPa.s",
+            "@type": [
+              "fairfluids:UnitDefinition"
+            ],
+            "@context": {
+              "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+              "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
+              "prov": "http://www.w3.org/ns/prov#",
+              "schema": "https://schema.org/",
+              "ucumCode": "qudt:ucumCode"
+            }
+          },
+          "axisIndex": 1,
+          "uncertaintyComponent": [],
+          "@id": "fairfluids:Dimension/ss/viscosity",
+          "@type": [
+            "fairfluids:Dimension"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "dimensionID": {
+              "@type": "@id"
+            },
+            "quantity": "qudt:hasQuantityKind",
+            "appliesTo": {
+              "@type": "@id"
+            },
+            "phaseOf": {
+              "@type": "@id"
+            },
+            "methodID": {
+              "@type": "@id"
+            },
+            "derivationID": {
+              "@type": "@id"
+            }
+          },
+          "methodID": "rheometer"
+        }
+      ],
+      "@id": "fairfluids:StateSpace/ss",
+      "@type": [
+        "fairfluids:StateSpace"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "stateSpaceID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "method": [
+    {
+      "methodID": "method",
+      "type": "experimental",
+      "name": "Vibrating-tube density meter (Example DM 500)",
+      "description": "Oscillating U-tube; calibrated with air and degassed water at 293.15 K.",
+      "parameter": [],
+      "@id": "fairfluids:Method/method",
+      "@type": [
+        "fairfluids:Method"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "methodID": {
+          "@type": "@id"
+        }
+      }
+    },
+    {
+      "methodID": "rheometer",
+      "type": "experimental",
+      "name": "Rotational rheometer, cone-plate (Example RM 100)",
+      "description": "Cone-plate 50 mm / 1 deg, Peltier plate; Newtonian behaviour checked between 10 and 500 1/s.",
+      "parameter": [
+        {
+          "name": "shearRate",
+          "numericValue": 100.0,
+          "unit": {
+            "ucumCode": "/s"
+          }
+        }
+      ]
+    },
+    {
+      "methodID": "karl_fischer",
+      "type": "experimental",
+      "name": "Coulometric Karl Fischer titration (Example KF 30)",
+      "description": "About 0.1 g of sample per determination, triplicate; checked against a 0.1 % water standard."
+    }
+  ],
+  "derivation": [],
+  "dataset": [
+    {
+      "datasetID": "dataset_chcl_glycerol_water",
+      "systemID": "sys_chcl_glycerol_water",
+      "stateSpaceID": "ss",
+      "name": "Glyceline with water: density and viscosity",
+      "methodID": "method",
+      "series": [
+        {
+          "seriesID": "series_1",
+          "description": "x(ChCl)=0.32647, x(glycerol)=0.65292, x(water)=0.02061",
+          "condition": [
+            {
+              "conditionID": "fix_pressure",
+              "dimensionID": "pressure",
+              "quantity": "pressure",
+              "value": 101.3,
+              "unit": {
+                "ucumCode": "kPa",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_1/fix_pressure/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "uncertainty": {
+                "value": 1.0,
+                "type": "standard_uncertainty",
+                "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/fix_pressure/f40a40a39a61ad70",
+                "@type": [
+                  "fairfluids:Uncertainty"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_1/fix_pressure",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "conditionID": "composition",
+              "composition": {
+                "type": "mole_fraction",
+                "entry": [
+                  {
+                    "compoundID": "chcl",
+                    "value": 0.32647,
+                    "dimensionID": "x_chcl",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/chcl/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/chcl",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "glycerol",
+                    "value": 0.65292,
+                    "dimensionID": "x_glycerol",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/glycerol/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/glycerol",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "water",
+                    "value": 0.02061,
+                    "dimensionID": "x_water",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/water/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc/water",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  }
+                ],
+                "@id": "fairfluids:Composition/dataset_chcl_glycerol_water/series_1/composition/8e7534e8b013cfcc",
+                "@type": [
+                  "fairfluids:Composition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "compositionID": {
+                    "@type": "@id"
+                  }
+                },
+                "waterBasis": "water_included"
+              },
+              "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_1/composition",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "s1_p1",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 293.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p1/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p1/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1195.6,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p1/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p1/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 381.0,
+                  "uncertainty": {
+                    "value": 7.6,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p1/viscosity/f4b12065a72b4916",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p1/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_1/s1_p1",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s1_p2",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 303.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p2/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p2/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1190.1,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p2/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p2/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 191.0,
+                  "uncertainty": {
+                    "value": 3.8,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p2/viscosity/bf62d7fad58afd44",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p2/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_1/s1_p2",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s1_p3",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 313.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p3/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p3/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1184.6,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p3/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p3/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 104.0,
+                  "uncertainty": {
+                    "value": 2.1,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p3/viscosity/707d85486c39f4c4",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p3/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_1/s1_p3",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s1_p4",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 323.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p4/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p4/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1179.1,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p4/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p4/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 61.0,
+                  "uncertainty": {
+                    "value": 1.2,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p4/viscosity/bf9780510323dceb",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p4/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_1/s1_p4",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s1_p5",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 333.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p5/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p5/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1173.7,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p5/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p5/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 38.0,
+                  "uncertainty": {
+                    "value": 0.8,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_1/s1_p5/viscosity/0ed6922fcb20dba3",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_1/s1_p5/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_1/s1_p5",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_chcl_glycerol_water/series_1",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "seriesID": {
+              "@type": "@id"
+            },
+            "sampleID": {
+              "@type": "@id"
+            }
+          },
+          "sampleID": "glyceline_b1",
+          "phase": "liquid",
+          "sampleStorage": {
+            "container": "glass vial, PTFE-lined screw cap",
+            "atmosphere": "N2, in a desiccator",
+            "temperature": 25.0,
+            "temperatureUnit": {
+              "ucumCode": "Cel"
+            },
+            "lightExposure": "dark",
+            "duration": 2.0,
+            "durationUnit": {
+              "ucumCode": "d"
+            },
+            "waterContent": 0.36,
+            "waterContentUnit": {
+              "ucumCode": "%"
+            },
+            "waterContentMethodID": "karl_fischer",
+            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation"
+          }
+        },
+        {
+          "seriesID": "series_2",
+          "description": "x(ChCl)=0.29537, x(glycerol)=0.59074, x(water)=0.11389",
+          "condition": [
+            {
+              "conditionID": "fix_pressure",
+              "dimensionID": "pressure",
+              "quantity": "pressure",
+              "value": 101.3,
+              "unit": {
+                "ucumCode": "kPa",
+                "baseUnit": [],
+                "@id": "fairfluids:UnitDefinition/dataset_chcl_glycerol_water/series_2/fix_pressure/kPa",
+                "@type": [
+                  "fairfluids:UnitDefinition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "ucumCode": "qudt:ucumCode"
+                }
+              },
+              "uncertainty": {
+                "value": 1.0,
+                "type": "standard_uncertainty",
+                "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/fix_pressure/f40a40a39a61ad70",
+                "@type": [
+                  "fairfluids:Uncertainty"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/"
+                }
+              },
+              "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_2/fix_pressure",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "conditionID": "composition",
+              "composition": {
+                "type": "mole_fraction",
+                "entry": [
+                  {
+                    "compoundID": "chcl",
+                    "value": 0.29537,
+                    "dimensionID": "x_chcl",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/chcl/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/chcl",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "glycerol",
+                    "value": 0.59074,
+                    "dimensionID": "x_glycerol",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/glycerol/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/glycerol",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  },
+                  {
+                    "compoundID": "water",
+                    "value": 0.11389,
+                    "dimensionID": "x_water",
+                    "uncertainty": {
+                      "value": 0.0005,
+                      "type": "standard_uncertainty",
+                      "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/water/edbc0a277fbb7015",
+                      "@type": [
+                        "fairfluids:Uncertainty"
+                      ],
+                      "@context": {
+                        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
+                        "prov": "http://www.w3.org/ns/prov#",
+                        "schema": "https://schema.org/"
+                      }
+                    },
+                    "@id": "fairfluids:CompositionEntry/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096/water",
+                    "@type": [
+                      "fairfluids:CompositionEntry"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/",
+                      "compoundID": {
+                        "@type": "@id"
+                      },
+                      "dimensionID": {
+                        "@type": "@id"
+                      }
+                    }
+                  }
+                ],
+                "@id": "fairfluids:Composition/dataset_chcl_glycerol_water/series_2/composition/f65071a1d4a13096",
+                "@type": [
+                  "fairfluids:Composition"
+                ],
+                "@context": {
+                  "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                  "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
+                  "prov": "http://www.w3.org/ns/prov#",
+                  "schema": "https://schema.org/",
+                  "compositionID": {
+                    "@type": "@id"
+                  }
+                },
+                "waterBasis": "water_included"
+              },
+              "@id": "fairfluids:Condition/dataset_chcl_glycerol_water/series_2/composition",
+              "@type": [
+                "fairfluids:Condition"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "conditionID": {
+                  "@type": "@id"
+                },
+                "dimensionID": {
+                  "@type": "@id"
+                },
+                "quantity": "qudt:hasQuantityKind",
+                "appliesTo": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "externalReference": [],
+          "datapoint": [
+            {
+              "datapointID": "s2_p1",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 293.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p1/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p1/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1192.0,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p1/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p1/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 214.0,
+                  "uncertainty": {
+                    "value": 4.3,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p1/viscosity/c7c8f32e12a692c3",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p1/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_2/s2_p1",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s2_p2",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 303.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p2/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p2/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1186.5,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p2/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p2/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 113.0,
+                  "uncertainty": {
+                    "value": 2.3,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p2/viscosity/c28f0c9a13c2a1ac",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p2/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_2/s2_p2",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s2_p3",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 313.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p3/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p3/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1181.0,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p3/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p3/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 64.0,
+                  "uncertainty": {
+                    "value": 1.3,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p3/viscosity/54366a2c6de37213",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p3/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_2/s2_p3",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s2_p4",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 323.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p4/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p4/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1175.5,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p4/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p4/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 39.0,
+                  "uncertainty": {
+                    "value": 0.8,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p4/viscosity/0ed6922fcb20dba3",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p4/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_2/s2_p4",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            },
+            {
+              "datapointID": "s2_p5",
+              "inputValue": [
+                {
+                  "dimensionID": "temperature",
+                  "value": 333.15,
+                  "uncertainty": {
+                    "value": 0.02,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p5/temperature/ae386b022e110ce2",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p5/temperature",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "outputValue": [
+                {
+                  "dimensionID": "density",
+                  "value": 1170.1,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p5/density/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p5/density",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                },
+                {
+                  "dimensionID": "viscosity",
+                  "value": 25.0,
+                  "uncertainty": {
+                    "value": 0.5,
+                    "type": "standard_uncertainty",
+                    "@id": "fairfluids:Uncertainty/dataset_chcl_glycerol_water/series_2/s2_p5/viscosity/d72e06dd87fa8378",
+                    "@type": [
+                      "fairfluids:Uncertainty"
+                    ],
+                    "@context": {
+                      "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
+                      "prov": "http://www.w3.org/ns/prov#",
+                      "schema": "https://schema.org/"
+                    }
+                  },
+                  "@id": "fairfluids:DimensionValue/dataset_chcl_glycerol_water/series_2/s2_p5/viscosity",
+                  "@type": [
+                    "fairfluids:DimensionValue"
+                  ],
+                  "@context": {
+                    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
+                    "prov": "http://www.w3.org/ns/prov#",
+                    "schema": "https://schema.org/",
+                    "dimensionID": {
+                      "@type": "@id"
+                    },
+                    "derivationID": {
+                      "@type": "@id"
+                    }
+                  }
+                }
+              ],
+              "@id": "fairfluids:DataPoint/dataset_chcl_glycerol_water/series_2/s2_p5",
+              "@type": [
+                "fairfluids:DataPoint"
+              ],
+              "@context": {
+                "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+                "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
+                "prov": "http://www.w3.org/ns/prov#",
+                "schema": "https://schema.org/",
+                "datapointID": {
+                  "@type": "@id"
+                },
+                "observedPhaseOf": {
+                  "@type": "@id"
+                },
+                "derivationID": {
+                  "@type": "@id"
+                }
+              }
+            }
+          ],
+          "@id": "fairfluids:Series/dataset_chcl_glycerol_water/series_2",
+          "@type": [
+            "fairfluids:Series"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "seriesID": {
+              "@type": "@id"
+            },
+            "sampleID": {
+              "@type": "@id"
+            }
+          },
+          "sampleID": "glyceline_b1_c1",
+          "phase": "liquid",
+          "sampleStorage": {
+            "container": "glass vial, PTFE-lined screw cap",
+            "atmosphere": "N2, in a desiccator",
+            "temperature": 25.0,
+            "temperatureUnit": {
+              "ucumCode": "Cel"
+            },
+            "lightExposure": "dark",
+            "duration": 1.0,
+            "durationUnit": {
+              "ucumCode": "d"
+            },
+            "waterContent": 2.1,
+            "waterContentUnit": {
+              "ucumCode": "%"
+            },
+            "waterContentMethodID": "karl_fischer",
+            "stabilityObservation": "clear, colourless liquid; no crystals or phase separation"
+          }
+        }
+      ],
+      "fittedModel": [],
+      "externalReference": [],
+      "@id": "fairfluids:DataSet/dataset_chcl_glycerol_water",
+      "@type": [
+        "fairfluids:DataSet"
+      ],
+      "@context": {
+        "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+        "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
+        "prov": "http://www.w3.org/ns/prov#",
+        "schema": "https://schema.org/",
+        "datasetID": {
+          "@type": "@id"
+        },
+        "systemID": {
+          "@type": "@id"
+        },
+        "stateSpaceID": {
+          "@type": "@id"
+        },
+        "methodID": {
+          "@type": "@id"
+        }
+      }
+    }
+  ],
+  "externalReference": [],
+  "@id": "fairfluids:FAIRFluidsDocument/fairfluids-example-mides-glyceline",
+  "@type": [
+    "fairfluids:FAIRFluidsDocument"
+  ],
+  "@context": {
+    "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "unit": "http://qudt.org/vocab/unit/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "schema": "https://schema.org/",
+    "documentID": {
+      "@type": "@id"
+    }
+  }
+}
