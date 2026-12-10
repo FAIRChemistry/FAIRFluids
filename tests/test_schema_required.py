@@ -59,6 +59,10 @@ EXPECTED = {
     "ModelVariable": {"symbol"},
     "MolarBasisConstituent": {"compoundID", "stoichiometricCoefficient"},
     "UncertaintyComponent": {"name", "correlationScope"},
+    # v3.4 additions
+    "Sample": {"sampleID"},
+    "ChemicalLot": {"lotID"},
+    "PurificationStep": {"step"},
 }
 
 
@@ -106,7 +110,8 @@ def test_document_level_metadata_stays_optional():
 def _skeleton() -> dict:
     """A document whose every typed object omits its required fields."""
     return {
-        "compound": [{}],
+        "compound": [{"lot": [{"step": [{}]}]}],
+        "sample": [{"preparation": {}}],
         "system": [{"component": [{}]}],
         "stateSpace": [
             {

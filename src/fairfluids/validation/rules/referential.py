@@ -281,3 +281,43 @@ def ref006_derivation_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
                               {"value": ref, "stateSpaceID": ssid, "derivationID": did})
                     )
     return issues
+
+
+@rule("REF007", level=1, severity=Severity.ERROR)
+def ref007_sample_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """``Series.sampleID`` resolves to a Sample, ``Preparation.sourceLot`` to a
+    ChemicalLot, and a preparation names at most one lot per compound (v3.4)."""
+    sev = cfg.severity_for("REF007", Severity.ERROR)
+    issues: list[Issue] = []
+    for dsi, ds in enumerate(doc.get("dataset", []) or []):
+        for sei, series in enumerate(ds.get("series", []) or []):
+            ref = series.get("sampleID")
+            if ref is not None and idx.sample(ref) is None:
+                issues.append(Issue(
+                    "REF007", sev,
+                    json_pointer("dataset", dsi, "series", sei, "sampleID"),
+                    f"sampleID {ref!r} does not resolve to a Sample",
+                    {"field": "sampleID", "value": ref},
+                ))
+    for si, sample in enumerate(doc.get("sample", []) or []):
+        by_compound: dict[str, str] = {}
+        for li, lid in enumerate((sample.get("preparation") or {}).get("sourceLot") or []):
+            path = json_pointer("sample", si, "preparation", "sourceLot", li)
+            hit = idx.lot(lid)
+            if hit is None:
+                issues.append(Issue(
+                    "REF007", sev, path,
+                    f"sourceLot {lid!r} does not resolve to a ChemicalLot",
+                    {"field": "sourceLot", "value": lid},
+                ))
+                continue
+            cid = hit[0]
+            if cid in by_compound and by_compound[cid] != lid:
+                issues.append(Issue(
+                    "REF007", sev, path,
+                    f"preparation names two lots of compound {cid!r} "
+                    f"({by_compound[cid]!r}, {lid!r}); at most one per compound",
+                    {"compoundID": cid, "lots": [by_compound[cid], lid]},
+                ))
+            by_compound.setdefault(cid, lid)
+    return issues

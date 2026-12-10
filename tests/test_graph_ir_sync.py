@@ -33,14 +33,16 @@ _LIB_NAME = {"Unit": "UnitDefinition", "Document": "FAIRFluidsDocument"}
 #: 2026-11-18, §3H); the rest are out of the graph's scope.
 NOT_PROJECTED: dict[str, set[str]] = {
     "Unit": {"baseUnit"},
-    "Compound": {"selfies"},
+    # GAP (v3.4): chemical lots and their purification history are not in the
+    # graph yet; nor is the sample a series was measured on.
+    "Compound": {"selfies", "lot"},
     "Dimension": {"domain"},
     "Method": {"parameter"},
     # GAP: the uncertainty of a fixed composition entry is not projected
     # (values and scalar conditions carry theirs since projection v4).
     "CompositionEntry": {"uncertainty"},
     "Derivation": {"externalSource", "parameter", "qualityMetric", "software", "softwareVersion"},
-    "Series": {"externalReference", "preparation", "sampleStorage"},
+    "Series": {"externalReference", "sampleID", "sampleStorage"},
     # GAP: dataset-level curation is invisible to the review gate.
     "DataSet": {"citation", "curation", "externalReference", "fittedModel"},
     "Citation": {"author", "identifier", "litType", "page", "url", "volume"},
@@ -48,7 +50,7 @@ NOT_PROJECTED: dict[str, set[str]] = {
         "confidence", "curator", "curatorOrcid", "date", "description",
         "sourceHash", "toolVersion",
     },
-    "Document": {"externalReference"},
+    "Document": {"externalReference", "sample"},
 }
 
 

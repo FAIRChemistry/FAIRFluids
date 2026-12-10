@@ -49,6 +49,7 @@ from fairfluids.core.composition_resolver import (
 from fairfluids.core.identity import mint_identifier
 from fairfluids.core.lib import (
     Author,
+    ChemicalLot,
     Citation,
     Component,
     Composition,
@@ -67,6 +68,8 @@ from fairfluids.core.lib import (
     Method,
     MethodType,
     Phase,
+    Preparation,
+    PurificationStep,
     QuantityKind,
     ReferenceState,
     ReviewStatus,
@@ -76,6 +79,7 @@ from fairfluids.core.lib import (
     Uncertainty,
     UncertaintyType,
 )
+from fairfluids.core.lib import Sample as PhysicalSample
 from fairfluids.core.quantity_rules import (
     default_reference_state,
     requires_reference_state,
@@ -94,7 +98,7 @@ from .parser import (
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = "3.3"
+from fairfluids.core.version import SCHEMA_VERSION  # noqa: E402
 
 # Composition is pinned per-Series (one sample lineage) and canonicalised to a
 # mole-fraction ``Composition`` object — it is NOT a state-space dimension.
@@ -241,6 +245,9 @@ class _Builder:
         # org_num -> compoundID
         self.compound_id_by_org: dict[int, str] = {}
         self.compounds: list[Compound] = []
+        # (org_num, nSampleNm) -> lotID, and the samples series were measured on
+        self.lot_id_by_ref: dict[tuple[int, int], str] = {}
+        self.samples: list[PhysicalSample] = []
         # frozenset(compoundID) -> systemID
         self.system_id_by_key: dict[frozenset[str], str] = {}
         self.systems: list[System] = []
@@ -307,8 +314,31 @@ class _Builder:
                     casNumber=rc.cas_number,
                     molecularFormula=formula,
                     molecularWeight=molecular_weight,
+                    lot=self._lots(rc, cid),
                 )
             )
+
+    def _lots(self, rc: Any, cid: str) -> list[ChemicalLot]:
+        """``Compound/Sample`` -> ``ChemicalLot`` with its purification steps."""
+        lots: list[ChemicalLot] = []
+        for rs in rc.samples:
+            lot_id = f"{cid}_lot_{rs.sample_num}"
+            self.lot_id_by_ref[(rc.org_num, rs.sample_num)] = lot_id
+            source = vocab.SAMPLE_SOURCE.get(rs.source) if rs.source else None
+            status = vocab.SAMPLE_STATUS.get(rs.status) if rs.status else None
+            if rs.source and source is None:
+                logger.warning("unknown ThermoML eSource %r on %s", rs.source, lot_id)
+            if rs.status and status is None:
+                logger.warning("unknown ThermoML eStatus %r on %s", rs.status, lot_id)
+            lots.append(
+                ChemicalLot(
+                    lotID=lot_id,
+                    source=source,
+                    status=status,
+                    step=[_purification_step(i, p) for i, p in enumerate(rs.steps, 1)],
+                )
+            )
+        return lots
 
     def _compound_ref(self, org_num: Optional[int]) -> Optional[str]:
         if org_num is None:
@@ -719,6 +749,14 @@ class _Builder:
             )
             groups.setdefault(key, []).append((i, nv))
 
+        # ThermoML names a lot per dataset component (Component/nSampleNm) but
+        # no mixture batch: every series is its own sample, mixed from those lots.
+        lot_ids = [
+            self.lot_id_by_ref[(c.org_num, c.sample_num)]
+            for c in ds.components
+            if c.sample_num is not None and (c.org_num, c.sample_num) in self.lot_id_by_ref
+        ]
+
         series: list[Series] = []
         for si, rows in enumerate(groups.values(), 1):
             series_id = f"{ds_id}_series_{si}"
@@ -733,9 +771,19 @@ class _Builder:
             )
             if not datapoints:
                 continue
+            sample_id = None
+            if lot_ids:
+                sample_id = f"{series_id}_sample"
+                self.samples.append(
+                    PhysicalSample(
+                        sampleID=sample_id,
+                        preparation=Preparation(sourceLot=list(lot_ids)),
+                    )
+                )
             series.append(
                 Series(
                     seriesID=series_id,
+                    sampleID=sample_id,
                     condition=base_conditions + comp_conditions,
                     datapoint=datapoints,
                 )
@@ -1034,6 +1082,7 @@ class _Builder:
             ),
             compound=self.compounds,
             system=self.systems,
+            sample=self.samples,
             stateSpace=self.state_spaces,
             method=self.methods,
             dataset=self.datasets,
@@ -1042,6 +1091,36 @@ class _Builder:
         self.report.composition_partial = Counter(self.comp_partial)
         self.report.composition_scalar = Counter(self.comp_scalar)
         return doc
+
+
+def _purification_step(index: int, raw: Any) -> PurificationStep:
+    """One ``Sample/purity`` stage. ThermoML states at most one purity basis per
+    stage (11 921-file corpus); should a file state two, mole wins over mass
+    over volume over unstated (``nUnknownPerCent``) and the others are logged."""
+    stated = [
+        (v, basis)
+        for v, basis in (
+            (raw.purity_mol, CompositionType.MOLE_FRACTION),
+            (raw.purity_mass, CompositionType.MASS_FRACTION),
+            (raw.purity_vol, CompositionType.VOLUME_FRACTION),
+            (raw.unknown_percent, None),
+        )
+        if v is not None
+    ]
+    if len(stated) > 1:
+        logger.warning("purity stage states %d bases; keeping %s", len(stated), stated[0][1])
+    purity, basis = stated[0] if stated else (None, None)
+    return PurificationStep(
+        step=raw.step if raw.step is not None else index,
+        purificationMethod=list(raw.purif_methods),
+        purity=purity,
+        purityBasis=basis,
+        waterMassPercent=raw.water_mass_percent,
+        waterMolePercent=raw.water_mol_percent,
+        halideMassPercent=raw.halide_mass_percent,
+        halideMolePercent=raw.halide_mol_percent,
+        analysisMethod=list(raw.anal_methods),
+    )
 
 
 # ---------------------------------------------------------------------------

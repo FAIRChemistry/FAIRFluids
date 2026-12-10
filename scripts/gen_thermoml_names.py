@@ -91,6 +91,10 @@ def extract(xsd: Path) -> dict:
         "PRESENTATIONS": _named_simple(root, "ePresentation"),
         "LIT_TYPES": lit_types,
         "COMB_UNCERT_EVAL_METHODS": comb_eval,
+        "SAMPLE_SOURCES": _named_simple(root, "eSampleSource"),
+        "SAMPLE_STATUSES": _named_simple(root, "eSampleStatus"),
+        "PURIF_METHODS": _named_simple(root, "ePurifMethod"),
+        "PURITY_ANAL_METHODS": _named_simple(root, "ePurityAnalMethod"),
     }
 
 

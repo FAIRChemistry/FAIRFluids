@@ -1643,9 +1643,10 @@ def test_a_synthesis_temperature_lands_in_the_preparation():
     }
     doc = build_document(df, spec)
 
-    temperatures = [s.preparation.temperature for s in doc.dataset[0].series]
-    assert temperatures == [85.0, 90.0]
-    assert doc.dataset[0].series[0].preparation.temperatureUnit.ucumCode == "Cel"
+    samples = {s.sampleID: s for s in doc.sample}
+    preparations = [samples[s.sampleID].preparation for s in doc.dataset[0].series]
+    assert [p.temperature for p in preparations] == [85.0, 90.0]
+    assert preparations[0].temperatureUnit.ucumCode == "Cel"
     # and it stayed out of the measured axes
     assert [d.quantity.value for d in doc.stateSpace[0].outputDimension] == ["density"]
     assert validate(as_dict(doc)).ok()

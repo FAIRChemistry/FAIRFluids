@@ -122,21 +122,74 @@ def test_dropped_dataset_is_class_b_with_the_report_reason(tmp_path):
 
 
 def test_unread_element_is_class_a(tmp_path):
-    # Sample purity: the schema has ComponentPurity, the parser never looks.
+    # SMILES: the schema has Compound.smiles, the parser never looks.
     xml = v4.BASE_XML.replace(
         "<sFormulaMolec>H2O</sFormulaMolec></Compound>",
-        "<sFormulaMolec>H2O</sFormulaMolec><Sample><nSampleNm>1</nSampleNm><purity><nStep>1</nStep>"
-        "<nPurityMass>99.9</nPurityMass><nPurityMassDigits>3</nPurityMassDigits></purity>"
-        "</Sample></Compound>",
+        "<sFormulaMolec>H2O</sFormulaMolec><sSmiles>O</sSmiles></Compound>",
     )
     p = tmp_path / "x.xml"
     p.write_text(xml, encoding="utf-8")
-    sample = [x for x in loss_list(roundtrip_file(p)) if x[1] == "sample"]
-    # nSampleNm and nStep are numbering (structure), not facts.
-    assert sample == [
-        ("context", "sample", "Compound/Sample/purity/nPurityMass", "a", "not_read", 1),
-        ("context", "sample", "Compound/Sample/purity/nPurityMassDigits", "e", "no_schema_slot", 1),
-    ]
+    lost = [x for x in loss_list(roundtrip_file(p)) if x[2] == "Compound/sSmiles"]
+    assert [(x[3], x[4]) for x in lost] == [("a", "not_read")]
+
+
+_LOTS = (
+    # Two lots of water: the dataset's component names the second.
+    "<Sample><nSampleNm>1</nSampleNm><eSource>Commercial source</eSource>"
+    "<purity><nStep>1</nStep><nPurityMass>99.9</nPurityMass><nPurityMassDigits>3</nPurityMassDigits>"
+    "<eAnalMeth>Gas chromatography</eAnalMeth></purity></Sample>"
+    "<Sample><nSampleNm>2</nSampleNm><eSource>Synthesized by the authors</eSource>"
+    "<purity><nStep>1</nStep><nUnknownPerCent>98.5</nUnknownPerCent>"
+    "<nUnknownPerCentDigits>3</nUnknownPerCentDigits></purity>"
+    "<purity><nStep>2</nStep><ePurifMethod>Fractional distillation</ePurifMethod>"
+    "<sPurifMethod>dried over molecular sieves</sPurifMethod>"
+    "<nPurityMol>99.95</nPurityMol><nPurityMolDigits>4</nPurityMolDigits>"
+    "<nWaterMassPerCent>0.01</nWaterMassPerCent><nWaterMassPerCentDigits>1</nWaterMassPerCentDigits>"
+    "<eAnalMeth>Karl Fischer titration</eAnalMeth><sAnalMeth>1H NMR</sAnalMeth></purity></Sample>"
+)
+
+
+def _with_lots(tmp_path):
+    xml = v4.BASE_XML.replace(
+        "<sFormulaMolec>H2O</sFormulaMolec></Compound>",
+        f"<sFormulaMolec>H2O</sFormulaMolec>{_LOTS}</Compound>",
+    ).replace(
+        "<Component><RegNum><nOrgNum>1</nOrgNum></RegNum></Component>",
+        "<Component><RegNum><nOrgNum>1</nOrgNum></RegNum><nSampleNm>2</nSampleNm></Component>",
+    )
+    p = tmp_path / "lots.xml"
+    p.write_text(xml, encoding="utf-8")
+    return p
+
+
+def test_lots_and_their_purification_round_trip_without_loss(tmp_path):
+    rec = roundtrip_file(_with_lots(tmp_path))
+    assert "error" not in rec and rec.get("valid") in (True, None)
+    lost = [x for x in loss_list(rec) if x[1] in ("sample", "sample_link")]
+    assert lost == []
+
+
+def test_ingest_puts_purity_on_the_lot_and_the_lot_on_the_sample(tmp_path):
+    from fairfluids.ingest.thermoml import ingest_thermoml
+
+    doc, _ = ingest_thermoml(_with_lots(tmp_path))
+    d = doc.model_dump(mode="json", exclude_none=True)
+    water = next(c for c in d["compound"] if c["compoundID"] == "water")
+    first, second = water["lot"]
+    assert first["source"] == "commercial"
+    assert first["step"][0]["purity"] == 99.9
+    assert first["step"][0]["purityBasis"] == "mass_fraction"
+    assert second["source"] == "synthesized_by_authors"
+    received, used = second["step"]
+    assert received["purity"] == 98.5 and "purityBasis" not in received  # nUnknownPerCent
+    assert used["purificationMethod"] == ["Fractional distillation", "dried over molecular sieves"]
+    assert used["purity"] == 99.95 and used["purityBasis"] == "mole_fraction"
+    assert used["waterMassPercent"] == 0.01
+    assert used["analysisMethod"] == ["Karl Fischer titration", "1H NMR"]
+    # Every series is its own sample, mixed from the lots its components name.
+    for series in d["dataset"][0]["series"]:
+        sample = next(s for s in d["sample"] if s["sampleID"] == series["sampleID"])
+        assert sample["preparation"]["sourceLot"][0] == second["lotID"]
 
 
 # --- the static table against the parser --------------------------------------------

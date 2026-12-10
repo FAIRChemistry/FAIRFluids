@@ -121,6 +121,10 @@ Each rule is a pure function `document_dict → list[Issue]`.
   DataPoint, DimensionValue — resolves to a document Derivation;
   `Derivation.sourceDimension` exists in the StateSpace of every referencing
   dataset (D8).
+- `REF007` (v3.4) `Series.sampleID` resolves to a document Sample, every
+  `Preparation.sourceLot` entry to a `ChemicalLot` (lots live under their
+  Compound but are document-unique; REF001 checks them in scope `lot`), and a
+  preparation names at most one lot per compound.
 
 **L2 — State space**
 - `SS001` No quantity both fixed (`condition`) and varying (`inputValue`) in one
@@ -238,6 +242,8 @@ Each rule is a pure function `document_dict → list[Issue]`.
   `len == k²` with k ≤ n (R7.4). Flat because md-models silently reduces
   `float[][]` to `float[]` — a matrix cannot be expressed in the schema.
 - `FIT002` `FittedModel.appliesTo` conditions valid (as L2/L3 for the fit).
+- `SMP001` (v3.4) Purification-step values are percentages: `purity` in
+  (0, 100], water and halide contents in [0, 100].
 
 **L7 — Cross-doc/ontology (opt-in, external)**
 - `EXT001` InChIKey consistent with `molecularFormula`/`pubChemID` (lookup).

@@ -77,25 +77,32 @@ ELEMENT_TABLE: tuple[tuple[str, bool, bool], ...] = (
     ("Compound/sIUPACName", False, True),
     ("Compound/sSmiles", False, True),
     ("Compound/ion/nCharge", False, True),
-    ("Compound/Sample/purity/nPurityMol", False, True),  # Preparation.componentPurity
-    ("Compound/Sample/purity/nPurityMass", False, True),
-    ("Compound/Sample/purity/nPurityVol", False, True),
-    ("Compound/Sample/purity/nWaterMassPerCent", False, True),
-    ("Compound/Sample/purity/nWaterMolPerCent", False, True),
-    ("Compound/Sample/purity/eAnalMeth", False, True),
-    ("Compound/Sample/purity/sAnalMeth", False, True),
-    ("Compound/Sample/purity/ePurifMethod", False, True),
-    ("Compound/Sample/purity/sPurifMethod", False, True),
-    ("Compound/Sample/eSource", False, True),  # ComponentPurity.supplier
+    # Lots and their purification stages (v3.4: Compound.lot / PurificationStep).
+    # Digit counts have no slot: the exporter prints the shortest text, which
+    # matches the stated digits for ~97 % of the corpus' purity values.
+    ("Compound/Sample/purity/n*Digits", False, False),
+    ("Compound/Sample/purity/nPurityMol", True, True),
+    ("Compound/Sample/purity/nPurityMass", True, True),
+    ("Compound/Sample/purity/nPurityVol", True, True),
+    ("Compound/Sample/purity/nUnknownPerCent", True, True),
+    ("Compound/Sample/purity/nWaterMassPerCent", True, True),
+    ("Compound/Sample/purity/nWaterMolPerCent", True, True),
+    ("Compound/Sample/purity/nHalideMassPerCent", True, True),
+    ("Compound/Sample/purity/nHalideMolPerCent", True, True),
+    ("Compound/Sample/purity/eAnalMeth", True, True),
+    ("Compound/Sample/purity/sAnalMeth", True, True),
+    ("Compound/Sample/purity/ePurifMethod", True, True),
+    ("Compound/Sample/purity/sPurifMethod", True, True),
+    ("Compound/Sample/eSource", True, True),  # ChemicalLot.source
+    ("Compound/Sample/eStatus", True, True),  # ChemicalLot.status
     ("Compound/Sample/*", False, False),
     ("Compound/*", False, False),
     # --- datasets ---
     (P, True, True),
     (f"{P}/Component", True, True),
-    # Only as `sample_link`: which of a compound's several samples a dataset
-    # used. The number is read, the sample it points to is not; the schema
-    # would hold the purity per series (Preparation.componentPurity).
-    (f"{P}/Component/nSampleNm", False, True),
+    # Which of a compound's lots a dataset used: Series.sampleID ->
+    # Sample.preparation.sourceLot (v3.4).
+    (f"{P}/Component/nSampleNm", True, True),
     (f"{P}/eExpPurpose", True, True),  # kept as DataSet.name
     (f"{P}/PhaseID/ePhase", False, True),  # Series.phase / DataPoint.observedPhase
     (f"{P}/PhaseID/*", False, False),
@@ -179,17 +186,24 @@ def _sig(v: float) -> float:
 
 
 class _DocIndex:
-    """Every string and number the document holds — "is it in the document?"."""
+    """Every string and number the document holds — "is it in the document?".
 
-    def __init__(self, doc: dict):
+    Keys in *skip* are not entered: a chemical lot's purity of 95 % says
+    nothing about whether a dataset's level of confidence of 95 reached the
+    document, so lots are indexed apart (:attr:`_Context.lots`).
+    """
+
+    def __init__(self, doc: Any, skip: tuple[str, ...] = ()):
         self.strings: set[str] = set()
         self.numbers: set[float] = set()
+        self._skip = skip
         self._walk(doc)
 
     def _walk(self, obj: Any) -> None:
         if isinstance(obj, dict):
-            for v in obj.values():
-                self._walk(v)
+            for k, v in obj.items():
+                if k not in self._skip:
+                    self._walk(v)
         elif isinstance(obj, list):
             for v in obj:
                 self._walk(v)
@@ -213,7 +227,8 @@ class _DocIndex:
 
 class _Context:
     def __init__(self, doc: dict, report: Any, export_report: Any):
-        self.doc = _DocIndex(doc)
+        self.doc = _DocIndex(doc, skip=("lot",))
+        self.lots = _DocIndex([c.get("lot") for c in doc.get("compound") or []])
         self.ds_drop = {d.source_dataset: d.reason for d in report.datasets_dropped}
         self.series_drop: dict[Any, Counter] = {}
         for d in report.series_dropped:
@@ -355,6 +370,8 @@ def classify(o: Outcome, ctx: _Context) -> Optional[tuple[str, str]]:
         cls = ctx.decl.get(o.key.split("#", 1)[0])
         if cls is not None:
             return cls
+    if o.kind in ("sample", "sample_link"):
+        return ("d", "export") if ctx.lots.has(o.t0) else ("b", "unreported")
     if ctx.doc.has(o.t0):
         return ("d", "export")
     return ("b", "unreported")

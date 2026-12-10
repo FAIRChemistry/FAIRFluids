@@ -147,6 +147,15 @@ class FAIRFluidsDocument(BaseModel):
         referenced in the document. Systems are
         defined once here and referenced by ID.""",
     )
+    sample: list[Sample] = Field(
+        default_factory=list,
+        description="""Every physical sample (prepared batch) measured
+        in the document. Samples are defined once
+        here and referenced by , so that several
+        series — also in different datasets — can
+        state that they measured the same physical
+        sample.""",
+    )
     stateSpace: list[StateSpace] = Field(
         default_factory=list,
         description="""Reusable state-space definitions. A dataset
@@ -198,10 +207,10 @@ class FAIRFluidsDocument(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "documentID": {
                 "@type": "@id",
             },
@@ -231,6 +240,18 @@ class FAIRFluidsDocument(BaseModel):
         """
 
         return FilterWrapper[System](self.system, **kwargs).filter()
+
+    def filter_sample(self, **kwargs) -> list[Sample]:
+        """Filters the sample attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[Sample]: The filtered list of Sample objects
+        """
+
+        return FilterWrapper[Sample](self.sample, **kwargs).filter()
 
     def filter_stateSpace(self, **kwargs) -> list[StateSpace]:
         """Filters the stateSpace attribute based on the given kwargs
@@ -375,6 +396,7 @@ class FAIRFluidsDocument(BaseModel):
         molecularWeight: Optional[float]= None,
         charge: Optional[int]= None,
         tag: list[str]= [],
+        lot: list[ChemicalLot]= [],
         **kwargs,
     ):
         params = {
@@ -390,7 +412,8 @@ class FAIRFluidsDocument(BaseModel):
             "molecularFormula": molecularFormula,
             "molecularWeight": molecularWeight,
             "charge": charge,
-            "tag": tag
+            "tag": tag,
+            "lot": lot
         }
 
         if "id" in kwargs:
@@ -426,6 +449,31 @@ class FAIRFluidsDocument(BaseModel):
         )
 
         return self.system[-1]
+
+
+    def add_to_sample(
+        self,
+        sampleID: str,
+        description: Optional[str]= None,
+        preparation: Optional[Preparation]= None,
+        externalReference: list[ExternalReference]= [],
+        **kwargs,
+    ):
+        params = {
+            "sampleID": sampleID,
+            "description": description,
+            "preparation": preparation,
+            "externalReference": externalReference
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.sample.append(
+            Sample(**params)
+        )
+
+        return self.sample[-1]
 
 
     def add_to_stateSpace(
@@ -657,10 +705,10 @@ class Citation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "doi": "schema:identifier",
             "title": "schema:name",
         }
@@ -853,10 +901,10 @@ class Author(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "givenName": "schema:givenName",
             "familyName": "schema:familyName",
             "orcid": "schema:identifier",
@@ -1006,6 +1054,13 @@ class Compound(BaseModel):
         features (e.g. 'hbd', 'hba', 'ionic',
         'protic'). Vocabulary agreed per project.""",
     )
+    lot: list[ChemicalLot] = Field(
+        default_factory=list,
+        description="""The physical lots of this compound used as source
+        chemicals in the document (ThermoML:
+        Compound/Sample), each with its origin and
+        purification history. Referenced by .""",
+    )
 
     # JSON-LD fields
     ld_id: str = Field(
@@ -1023,15 +1078,27 @@ class Compound(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "compoundID": {
                 "@type": "@id",
             },
         }
     )
+
+    def filter_lot(self, **kwargs) -> list[ChemicalLot]:
+        """Filters the lot attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ChemicalLot]: The filtered list of ChemicalLot objects
+        """
+
+        return FilterWrapper[ChemicalLot](self.lot, **kwargs).filter()
 
 
     def set_attr_term(
@@ -1101,6 +1168,34 @@ class Compound(BaseModel):
         self.ld_type.append(term)
 
 
+    def add_to_lot(
+        self,
+        lotID: str,
+        source: Optional[LotSource]= None,
+        supplier: Optional[str]= None,
+        status: Optional[LotStatus]= None,
+        step: list[PurificationStep]= [],
+        externalReference: list[ExternalReference]= [],
+        **kwargs,
+    ):
+        params = {
+            "lotID": lotID,
+            "source": source,
+            "supplier": supplier,
+            "status": status,
+            "step": step,
+            "externalReference": externalReference
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.lot.append(
+            ChemicalLot(**params)
+        )
+
+        return self.lot[-1]
+
 class System(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
@@ -1147,10 +1242,10 @@ class System(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "systemID": {
                 "@type": "@id",
             },
@@ -1300,10 +1395,10 @@ class Component(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -1427,10 +1522,10 @@ class StateSpace(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "stateSpaceID": {
                 "@type": "@id",
             },
@@ -1752,10 +1847,10 @@ class Dimension(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -1923,10 +2018,10 @@ class Domain(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -2042,10 +2137,10 @@ class ReferenceState(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -2151,10 +2246,10 @@ class MolarBasis(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -2290,10 +2385,10 @@ class MolarBasisConstituent(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -2455,10 +2550,10 @@ class DataSet(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "datasetID": {
                 "@type": "@id",
             },
@@ -2585,7 +2680,7 @@ class DataSet(BaseModel):
         condition: list[Condition]= [],
         replicateGroup: Optional[str]= None,
         phase: Optional[Phase]= None,
-        preparation: Optional[Preparation]= None,
+        sampleID: Optional[str]= None,
         sampleStorage: Optional[SampleStorage]= None,
         externalReference: list[ExternalReference]= [],
         datapoint: list[DataPoint]= [],
@@ -2597,7 +2692,7 @@ class DataSet(BaseModel):
             "condition": condition,
             "replicateGroup": replicateGroup,
             "phase": phase,
-            "preparation": preparation,
+            "sampleID": sampleID,
             "sampleStorage": sampleStorage,
             "externalReference": externalReference,
             "datapoint": datapoint
@@ -2740,11 +2835,17 @@ class Series(BaseModel):
         SLE), leave unset and use per-DataPoint
         phase coupling via .""",
     )
-    preparation: Optional[Preparation] = Field(
+    sampleID: Optional[str] = Field(
         default=None,
-        description="""How the sample was prepared. Optional but
-        recommended for reproducibility,
-        especially for moisture-sensitive systems.""",
+        description="""References the document-level Sample this series
+        was measured on. MUST resolve. Several
+        series may reference one sample (e.g.
+        density and viscosity measured on the same
+        batch in two datasets); series measured on
+        different preparations reference different
+        samples. Optional, but recommended
+        whenever anything is known about the
+        sample's preparation or source chemicals.""",
     )
     sampleStorage: Optional[SampleStorage] = Field(
         default=None,
@@ -2778,11 +2879,14 @@ class Series(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "seriesID": {
+                "@type": "@id",
+            },
+            "sampleID": {
                 "@type": "@id",
             },
         }
@@ -3076,10 +3180,10 @@ class Condition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "conditionID": {
                 "@type": "@id",
             },
@@ -3197,7 +3301,7 @@ class Composition(BaseModel):
         (or absent): fractions as weighed;
         residual water is not an entry and lives
         in the Preparation / SampleStorage /
-        ComponentPurity water measurements.
+        PurificationStep water measurements.
         WATER_INCLUDED: analytically determined
         water (e.g. Karl Fischer) is an explicit
         water entry and the other fractions
@@ -3238,10 +3342,10 @@ class Composition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "compositionID": {
                 "@type": "@id",
             },
@@ -3435,10 +3539,10 @@ class CompositionEntry(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "compoundID": {
                 "@type": "@id",
             },
@@ -3613,10 +3717,10 @@ class DataPoint(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "datapointID": {
                 "@type": "@id",
             },
@@ -3839,10 +3943,10 @@ class DimensionValue(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -3983,10 +4087,10 @@ class Method(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "methodID": {
                 "@type": "@id",
             },
@@ -4187,10 +4291,10 @@ class Derivation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "derivationID": {
                 "@type": "@id",
             },
@@ -4432,10 +4536,10 @@ class KeyValue(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -4546,10 +4650,10 @@ class ExternalReference(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "referenceID": {
                 "@type": "@id",
             },
@@ -4624,74 +4728,39 @@ class ExternalReference(BaseModel):
         self.ld_type.append(term)
 
 
-class Preparation(BaseModel):
+class Sample(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
         validate_assignment = True,
     ) # type: ignore
 
-    method: Optional[str] = Field(
-        default=None,
-        description="""Preparation procedure name (e.g. 'gravimetric
-        mixing').""",
+    sampleID: str = Field(
+        default=...,
+        description="""Document-unique identifier (the batch identifier).""",
     )
     description: Optional[str] = Field(
         default=None,
-        description="""Free-text step-by-step protocol.""",
+        description="""Optional free-text note on the sample.""",
     )
-    temperature: Optional[float] = Field(
+    preparation: Optional[Preparation] = Field(
         default=None,
-        description="""Temperature during preparation.""",
-    )
-    temperatureUnit: Optional[UnitDefinition] = Field(
-        default=None,
-        description="""Unit of .""",
-    )
-    atmosphere: Optional[str] = Field(
-        default=None,
-        description="""Atmosphere during preparation (e.g. 'N2', 'Ar',
-        'air', 'vacuum'). Important for moisture-
-        sensitive systems.""",
-    )
-    dryingProcedure: Optional[str] = Field(
-        default=None,
-        description="""Drying/purity treatment of components before
-        mixing.""",
-    )
-    waterContent: Optional[float] = Field(
-        default=None,
-        description="""Measured water content of the sample just after
-        preparation.""",
-    )
-    waterContentUnit: Optional[UnitDefinition] = Field(
-        default=None,
-        description="""Unit of (e.g. mass fraction, ppm).""",
-    )
-    purityControl: Optional[str] = Field(
-        default=None,
-        description="""Analytical checks performed (e.g. 'Karl Fischer
-        titration', 'NMR purity').""",
-    )
-    componentPurity: list[ComponentPurity] = Field(
-        default_factory=list,
-        description="""Structured purity of each source chemical used
-        to prepare the sample. One entry per
-        compound; a compound appears at most once.""",
+        description="""How the sample was prepared and from which lots.""",
     )
     externalReference: list[ExternalReference] = Field(
         default_factory=list,
-        description="""Link to a detailed external protocol.""",
+        description="""Sample-level links (e.g. an NMR spectrum of the
+        batch, an XDL preparation protocol).""",
     )
 
     # JSON-LD fields
     ld_id: str = Field(
         serialization_alias="@id",
-        default_factory=lambda: "fairfluids:Preparation/" + str(uuid4())
+        default_factory=lambda: "fairfluids:Sample/" + str(uuid4())
     )
     ld_type: list[str] = Field(
         serialization_alias="@type",
         default_factory = lambda: [
-            "fairfluids:Preparation",
+            "fairfluids:Sample",
         ],
     )
     ld_context: dict[str, str | dict] = Field(
@@ -4699,24 +4768,15 @@ class Preparation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "sampleID": {
+                "@type": "@id",
+            },
         }
     )
-
-    def filter_componentPurity(self, **kwargs) -> list[ComponentPurity]:
-        """Filters the componentPurity attribute based on the given kwargs
-
-        Args:
-            **kwargs: The attributes to filter by.
-
-        Returns:
-            list[ComponentPurity]: The filtered list of ComponentPurity objects
-        """
-
-        return FilterWrapper[ComponentPurity](self.componentPurity, **kwargs).filter()
 
     def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
         """Filters the externalReference attribute based on the given kwargs
@@ -4798,37 +4858,193 @@ class Preparation(BaseModel):
         self.ld_type.append(term)
 
 
-    def add_to_componentPurity(
+    def add_to_externalReference(
         self,
-        compoundID: Optional[str]= None,
-        value: Optional[float]= None,
-        basis: Optional[CompositionType]= None,
-        waterContent: Optional[float]= None,
-        waterContentUnit: Optional[UnitDefinition]= None,
-        analysisMethod: Optional[str]= None,
-        purificationMethod: Optional[str]= None,
-        supplier: Optional[str]= None,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
         **kwargs,
     ):
         params = {
-            "compoundID": compoundID,
-            "value": value,
-            "basis": basis,
-            "waterContent": waterContent,
-            "waterContentUnit": waterContentUnit,
-            "analysisMethod": analysisMethod,
-            "purificationMethod": purificationMethod,
-            "supplier": supplier
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
         }
 
         if "id" in kwargs:
             params["id"] = kwargs["id"]
 
-        self.componentPurity.append(
-            ComponentPurity(**params)
+        self.externalReference.append(
+            ExternalReference(**params)
         )
 
-        return self.componentPurity[-1]
+        return self.externalReference[-1]
+
+class Preparation(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    method: Optional[str] = Field(
+        default=None,
+        description="""Preparation procedure name (e.g. 'gravimetric
+        mixing').""",
+    )
+    description: Optional[str] = Field(
+        default=None,
+        description="""Free-text step-by-step protocol.""",
+    )
+    temperature: Optional[float] = Field(
+        default=None,
+        description="""Temperature during preparation.""",
+    )
+    temperatureUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of .""",
+    )
+    atmosphere: Optional[str] = Field(
+        default=None,
+        description="""Atmosphere during preparation (e.g. 'N2', 'Ar',
+        'air', 'vacuum'). Important for moisture-
+        sensitive systems.""",
+    )
+    dryingProcedure: Optional[str] = Field(
+        default=None,
+        description="""Drying/purity treatment of components before
+        mixing.""",
+    )
+    waterContent: Optional[float] = Field(
+        default=None,
+        description="""Measured water content of the sample just after
+        preparation.""",
+    )
+    waterContentUnit: Optional[UnitDefinition] = Field(
+        default=None,
+        description="""Unit of (e.g. mass fraction, ppm).""",
+    )
+    purityControl: Optional[str] = Field(
+        default=None,
+        description="""Analytical checks performed (e.g. 'Karl Fischer
+        titration', 'NMR purity').""",
+    )
+    sourceLot: list[str] = Field(
+        default_factory=list,
+        description="""The lotIDs of the chemical lots ( ) mixed to
+        prepare the sample. Each MUST resolve; a
+        compound contributes at most one lot.""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Link to a detailed external protocol.""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:Preparation/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:Preparation",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "sourceLot": {
+                "@type": "@id",
+            },
+        }
+    )
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
 
 
     def add_to_externalReference(
@@ -4855,58 +5071,55 @@ class Preparation(BaseModel):
 
         return self.externalReference[-1]
 
-class ComponentPurity(BaseModel):
+class ChemicalLot(BaseModel):
 
     model_config: ConfigDict = ConfigDict( # type: ignore
         validate_assignment = True,
     ) # type: ignore
 
-    compoundID: Optional[str] = Field(
-        default=None,
-        description="""References the Compound. MUST resolve.""",
+    lotID: str = Field(
+        default=...,
+        description="""Document-unique identifier of the lot.""",
     )
-    value: Optional[float] = Field(
+    source: Optional[LotSource] = Field(
         default=None,
-        description="""Purity value in percent. MUST be in (0, 100 .""",
-    )
-    basis: Optional[CompositionType] = Field(
-        default=None,
-        description="""Basis of the purity value (mole / mass / volume),
-        expressed in percent.""",
-    )
-    waterContent: Optional[float] = Field(
-        default=None,
-        description="""Water content of the source chemical.""",
-    )
-    waterContentUnit: Optional[UnitDefinition] = Field(
-        default=None,
-        description="""Unit of .""",
-    )
-    analysisMethod: Optional[str] = Field(
-        default=None,
-        description="""Analytical method (e.g. 'GC', 'Karl Fischer
-        titration').""",
-    )
-    purificationMethod: Optional[str] = Field(
-        default=None,
-        description="""Treatment before use (e.g. 'used as received',
-        'vacuum dried 48 h at 333 K').""",
+        description="""Origin of the material (commercial, synthesized,
+        …).""",
     )
     supplier: Optional[str] = Field(
         default=None,
-        description="""Source, supplier, and grade (e.g. 'Sigma-Aldrich',
-        at least 99 %).""",
+        description="""Supplier and grade as stated (e.g. 'Sigma-Aldrich,
+        ≥ 99 %').""",
+    )
+    status: Optional[LotStatus] = Field(
+        default=None,
+        description="""Set when the source says why no lot is described
+        (not described, no sample used, described
+        in a previous paper).""",
+    )
+    step: list[PurificationStep] = Field(
+        default_factory=list,
+        description="""The purification history in order, from the
+        material as received to the material as
+        used. The last step that states a purity
+        is the purity as used.""",
+    )
+    externalReference: list[ExternalReference] = Field(
+        default_factory=list,
+        description="""Links to a certificate of analysis or to an
+        executable purification protocol (type
+        XDL).""",
     )
 
     # JSON-LD fields
     ld_id: str = Field(
         serialization_alias="@id",
-        default_factory=lambda: "fairfluids:ComponentPurity/" + str(uuid4())
+        default_factory=lambda: "fairfluids:ChemicalLot/" + str(uuid4())
     )
     ld_type: list[str] = Field(
         serialization_alias="@type",
         default_factory = lambda: [
-            "fairfluids:ComponentPurity",
+            "fairfluids:ChemicalLot",
         ],
     )
     ld_context: dict[str, str | dict] = Field(
@@ -4914,13 +5127,239 @@ class ComponentPurity(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
-            "compoundID": {
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
+            "lotID": {
                 "@type": "@id",
             },
+        }
+    )
+
+    def filter_step(self, **kwargs) -> list[PurificationStep]:
+        """Filters the step attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[PurificationStep]: The filtered list of PurificationStep objects
+        """
+
+        return FilterWrapper[PurificationStep](self.step, **kwargs).filter()
+
+    def filter_externalReference(self, **kwargs) -> list[ExternalReference]:
+        """Filters the externalReference attribute based on the given kwargs
+
+        Args:
+            **kwargs: The attributes to filter by.
+
+        Returns:
+            list[ExternalReference]: The filtered list of ExternalReference objects
+        """
+
+        return FilterWrapper[ExternalReference](self.externalReference, **kwargs).filter()
+
+
+    def set_attr_term(
+        self,
+        attr: str,
+        term: str | dict,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Sets the term for a given attribute in the JSON-LD object
+
+        Example:
+            # Using an IRI term
+            >> obj.set_attr_term("name", "http://schema.org/givenName")
+
+            # Using a prefix and term
+            >> obj.set_attr_term("name", "schema:givenName", "schema", "http://schema.org")
+
+            # Usinng a dictionary term
+            >> obj.set_attr_term("name", {"@id": "http://schema.org/givenName", "@type": "@id"})
+
+        Args:
+            attr (str): The attribute to set the term for
+            term (str | dict): The term to set for the attribute
+
+        Raises:
+            AssertionError: If the attribute is not found in the model
+        """
+
+        assert attr in self.model_fields, f"Attribute {attr} not found in {self.__class__.__name__}"
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_context[attr] = term
+
+    def add_type_term(
+        self,
+        term: str,
+        prefix: str | None = None,
+        iri: str | None = None
+    ):
+        """Adds a term to the @type field of the JSON-LD object
+
+        Example:
+            # Using a term
+            >> obj.add_type_term("https://schema.org/Person")
+
+            # Using a prefixed term
+            >> obj.add_type_term("schema:Person", "schema", "https://schema.org/Person")
+
+        Args:
+            term (str): The term to add to the @type field
+            prefix (str, optional): The prefix to use for the term. Defaults to None.
+            iri (str, optional): The IRI to use for the term prefix. Defaults to None.
+
+        Raises:
+            ValueError: If prefix is provided but iri is not
+            ValueError: If iri is provided but prefix is not
+        """
+
+        if prefix:
+            validate_prefix(term, prefix)
+
+        add_namespace(self, prefix, iri)
+        self.ld_type.append(term)
+
+
+    def add_to_step(
+        self,
+        step: int,
+        purificationMethod: list[str]= [],
+        purity: Optional[float]= None,
+        purityBasis: Optional[CompositionType]= None,
+        waterMassPercent: Optional[float]= None,
+        waterMolePercent: Optional[float]= None,
+        halideMassPercent: Optional[float]= None,
+        halideMolePercent: Optional[float]= None,
+        analysisMethod: list[str]= [],
+        **kwargs,
+    ):
+        params = {
+            "step": step,
+            "purificationMethod": purificationMethod,
+            "purity": purity,
+            "purityBasis": purityBasis,
+            "waterMassPercent": waterMassPercent,
+            "waterMolePercent": waterMolePercent,
+            "halideMassPercent": halideMassPercent,
+            "halideMolePercent": halideMolePercent,
+            "analysisMethod": analysisMethod
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.step.append(
+            PurificationStep(**params)
+        )
+
+        return self.step[-1]
+
+
+    def add_to_externalReference(
+        self,
+        referenceID: Optional[str]= None,
+        type: Optional[ReferenceType]= None,
+        identifier: Optional[str]= None,
+        description: Optional[str]= None,
+        **kwargs,
+    ):
+        params = {
+            "referenceID": referenceID,
+            "type": type,
+            "identifier": identifier,
+            "description": description
+        }
+
+        if "id" in kwargs:
+            params["id"] = kwargs["id"]
+
+        self.externalReference.append(
+            ExternalReference(**params)
+        )
+
+        return self.externalReference[-1]
+
+class PurificationStep(BaseModel):
+
+    model_config: ConfigDict = ConfigDict( # type: ignore
+        validate_assignment = True,
+    ) # type: ignore
+
+    step: int = Field(
+        default=...,
+        description="""Ordinal of the stage, starting at 1 (as received).""",
+    )
+    purificationMethod: list[str] = Field(
+        default_factory=list,
+        description="""Treatments applied in this stage, by name
+        (ThermoML ePurifMethod term such as
+        'Fractional distillation', or free text
+        such as 'vacuum dried 48 h at 333 K').""",
+    )
+    purity: Optional[float] = Field(
+        default=None,
+        description="""Purity after this stage, in percent. MUST be in
+        (0, 100 .""",
+    )
+    purityBasis: Optional[CompositionType] = Field(
+        default=None,
+        description="""Basis of (mole / mass / volume fraction).
+        Absent when the source gives the purity
+        in percent without a basis (ThermoML
+        nUnknownPerCent).""",
+    )
+    waterMassPercent: Optional[float] = Field(
+        default=None,
+        description="""Water content, in mass percent.""",
+    )
+    waterMolePercent: Optional[float] = Field(
+        default=None,
+        description="""Water content, in mole percent.""",
+    )
+    halideMassPercent: Optional[float] = Field(
+        default=None,
+        description="""Halide content, in mass percent.""",
+    )
+    halideMolePercent: Optional[float] = Field(
+        default=None,
+        description="""Halide content, in mole percent.""",
+    )
+    analysisMethod: list[str] = Field(
+        default_factory=list,
+        description="""Methods used to determine the values of this stage
+        (ThermoML ePurityAnalMethod term such as
+        'Gas chromatography', or free text).""",
+    )
+
+    # JSON-LD fields
+    ld_id: str = Field(
+        serialization_alias="@id",
+        default_factory=lambda: "fairfluids:PurificationStep/" + str(uuid4())
+    )
+    ld_type: list[str] = Field(
+        serialization_alias="@type",
+        default_factory = lambda: [
+            "fairfluids:PurificationStep",
+        ],
+    )
+    ld_context: dict[str, str | dict] = Field(
+        serialization_alias="@context",
+        default_factory = lambda: {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -5060,10 +5499,10 @@ class SampleStorage(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -5174,10 +5613,10 @@ class UnitDefinition(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "ucumCode": "qudt:ucumCode",
         }
     )
@@ -5326,10 +5765,10 @@ class BaseUnit(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -5483,10 +5922,10 @@ class Uncertainty(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -5627,10 +6066,10 @@ class UncertaintyComponent(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -5853,10 +6292,10 @@ class FittedModel(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "modelID": {
                 "@type": "@id",
             },
@@ -6236,10 +6675,10 @@ class ModelVariable(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "dimensionID": {
                 "@type": "@id",
             },
@@ -6385,10 +6824,10 @@ class FittedParameter(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
             "quantity": "qudt:hasQuantityKind",
             "appliesToSeries": {
                 "@type": "@id",
@@ -6537,10 +6976,10 @@ class Curation(BaseModel):
         default_factory = lambda: {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
-            "prov": "http://www.w3.org/ns/prov#",
             "qudt": "http://qudt.org/schema/qudt/",
-            "schema": "https://schema.org/",
             "unit": "http://qudt.org/vocab/unit/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "schema": "https://schema.org/",
         }
     )
 
@@ -6632,6 +7071,21 @@ class ComponentRole(Enum):
     SOLVENT_MINOR = "solvent_minor"
     UNSPECIFIED = "unspecified"
 
+class LotSource(Enum):
+    COMMERCIAL = "commercial"
+    NATURAL_PRODUCT = "natural_product"
+    NO_SAMPLE = "no_sample"
+    NOT_STATED = "not_stated"
+    REFERENCE_MATERIAL = "reference_material"
+    SYNTHESIZED_BY_AUTHORS = "synthesized_by_authors"
+    SYNTHESIZED_BY_OTHERS = "synthesized_by_others"
+
+class LotStatus(Enum):
+    NO_SAMPLE = "no_sample"
+    NOT_DESCRIBED = "not_described"
+    PREVIOUS_PAPER = "previous_paper"
+    UNKNOWN = "unknown"
+
 class Phase(Enum):
     BIPHASIC_LIQUID = "biphasic_liquid"
     CRYSTALLIZED = "crystallized"
@@ -6700,6 +7154,7 @@ class ReferenceType(Enum):
     STRENDA = "strenda"
     UNIPROT = "uniprot"
     URL = "url"
+    XDL = "xdl"
 
 class UncertaintyType(Enum):
     COMBINED_STANDARD_UNCERTAINTY = "combined_standard_uncertainty"

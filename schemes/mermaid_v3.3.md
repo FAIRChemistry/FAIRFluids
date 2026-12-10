@@ -9,6 +9,7 @@ classDiagram
         +curation?: Curation
         +compound[0..*]: Compound
         +system[0..*]: System
+        +sample[0..*]: Sample
         +stateSpace[0..*]: StateSpace
         +method[0..*]: Method
         +derivation[0..*]: Derivation
@@ -51,6 +52,7 @@ classDiagram
         +molecularWeight?: float
         +charge?: integer
         +tag[0..*]: string
+        +lot[0..*]: ChemicalLot
     }
 
     class System {
@@ -132,7 +134,7 @@ classDiagram
         +condition[0..*]: Condition
         +replicateGroup?: string
         +phase?: Phase
-        +preparation?: Preparation
+        +sampleID?: string
         +sampleStorage?: SampleStorage
         +externalReference[0..*]: ExternalReference
         +datapoint[0..*]: DataPoint
@@ -228,6 +230,13 @@ classDiagram
         +description?: string
     }
 
+    class Sample {
+        +sampleID?: string
+        +description?: string
+        +preparation?: Preparation
+        +externalReference[0..*]: ExternalReference
+    }
+
     class Preparation {
         +method?: string
         +description?: string
@@ -238,19 +247,29 @@ classDiagram
         +waterContent?: float
         +waterContentUnit?: UnitDefinition
         +purityControl?: string
-        +componentPurity[0..*]: ComponentPurity
+        +sourceLot[0..*]: string
         +externalReference[0..*]: ExternalReference
     }
 
-    class ComponentPurity {
-        +compoundID?: string
-        +value?: float
-        +basis?: CompositionType
-        +waterContent?: float
-        +waterContentUnit?: UnitDefinition
-        +analysisMethod?: string
-        +purificationMethod?: string
+    class ChemicalLot {
+        +lotID?: string
+        +source?: LotSource
         +supplier?: string
+        +status?: LotStatus
+        +step[0..*]: PurificationStep
+        +externalReference[0..*]: ExternalReference
+    }
+
+    class PurificationStep {
+        +step?: integer
+        +purificationMethod[0..*]: string
+        +purity?: float
+        +purityBasis?: CompositionType
+        +waterMassPercent?: float
+        +waterMolePercent?: float
+        +halideMassPercent?: float
+        +halideMolePercent?: float
+        +analysisMethod[0..*]: string
     }
 
     class SampleStorage {
@@ -379,6 +398,25 @@ classDiagram
         UNSPECIFIED
     }
 
+    class LotSource {
+        <<enumeration>>
+        COMMERCIAL
+        NATURAL_PRODUCT
+        NOT_STATED
+        NO_SAMPLE
+        REFERENCE_MATERIAL
+        SYNTHESIZED_BY_AUTHORS
+        SYNTHESIZED_BY_OTHERS
+    }
+
+    class LotStatus {
+        <<enumeration>>
+        NOT_DESCRIBED
+        NO_SAMPLE
+        PREVIOUS_PAPER
+        UNKNOWN
+    }
+
     class Phase {
         <<enumeration>>
         BIPHASIC_LIQUID
@@ -462,6 +500,7 @@ classDiagram
         STRENDA
         UNIPROT
         URL
+        XDL
     }
 
     class UncertaintyType {
@@ -619,6 +658,7 @@ classDiagram
     FAIRFluidsDocument "1" <|-- "1" Curation
     FAIRFluidsDocument "1" <|-- "*" Compound
     FAIRFluidsDocument "1" <|-- "*" System
+    FAIRFluidsDocument "1" <|-- "*" Sample
     FAIRFluidsDocument "1" <|-- "*" StateSpace
     FAIRFluidsDocument "1" <|-- "*" Method
     FAIRFluidsDocument "1" <|-- "*" Derivation
@@ -627,6 +667,7 @@ classDiagram
     Citation "1" <|-- "1" LitType
     Citation "1" <|-- "*" Author
     Citation "1" <|-- "*" KeyValue
+    Compound "1" <|-- "*" ChemicalLot
     System "1" <|-- "*" Component
     Component "1" <|-- "1" ComponentRole
     StateSpace "1" <|-- "*" Dimension
@@ -648,7 +689,6 @@ classDiagram
     DataSet "1" <|-- "*" ExternalReference
     Series "1" <|-- "*" Condition
     Series "1" <|-- "1" Phase
-    Series "1" <|-- "1" Preparation
     Series "1" <|-- "1" SampleStorage
     Series "1" <|-- "*" ExternalReference
     Series "1" <|-- "*" DataPoint
@@ -678,12 +718,16 @@ classDiagram
     Derivation "1" <|-- "*" KeyValue
     KeyValue "1" <|-- "1" UnitDefinition
     ExternalReference "1" <|-- "1" ReferenceType
+    Sample "1" <|-- "1" Preparation
+    Sample "1" <|-- "*" ExternalReference
     Preparation "1" <|-- "1" UnitDefinition
     Preparation "1" <|-- "1" UnitDefinition
-    Preparation "1" <|-- "*" ComponentPurity
     Preparation "1" <|-- "*" ExternalReference
-    ComponentPurity "1" <|-- "1" CompositionType
-    ComponentPurity "1" <|-- "1" UnitDefinition
+    ChemicalLot "1" <|-- "1" LotSource
+    ChemicalLot "1" <|-- "1" LotStatus
+    ChemicalLot "1" <|-- "*" PurificationStep
+    ChemicalLot "1" <|-- "*" ExternalReference
+    PurificationStep "1" <|-- "1" CompositionType
     SampleStorage "1" <|-- "1" UnitDefinition
     SampleStorage "1" <|-- "1" UnitDefinition
     SampleStorage "1" <|-- "1" UnitDefinition

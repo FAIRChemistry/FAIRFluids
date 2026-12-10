@@ -333,8 +333,15 @@ def test_the_document_carries_the_facts_and_their_provenance(extracted):
     assert {c["compoundID"] for c in doc["compound"]} == {"chcl", "glycerol"}
 
     series = doc["dataset"][0]["series"][0]
-    assert series["preparation"]["atmosphere"] == "N2"
-    assert series["preparation"]["componentPurity"][0]["compoundID"] == "chcl"
+    sample = next(s for s in doc["sample"] if s["sampleID"] == series["sampleID"])
+    assert sample["preparation"]["atmosphere"] == "N2"
+    # Purity is the chemical's: a lot under its compound, named by the sample.
+    chcl = next(c for c in doc["compound"] if c["compoundID"] == "chcl")
+    (lot,) = chcl["lot"]
+    assert lot["supplier"] == "Sigma-Aldrich"
+    assert lot["step"][0]["purity"] == 98.0
+    assert lot["step"][0]["purityBasis"] == "mass_fraction"
+    assert sample["preparation"]["sourceLot"] == [lot["lotID"]]
 
     curation = doc["curation"]
     assert curation["extractionMethod"] == "llm_extracted"
@@ -394,10 +401,14 @@ def test_the_shared_protocol_fills_around_what_the_table_said(extracted):
     """
     from fairfluids.mcp.assemble import _apply_preparation
 
-    doc = {"dataset": [{"series": [{"preparation": {"temperature": 85.0}}]}]}
+    doc = {
+        "sample": [{"sampleID": "s1", "preparation": {"temperature": 85.0}}],
+        "dataset": [{"series": [{"seriesID": "series_1", "sampleID": "s1"}]}],
+    }
     _apply_preparation(doc, Workspace.open(WS, root=extracted), [])
 
-    prep = doc["dataset"][0]["series"][0]["preparation"]
+    (sample,) = doc["sample"]
+    prep = sample["preparation"]
     assert prep["temperature"] == 85.0            # from the table, kept
     assert prep["method"] == "gravimetric mixing"  # from the text, added
 

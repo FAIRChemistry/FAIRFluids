@@ -63,6 +63,7 @@ from fairfluids.core.lib import (
     UncertaintyType,
     UnitDefinition,
 )
+from fairfluids.core.lib import Sample as PhysicalSample
 from fairfluids.core.precision import rounding_budget
 from fairfluids.core.version import SCHEMA_VERSION
 
@@ -973,6 +974,7 @@ def build_document(
 
     molar_masses = _molar_masses(spec)
     series_list: list[Series] = []
+    samples: list[PhysicalSample] = []
     for gi, (key, chunk) in enumerate(groups, start=1):
         first = chunk.iloc[0]
         conditions = list(const_conditions)
@@ -1018,13 +1020,20 @@ def build_document(
 
         if not datapoints:
             continue
+        # A series' rows are one prepared sample (the grouping says so); what
+        # the table states about its preparation goes on that Sample.
+        preparation = _preparation_for(chunk, spec.preparation_columns)
+        sample_id = None
+        if preparation is not None:
+            sample_id = f"series_{gi}_sample"
+            samples.append(PhysicalSample(sampleID=sample_id, preparation=preparation))
         series_list.append(
             Series(
                 seriesID=f"series_{gi}",
                 description=_series_label(group_cols, key),
+                sampleID=sample_id,
                 condition=conditions,
                 datapoint=datapoints,
-                preparation=_preparation_for(chunk, spec.preparation_columns),
             )
         )
 
@@ -1065,6 +1074,7 @@ def build_document(
             curation=_curation(source_path),
             compound=compounds,
             system=systems,
+            sample=samples,
             stateSpace=[state_space],
             method=[method] if method else [],
             dataset=datasets,

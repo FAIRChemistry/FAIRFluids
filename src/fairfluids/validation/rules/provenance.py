@@ -160,3 +160,37 @@ def mth001_method_parameter_collision(doc: dict, idx: Indexes, cfg: Config) -> l
                                "datasetID": ds.get("datasetID")})
                     )
     return issues
+
+
+_PERCENT_FIELDS = (
+    "purity",
+    "waterMassPercent",
+    "waterMolePercent",
+    "halideMassPercent",
+    "halideMolePercent",
+)
+
+
+@rule("SMP001", level=6, severity=Severity.ERROR)
+def smp001_purification_percentages(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """Purification-step values are percentages: ``purity`` in (0, 100], the
+    water and halide contents in [0, 100] (v3.4, ChemicalLot)."""
+    sev = cfg.severity_for("SMP001", Severity.ERROR)
+    issues: list[Issue] = []
+    for ci, comp in enumerate(doc.get("compound", []) or []):
+        for li, lot in enumerate(comp.get("lot", []) or []):
+            for si, step in enumerate(lot.get("step", []) or []):
+                for name in _PERCENT_FIELDS:
+                    value = step.get(name)
+                    if value is None:
+                        continue
+                    low_ok = value > 0 if name == "purity" else value >= 0
+                    if not (low_ok and value <= 100):
+                        bound = "(0, 100]" if name == "purity" else "[0, 100]"
+                        issues.append(Issue(
+                            "SMP001", sev,
+                            json_pointer("compound", ci, "lot", li, "step", si, name),
+                            f"{name} = {value} is outside {bound} percent",
+                            {"field": name, "value": value},
+                        ))
+    return issues

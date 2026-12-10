@@ -124,6 +124,31 @@ class RawDataset(BaseModel):
     solvent_refs: List[int] = Field(default_factory=list)
 
 
+class RawPurityStep(BaseModel):
+    """One ``Sample/purity`` stage. Values in percent, as printed."""
+
+    step: Optional[int] = None
+    purif_methods: List[str] = Field(default_factory=list)  # ePurifMethod + sPurifMethod
+    purity_mol: Optional[float] = None
+    purity_mass: Optional[float] = None
+    purity_vol: Optional[float] = None
+    unknown_percent: Optional[float] = None
+    water_mass_percent: Optional[float] = None
+    water_mol_percent: Optional[float] = None
+    halide_mass_percent: Optional[float] = None
+    halide_mol_percent: Optional[float] = None
+    anal_methods: List[str] = Field(default_factory=list)  # eAnalMeth + sAnalMeth
+
+
+class RawSample(BaseModel):
+    """One ``Compound/Sample``: a lot of the compound and its purification."""
+
+    sample_num: int
+    source: Optional[str] = None  # eSource
+    status: Optional[str] = None  # eStatus
+    steps: List[RawPurityStep] = Field(default_factory=list)
+
+
 class RawCompound(BaseModel):
     org_num: int
     common_name: Optional[str] = None
@@ -132,6 +157,7 @@ class RawCompound(BaseModel):
     standard_inchi_key: Optional[str] = None
     formula: Optional[str] = None
     cas_number: Optional[str] = None
+    samples: List[RawSample] = Field(default_factory=list)
 
 
 class RawCitation(BaseModel):
@@ -260,9 +286,48 @@ def _parse_compounds(root: ET.Element) -> List[RawCompound]:
                 standard_inchi_key=_text(comp_el.find(_t("sStandardInChIKey"))),
                 formula=_text(comp_el.find(_t("sFormulaMolec"))),
                 cas_number=_text(comp_el.find(f"{_t('RegNum')}/{_t('sCASRegNum')}")),
+                samples=_parse_samples(comp_el),
             )
         )
     return compounds
+
+
+def _parse_samples(comp_el: ET.Element) -> List[RawSample]:
+    """``Compound/Sample`` elements: lots with their purification history."""
+    samples: List[RawSample] = []
+    for s in comp_el.findall(_t("Sample")):
+        num = _int(s.find(_t("nSampleNm")))
+        if num is None:
+            continue
+        steps = [
+            RawPurityStep(
+                step=_int(p.find(_t("nStep"))),
+                purif_methods=_texts(p, "ePurifMethod") + _texts(p, "sPurifMethod"),
+                purity_mol=_float(p.find(_t("nPurityMol"))),
+                purity_mass=_float(p.find(_t("nPurityMass"))),
+                purity_vol=_float(p.find(_t("nPurityVol"))),
+                unknown_percent=_float(p.find(_t("nUnknownPerCent"))),
+                water_mass_percent=_float(p.find(_t("nWaterMassPerCent"))),
+                water_mol_percent=_float(p.find(_t("nWaterMolPerCent"))),
+                halide_mass_percent=_float(p.find(_t("nHalideMassPerCent"))),
+                halide_mol_percent=_float(p.find(_t("nHalideMolPerCent"))),
+                anal_methods=_texts(p, "eAnalMeth") + _texts(p, "sAnalMeth"),
+            )
+            for p in s.findall(_t("purity"))
+        ]
+        samples.append(
+            RawSample(
+                sample_num=num,
+                source=_text(s.find(_t("eSource"))),
+                status=_text(s.find(_t("eStatus"))),
+                steps=steps,
+            )
+        )
+    return samples
+
+
+def _texts(el: ET.Element, tag: str) -> List[str]:
+    return [txt for c in el.findall(_t(tag)) if (txt := _text(c))]
 
 
 # ---------------------------------------------------------------------------

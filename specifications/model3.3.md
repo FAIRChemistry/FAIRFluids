@@ -31,11 +31,14 @@ phase-separated (VLE / LLE / SLE) equilibrium states.
    knowledge graphs assemble input vectors by pure ID join, with no
    heuristics.
 
-3. **One sample lineage, one Series.** A `Series` groups all
-   measurements made on a single continuous physical sample: one
-   preparation and one storage history, optionally modified in situ
-   (e.g. stepwise titration in the same vessel). This is the unit of
-   provenance and the natural ML grouping. Composition coordinates are
+3. **One sample lineage, one Series per dataset.** A `Series` groups
+   the measurements of one dataset made on a single continuous physical
+   sample: one preparation and one storage history, optionally modified
+   in situ (e.g. stepwise titration in the same vessel). This is the unit
+   of provenance and the natural ML grouping. The sample itself is a
+   document-level `Sample`, referenced by `Series.sampleID`, so that
+   series in different datasets can state that they measured the same
+   batch. Composition coordinates are
    always declared as input dimensions of the state space; a series with
    fixed composition binds them through its `condition` (entry-level
    `dimensionID`), and only composition that genuinely varies in situ
@@ -121,6 +124,12 @@ describe physics.
   - Type: System[]
   - Description: Every chemical system (compositional identity) referenced
     in the document. Systems are defined once here and referenced by ID.
+- sample
+  - Type: Sample[]
+  - Description: Every physical sample (prepared batch) measured in the
+    document. Samples are defined once here and referenced by
+    `Series.sampleID`, so that several series — also in different
+    datasets — can state that they measured the same physical sample.
 - stateSpace
   - Type: StateSpace[]
   - Description: Reusable state-space definitions. A dataset references
@@ -273,6 +282,12 @@ no state and no amount — only identity and structural descriptors.
   - Description: Free-form descriptors, not interpreted by the schema.
     Useful for grouping and ML features (e.g. 'hbd', 'hba', 'ionic',
     'protic'). Vocabulary agreed per project.
+- lot
+  - Type: ChemicalLot[]
+  - Description: The physical lots of this compound used as source
+    chemicals in the document (ThermoML: Compound/Sample), each with its
+    origin and purification history. Referenced by
+    `Preparation.sourceLot`.
 
 ### System
 
@@ -569,8 +584,9 @@ table (or one coherent group of tables) in a publication.
 
 ### Series
 
-All equilibrium measurements made on **one physical sample**: one
-preparation, one storage history, one continuous composition lineage —
+All equilibrium measurements of one dataset made on **one physical
+sample** (`sampleID`): one preparation, one storage history, one
+continuous composition lineage —
 normally fixed; in-situ modification (e.g. stepwise titration) varies
 it within the same lineage. The Series is the unit of provenance and
 the natural grouping for machine learning — its `condition` values
@@ -608,10 +624,14 @@ they are one Series; if a fresh sample was prepared, that is a new Series.
     For a single-phase sample, set it here. For coexisting phases
     (VLE / LLE / SLE), leave unset and use per-DataPoint phase coupling
     via `phaseGroup`.
-- preparation
-  - Type: Preparation
-  - Description: How the sample was prepared. Optional but recommended
-    for reproducibility, especially for moisture-sensitive systems.
+- sampleID
+  - Type: Identifier
+  - Description: References the document-level Sample this series was
+    measured on. MUST resolve. Several series may reference one sample
+    (e.g. density and viscosity measured on the same batch in two
+    datasets); series measured on different preparations reference
+    different samples. Optional, but recommended whenever anything is
+    known about the sample's preparation or source chemicals.
 - sampleStorage
   - Type: SampleStorage
   - Description: How the sample was stored between preparation and
@@ -730,7 +750,7 @@ encoding for such conversions.
   - Type: WaterBasis
   - Description: Whether residual water is accounted for. NOMINAL (or
     absent): fractions as weighed; residual water is not an entry and
-    lives in the Preparation / SampleStorage / ComponentPurity water
+    lives in the Preparation / SampleStorage / PurificationStep water
     measurements. WATER_INCLUDED: analytically determined water (e.g.
     Karl Fischer) is an explicit water entry and the other fractions are
     renormalized. A weighed hydrate is expanded to anhydrous compound +
@@ -1013,6 +1033,29 @@ A typed link to a record in another data model.
   - Type: string
   - Description: Optional human-readable note.
 
+### Sample
+
+One physical sample: a batch prepared once, from defined chemical lots,
+by one procedure. Defined at document level and referenced by
+`Series.sampleID`. What happened to the sample *after* preparation —
+storage, its age and water content at the time of a measurement — is
+stated per series (`Series.sampleStorage`), because one sample can be
+measured several times.
+
+- __sampleID__
+  - Type: Identifier
+  - Description: Document-unique identifier (the batch identifier).
+- description
+  - Type: string
+  - Description: Optional free-text note on the sample.
+- preparation
+  - Type: Preparation
+  - Description: How the sample was prepared and from which lots.
+- externalReference
+  - Type: ExternalReference[]
+  - Description: Sample-level links (e.g. an NMR spectrum of the batch,
+    an XDL preparation protocol).
+
 ### Preparation
 
 How a physical sample was prepared before measurement.
@@ -1047,47 +1090,85 @@ How a physical sample was prepared before measurement.
   - Type: string
   - Description: Analytical checks performed (e.g. 'Karl Fischer
     titration', 'NMR purity').
-- componentPurity
-  - Type: ComponentPurity[]
-  - Description: Structured purity of each source chemical used to
-    prepare the sample. One entry per compound; a compound appears at
-    most once.
+- sourceLot
+  - Type: Identifier[]
+  - Description: The lotIDs of the chemical lots (`Compound.lot`) mixed to
+    prepare the sample. Each MUST resolve; a compound contributes at most
+    one lot.
 - externalReference
   - Type: ExternalReference[]
   - Description: Link to a detailed external protocol.
 
-### ComponentPurity
+### ChemicalLot
 
-Purity of one source chemical as used for sample preparation. Maps
-losslessly from ThermoML Sample/Purity.
+One physical lot of a source chemical (ThermoML: Compound/Sample): where
+it came from and how it was purified before use. Defined under its
+Compound and referenced by `Preparation.sourceLot`. A lot describes the
+chemical *as supplied and treated*; the prepared mixture is the Sample.
 
-- compoundID
+- __lotID__
   - Type: Identifier
-  - Description: References the Compound. MUST resolve.
-- value
-  - Type: float
-  - Description: Purity value in percent. MUST be in (0, 100].
-- basis
-  - Type: CompositionType
-  - Description: Basis of the purity value (mole / mass / volume),
-    expressed in percent.
-- waterContent
-  - Type: float
-  - Description: Water content of the source chemical.
-- waterContentUnit
-  - Type: UnitDefinition
-  - Description: Unit of `waterContent`.
-- analysisMethod
-  - Type: string
-  - Description: Analytical method (e.g. 'GC', 'Karl Fischer titration').
-- purificationMethod
-  - Type: string
-  - Description: Treatment before use (e.g. 'used as received',
-    'vacuum dried 48 h at 333 K').
+  - Description: Document-unique identifier of the lot.
+- source
+  - Type: LotSource
+  - Description: Origin of the material (commercial, synthesized, …).
 - supplier
   - Type: string
-  - Description: Source, supplier, and grade (e.g. 'Sigma-Aldrich',
-    at least 99 %).
+  - Description: Supplier and grade as stated (e.g. 'Sigma-Aldrich,
+    ≥ 99 %').
+- status
+  - Type: LotStatus
+  - Description: Set when the source says why no lot is described (not
+    described, no sample used, described in a previous paper).
+- step
+  - Type: PurificationStep[]
+  - Description: The purification history in order, from the material as
+    received to the material as used. The last step that states a purity
+    is the purity as used.
+- externalReference
+  - Type: ExternalReference[]
+  - Description: Links to a certificate of analysis or to an executable
+    purification protocol (type XDL).
+
+### PurificationStep
+
+One stage of a lot's purification history (ThermoML: Sample/purity).
+Each value is in percent of the stated basis.
+
+- __step__
+  - Type: integer
+  - Description: Ordinal of the stage, starting at 1 (as received).
+- purificationMethod
+  - Type: string[]
+  - Description: Treatments applied in this stage, by name (ThermoML
+    ePurifMethod term such as 'Fractional distillation', or free text such as
+    'vacuum dried 48 h at 333 K').
+- purity
+  - Type: float
+  - Description: Purity after this stage, in percent. MUST be in
+    (0, 100].
+- purityBasis
+  - Type: CompositionType
+  - Description: Basis of `purity` (mole / mass / volume fraction).
+    Absent when the source gives the purity in percent without a basis
+    (ThermoML nUnknownPerCent).
+- waterMassPercent
+  - Type: float
+  - Description: Water content, in mass percent.
+- waterMolePercent
+  - Type: float
+  - Description: Water content, in mole percent.
+- halideMassPercent
+  - Type: float
+  - Description: Halide content, in mass percent.
+- halideMolePercent
+  - Type: float
+  - Description: Halide content, in mole percent.
+- analysisMethod
+  - Type: string[]
+  - Description: Methods used to determine the values of this stage
+    (ThermoML ePurityAnalMethod term such as 'Gas chromatography', or
+    free text).
 
 ### SampleStorage
 
@@ -1514,6 +1595,31 @@ DISPERSED_PHASE = dispersed_phase
 UNSPECIFIED = unspecified
 ```
 
+### LotSource
+
+Origin of a chemical lot (ThermoML eSampleSource).
+
+```python
+COMMERCIAL = commercial
+SYNTHESIZED_BY_AUTHORS = synthesized_by_authors
+SYNTHESIZED_BY_OTHERS = synthesized_by_others
+REFERENCE_MATERIAL = reference_material
+NATURAL_PRODUCT = natural_product
+NOT_STATED = not_stated
+NO_SAMPLE = no_sample
+```
+
+### LotStatus
+
+Why a source does not describe a lot (ThermoML eSampleStatus).
+
+```python
+NOT_DESCRIBED = not_described
+NO_SAMPLE = no_sample
+PREVIOUS_PAPER = previous_paper
+UNKNOWN = unknown
+```
+
 ### Phase
 
 Macroscopic sample state, aligned with IUPAC physical-state nomenclature
@@ -1622,6 +1728,7 @@ RHEA = rhea
 UNIPROT = uniprot
 CHEBI = chebi
 PUBCHEM = pubchem
+XDL = xdl
 DOI = doi
 URL = url
 OTHER = other
@@ -1903,6 +2010,30 @@ SHEAR_RATE = shear_rate
 ```
 
 # 10. Changelog
+
+## v3.3.2 → v3.4
+
+**The physical sample is its own entity.** Until v3.3 a `Series` was the
+sample: it carried `preparation` inline. A batch measured in two datasets
+(density and viscosity) therefore appeared as two unrelated
+preparations. v3.4 adds a document-level `Sample` (`sampleID`,
+`preparation`, `externalReference`), referenced by `Series.sampleID`.
+`Series.preparation` is removed; what happens to a sample after
+preparation stays per series (`sampleStorage`).
+
+**Purity belongs to the chemical lot, not to the mixture.** ThermoML
+states purity per lot of a source chemical (Compound/Sample), as an
+ordered purification history; 49 % of the lots in the 11 921-file
+reference corpus have two or more stages. `ComponentPurity` (one flat
+record, copied into every preparation) is replaced by
+`Compound.lot: ChemicalLot[]` with `PurificationStep[]`, and
+`Preparation.sourceLot` references the lots a sample was mixed from. New
+enums `LotSource` and `LotStatus`; `ReferenceType` gains `XDL` for
+executable preparation and purification protocols.
+
+**Breaking, without migration.** Documents are re-ingested from their
+source. A reader refuses a document whose series still carry
+`preparation`, instead of silently dropping it.
 
 ## v3.3.1 → v3.3.2
 

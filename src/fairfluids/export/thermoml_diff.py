@@ -319,8 +319,17 @@ def _sample_content(smp: ET.Element) -> list[tuple[str, str]]:
 
 
 def _sample_key(smp: ET.Element) -> str:
-    """A sample as what it is (source, purity …), whatever its number."""
-    return "; ".join(f"{p.rsplit('/', 1)[-1]}={t}" for p, t in sorted(_sample_content(smp)))
+    """A sample as what it is (source, purity …), whatever its number.
+
+    Digit counts are left out: they are facts of their own (kind ``sample``),
+    and counting a lost digit count again as a changed sample reference would
+    book one loss twice.
+    """
+    return "; ".join(
+        f"{p.rsplit('/', 1)[-1]}={t}"
+        for p, t in sorted(_sample_content(smp))
+        if not p.endswith("Digits")
+    )
 
 
 def read(source: Union[str, Path, bytes]) -> dict[str, Any]:

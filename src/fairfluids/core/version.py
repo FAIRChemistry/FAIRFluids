@@ -12,6 +12,13 @@ migration, rather than half-reading them.
 Documents with no ``version`` at all are accepted: the schema deliberately
 keeps document metadata optional so incrementally built documents (authoring
 UI, PDF extraction) stay serializable mid-construction.
+
+v3.4 moved the sample out of the series (``Series.preparation`` became the
+document-level ``Sample`` referenced by ``Series.sampleID``). A v3.3 document
+without inline preparations reads unchanged, so the version floor stays at
+3.3; one that still carries ``Series.preparation`` is refused, because a
+reader would otherwise drop the preparation without a word. There is no
+migration for this step: such documents are re-ingested from their source.
 """
 
 from __future__ import annotations
@@ -19,7 +26,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 #: The schema version this package implements.
-SCHEMA_VERSION = "3.3"
+SCHEMA_VERSION = "3.4"
 
 #: Oldest document version that can be read without migration.
 MINIMUM_SUPPORTED_VERSION = (3, 3)
@@ -48,16 +55,33 @@ def parse_version(value: Any) -> Optional[tuple[int, ...]]:
 
 
 def check_document_version(doc: Any, *, source: str = "document") -> None:
-    """Raise :class:`UnsupportedDocumentVersion` for a pre-v3.3 document.
+    """Raise :class:`UnsupportedDocumentVersion` for a document this package
+    cannot read without losing content: pre-v3.3, or a series that still
+    carries the inline ``preparation`` removed in v3.4.
 
     A missing or unparsable version is accepted (see the module docstring).
     """
+    if isinstance(doc, dict) and _has_inline_preparation(doc):
+        raise UnsupportedDocumentVersion(
+            f"{source} carries Series.preparation, which v3.4 moved to the "
+            "document-level Sample (Series.sampleID). Re-ingest the source "
+            "(ThermoML/PDF/table) with this version of fairfluids."
+        )
     version = doc.get("version") if isinstance(doc, dict) else getattr(doc, "version", None)
     parsed = parse_version(version)
     if parsed is None:
         return
     if parsed < MINIMUM_SUPPORTED_VERSION:
+        floor = ".".join(str(n) for n in MINIMUM_SUPPORTED_VERSION)
         raise UnsupportedDocumentVersion(
             f"{source} declares schema version {version!r}, but this package "
-            f"reads v{SCHEMA_VERSION} and later. {MIGRATION_HINT}"
+            f"reads v{floor} and later. {MIGRATION_HINT}"
         )
+
+
+def _has_inline_preparation(doc: dict) -> bool:
+    for ds in doc.get("dataset") or []:
+        for series in (ds.get("series") if isinstance(ds, dict) else None) or []:
+            if isinstance(series, dict) and series.get("preparation") is not None:
+                return True
+    return False

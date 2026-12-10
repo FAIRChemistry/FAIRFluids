@@ -13,6 +13,7 @@ document.
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date
 from pathlib import Path
 from typing import Any, Optional
@@ -22,6 +23,8 @@ from fairfluids.core.identity import canonical_ids
 from fairfluids.ingest.tabular import TabularIngestError, build_document, load_spec, read_table
 
 from .workspace import Workspace
+
+logger = logging.getLogger(__name__)
 
 
 class AssemblyError(ValueError):
@@ -146,11 +149,15 @@ def _namespace_ids(doc: dict, table_id: str) -> None:
         state_space["stateSpaceID"] = f"{table_id}_{state_space['stateSpaceID']}"
     for method in doc.get("method", []) or []:
         method["methodID"] = method.get("methodID") or "method"
+    for sample in doc.get("sample", []) or []:
+        sample["sampleID"] = f"{table_id}_{sample['sampleID']}"
     for dataset in doc.get("dataset", []) or []:
         dataset["datasetID"] = f"{table_id}_{dataset['datasetID']}"
         dataset["stateSpaceID"] = f"{table_id}_{dataset['stateSpaceID']}"
         for series in dataset.get("series", []) or []:
             series["seriesID"] = f"{table_id}_{series['seriesID']}"
+            if series.get("sampleID"):
+                series["sampleID"] = f"{table_id}_{series['sampleID']}"
             for point in series.get("datapoint", []) or []:
                 point["datapointID"] = f"{table_id}_{point['datapointID']}"
 
@@ -197,32 +204,109 @@ def _apply_authors(doc: dict, citation: Optional[dict]) -> None:
 
 
 def _apply_preparation(doc: dict, workspace: Workspace, purities: list[dict]) -> None:
-    """Attach sample preparation and per-compound purity to every series.
+    """Attach sample preparation, source-chemical lots and storage.
 
-    Preparation describes the sample lineage, and the protocol stated in the
-    text is the same for every series of the paper. What a *table* says about
-    an individual sample — the temperature it was synthesised at — is more
-    specific than that, so it is kept: the shared record fills the gaps around
-    it rather than replacing it.
+    Purity is a property of the chemical as supplied, so each purity statement
+    becomes a lot under its compound (``Compound.lot``). Every series stands on
+    a sample (``Series.sampleID``) mixed from the lots of its system's
+    compounds. The preparation protocol stated in the text is the same for
+    every sample of the paper; what a *table* says about an individual sample —
+    the temperature it was synthesised at — is more specific, so it is kept:
+    the shared record fills the gaps around it rather than replacing it.
     """
     prep = _single(workspace, "preparation")
     storage = _single(workspace, "storage")
     if not (prep or purities or storage):
         return
 
+    lot_of = _attach_lots(doc, purities)
     shared = dict(prep or {})
-    if purities:
-        shared["componentPurity"] = [
-            {k: v for k, v in p.items() if v is not None} for p in purities
-        ]
-
+    samples = doc.setdefault("sample", [])
+    by_id = {s.get("sampleID"): s for s in samples}
+    members = {
+        s.get("systemID"): [c.get("compoundID") for c in s.get("component", []) or []]
+        for s in doc.get("system", []) or []
+    }
     for dataset in doc.get("dataset", []) or []:
+        lots = [lot_of[c] for c in members.get(dataset.get("systemID"), []) if c in lot_of]
         for series in dataset.get("series", []) or []:
-            if shared:
-                from_table = series.get("preparation") or {}
-                series["preparation"] = {**shared, **from_table}
+            if shared or lots:
+                sample = by_id.get(series.get("sampleID"))
+                if sample is None:
+                    sample = {"sampleID": f"{series['seriesID']}_sample"}
+                    samples.append(sample)
+                    by_id[sample["sampleID"]] = sample
+                    series["sampleID"] = sample["sampleID"]
+                preparation = {**shared, **(sample.get("preparation") or {})}
+                if lots:
+                    preparation["sourceLot"] = lots
+                sample["preparation"] = preparation
             if storage:
                 series["sampleStorage"] = storage
+
+
+def _attach_lots(doc: dict, purities: list[dict]) -> dict[str, str]:
+    """Each purity statement as a lot under its compound; compoundID -> lotID.
+
+    A statement about a compound the document does not hold is left out — a
+    lot needs its compound — and logged.
+    """
+    compounds = {c.get("compoundID"): c for c in doc.get("compound", []) or []}
+    lot_of: dict[str, str] = {}
+    for p in purities:
+        cid = p.get("compoundID")
+        compound = compounds.get(cid)
+        if compound is None:
+            logger.warning("purity statement for unknown compound %r left out", cid)
+            continue
+        lots = compound.setdefault("lot", [])
+        lot: dict = {"lotID": f"{cid}_lot_{len(lots) + 1}"}
+        if p.get("supplier"):
+            lot["supplier"] = p["supplier"]
+        step = _purification_step(p)
+        if step:
+            lot["step"] = [step]
+        lots.append(lot)
+        lot_of.setdefault(cid, lot["lotID"])
+    return lot_of
+
+
+#: Water-content units a Materials section uses, as (field, factor to percent).
+_WATER_UNITS = {
+    "%": ("waterMassPercent", 1.0),
+    "wt%": ("waterMassPercent", 1.0),
+    "wt %": ("waterMassPercent", 1.0),
+    "mass%": ("waterMassPercent", 1.0),
+    "mass %": ("waterMassPercent", 1.0),
+    "% (w/w)": ("waterMassPercent", 1.0),
+    "ppm": ("waterMassPercent", 1e-4),  # Karl Fischer ppm are by mass
+    "mol%": ("waterMolePercent", 1.0),
+    "mol %": ("waterMolePercent", 1.0),
+    "mass_fraction": ("waterMassPercent", 100.0),
+    "mole_fraction": ("waterMolePercent", 100.0),
+}
+
+
+def _purification_step(p: dict) -> dict:
+    """One purification step from a purity statement (the chemical as used)."""
+    step: dict = {"step": 1}
+    if p.get("value") is not None:
+        step["purity"] = p["value"]
+        if p.get("basis"):
+            step["purityBasis"] = p["basis"]
+    if p.get("purificationMethod"):
+        step["purificationMethod"] = [p["purificationMethod"]]
+    if p.get("analysisMethod"):
+        step["analysisMethod"] = [p["analysisMethod"]]
+    if p.get("waterContent") is not None:
+        unit = (p.get("waterContentUnit") or "").strip().lower()
+        target = _WATER_UNITS.get(unit)
+        if target is None:
+            logger.warning("water content unit %r not understood; left out", unit)
+        else:
+            field_name, factor = target
+            step[field_name] = p["waterContent"] * factor
+    return step if len(step) > 1 else {}
 
 
 def _curation(workspace: Workspace) -> dict:

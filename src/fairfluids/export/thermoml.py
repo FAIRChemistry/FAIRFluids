@@ -313,6 +313,21 @@ _CONSUMED = (
     "compound.casNumber",
     "compound.molecularFormula",
     "compound.charge",
+    "compound.lot.lotID",
+    "compound.lot.source",
+    "compound.lot.status",
+    "compound.lot.step.step",
+    "compound.lot.step.purificationMethod",
+    "compound.lot.step.purity",
+    "compound.lot.step.purityBasis",
+    "compound.lot.step.waterMassPercent",
+    "compound.lot.step.waterMolePercent",
+    "compound.lot.step.halideMassPercent",
+    "compound.lot.step.halideMolePercent",
+    "compound.lot.step.analysisMethod",
+    "sample.sampleID",
+    "sample.preparation.sourceLot",
+    "dataset.series.sampleID",
     "system.systemID",
     "system.name",
     "system.component.compoundID",
@@ -457,6 +472,13 @@ class _Exporter:
         self.systems = {s["systemID"]: s for s in doc.get("system") or []}
         self.spaces = {s["stateSpaceID"]: s for s in doc.get("stateSpace") or []}
         self.methods = {m["methodID"]: m for m in doc.get("method") or []}
+        # lotID -> (compoundID, nSampleNm): a lot's number is its position
+        # under its compound, so the numbering is the document's own.
+        self.lots: dict[str, tuple[str, int]] = {}
+        for c in doc.get("compound") or []:
+            for n, lot in enumerate(c.get("lot") or [], 1):
+                self.lots[lot["lotID"]] = (c["compoundID"], n)
+        self.samples = {s["sampleID"]: s for s in doc.get("sample") or []}
 
     # -- top level ----------------------------------------------------------
 
@@ -538,6 +560,86 @@ class _Exporter:
             _sub(el, "sSmiles", c["smiles"])
         if c.get("charge") is not None:
             _sub(_sub(el, "ion"), "nCharge", int(c["charge"]))
+        for n, lot in enumerate(c.get("lot") or [], 1):
+            self._lot(el, lot, n)
+
+    def _lot(self, compound_el: ET.Element, lot: dict, number: int) -> None:
+        """``ChemicalLot`` -> ``Compound/Sample`` with its purity stages."""
+        from fairfluids.ingest.thermoml import vocab
+
+        el = _sub(compound_el, "Sample")
+        _sub(el, "nSampleNm", number)
+        source = _clean_q(lot.get("source"))
+        if source:
+            out = {v.value: k for k, v in vocab.SAMPLE_SOURCE.items()}.get(source)
+            if out in names.SAMPLE_SOURCES:
+                _sub(el, "eSource", out)
+            else:
+                self.report.skipped[("compound.lot.source", f"no_thermoml_source:{source}")] += 1
+        status = _clean_q(lot.get("status"))
+        if status:
+            out = {v.value: k for k, v in vocab.SAMPLE_STATUS.items()}.get(status)
+            if out in names.SAMPLE_STATUSES:
+                _sub(el, "eStatus", out)
+            else:
+                self.report.skipped[("compound.lot.status", f"no_thermoml_status:{status}")] += 1
+        for i, step in enumerate(lot.get("step") or [], 1):
+            self._purity(el, step, i)
+
+    def _purity(self, sample_el: ET.Element, step: dict, index: int) -> None:
+        pur = _sub(sample_el, "purity")
+        _sub(pur, "nStep", step.get("step") if step.get("step") is not None else index)
+        methods = step.get("purificationMethod") or []
+        for m in methods:
+            if m in names.PURIF_METHODS:
+                _sub(pur, "ePurifMethod", m)
+        for m in methods:
+            if m not in names.PURIF_METHODS:
+                _sub(pur, "sPurifMethod", m)
+        tag = {
+            "mole_fraction": "nPurityMol",
+            "mass_fraction": "nPurityMass",
+            "volume_fraction": "nPurityVol",
+        }
+        values: dict[str, Any] = {}
+        if step.get("purity") is not None:
+            basis = _clean_q(step.get("purityBasis"))
+            values[tag.get(basis, "nUnknownPerCent") if basis else "nUnknownPerCent"] = step["purity"]
+            if basis and basis not in tag:
+                self.report.skipped[("compound.lot.step.purityBasis", f"no_thermoml_basis:{basis}")] += 1
+        values["nWaterMassPerCent"] = step.get("waterMassPercent")
+        values["nWaterMolPerCent"] = step.get("waterMolePercent")
+        values["nHalideMolPerCent"] = step.get("halideMolePercent")
+        values["nHalideMassPerCent"] = step.get("halideMassPercent")
+        for xml_tag in (
+            "nPurityMol", "nPurityMass", "nPurityVol", "nUnknownPerCent",
+            "nWaterMassPerCent", "nWaterMolPerCent", "nHalideMolPerCent", "nHalideMassPerCent",
+        ):
+            value = values.get(xml_tag)
+            if value is None:
+                continue
+            text, digits = format_number(float(value))
+            _sub(pur, xml_tag, text)
+            _sub(pur, f"{xml_tag}Digits", digits)
+        anal = step.get("analysisMethod") or []
+        for m in anal:
+            if m in names.PURITY_ANAL_METHODS:
+                _sub(pur, "eAnalMeth", m)
+        for m in anal:
+            if m not in names.PURITY_ANAL_METHODS:
+                _sub(pur, "sAnalMeth", m)
+
+    def _component_lots(self, ds: dict, compound_id: str) -> list[int]:
+        """The ``nSampleNm`` values the dataset's series used for one compound,
+        in first-use order, from ``Series.sampleID`` -> ``Preparation.sourceLot``."""
+        numbers: list[int] = []
+        for s in ds.get("series") or []:
+            sample = self.samples.get(s.get("sampleID")) or {}
+            for lot_id in (sample.get("preparation") or {}).get("sourceLot") or []:
+                cid, n = self.lots.get(lot_id, (None, None))
+                if cid == compound_id and n not in numbers:
+                    numbers.append(n)
+        return numbers
 
     # -- datasets -----------------------------------------------------------
 
@@ -551,11 +653,12 @@ class _Exporter:
 
     def _dataset(self, root: ET.Element, ds: dict, number: int) -> bool:
         system = self.systems.get(ds.get("systemID"), {})
-        comps = [
-            self.org[c["compoundID"]]
+        comp_ids = [
+            c["compoundID"]
             for c in system.get("component") or []
             if c.get("compoundID") in self.org
         ]
+        comps = [self.org[cid] for cid in comp_ids]
         space = self.spaces.get(ds.get("stateSpaceID"), {})
         series = ds.get("series") or []
         if not comps:
@@ -627,8 +730,16 @@ class _Exporter:
 
         pom = _sub(root, "PureOrMixtureData")
         _sub(pom, "nPureOrMixtureDataNumber", number)
-        for org in comps:
-            _reg(_sub(pom, "Component"), org)
+        for cid in comp_ids:
+            comp_el = _sub(pom, "Component")
+            _reg(comp_el, self.org[cid])
+            lots = self._component_lots(ds, cid)
+            if lots:
+                # ThermoML names one lot per component and dataset; series that
+                # used different lots of one compound cannot all be stated.
+                _sub(comp_el, "nSampleNm", lots[0])
+                if len(lots) > 1:
+                    self.report.skipped[("dataset.component", "series_use_different_lots")] += 1
         purpose = (ds.get("name") or "").strip()
         match = [p for p in names.EXP_PURPOSES if p.lower() == purpose.lower()]
         if match:

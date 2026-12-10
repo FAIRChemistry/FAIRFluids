@@ -18,7 +18,15 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
-from fairfluids.core.lib import LitType, MethodType, Phase, QuantityKind, UnitDefinition
+from fairfluids.core.lib import (
+    LitType,
+    LotSource,
+    LotStatus,
+    MethodType,
+    Phase,
+    QuantityKind,
+    UnitDefinition,
+)
 from fairfluids.core.quantity_rules import requires_applies_to as _requires_applies_to
 from fairfluids.core.units import si_unit
 
@@ -605,3 +613,27 @@ def lit_type_for(raw: Optional[str]) -> Optional[LitType]:
     if not raw:
         return None
     return _LIT_TYPE_MAP.get(raw.strip().lower())
+
+
+# ---------------------------------------------------------------------------
+# Chemical lots (Compound/Sample): eSource and eStatus
+# ---------------------------------------------------------------------------
+
+#: ThermoML eSampleSource -> LotSource. Bijective, so the exporter inverts it.
+SAMPLE_SOURCE: dict[str, LotSource] = {
+    "Commercial source": LotSource.COMMERCIAL,
+    "Synthesized by the authors": LotSource.SYNTHESIZED_BY_AUTHORS,
+    "Synthesized by others": LotSource.SYNTHESIZED_BY_OTHERS,
+    "Standard Reference Material (SRM)": LotSource.REFERENCE_MATERIAL,
+    "Isolated from a natural product": LotSource.NATURAL_PRODUCT,
+    "Not stated in the document": LotSource.NOT_STATED,
+    "No sample used": LotSource.NO_SAMPLE,
+}
+
+#: ThermoML eSampleStatus -> LotStatus. Bijective.
+SAMPLE_STATUS: dict[str, LotStatus] = {
+    "notDescribed": LotStatus.NOT_DESCRIBED,
+    "noSample": LotStatus.NO_SAMPLE,
+    "previousPaper": LotStatus.PREVIOUS_PAPER,
+    "unknown": LotStatus.UNKNOWN,
+}

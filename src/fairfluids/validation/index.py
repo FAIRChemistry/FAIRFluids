@@ -87,6 +87,9 @@ class Indexes:
     methods: dict[str, dict] = field(default_factory=dict)
     datasets: dict[str, dict] = field(default_factory=dict)
     derivations: dict[str, dict] = field(default_factory=dict)
+    samples: dict[str, dict] = field(default_factory=dict)
+    # lotID -> (compoundID of the compound the lot is listed under, lot)
+    lots: dict[str, tuple[str, dict]] = field(default_factory=dict)
 
     # Derived containment.
     system_components: dict[str, set[str]] = field(default_factory=dict)
@@ -130,6 +133,12 @@ class Indexes:
 
     def derivation(self, did: Optional[str]) -> Optional[dict]:
         return self.derivations.get(did) if did is not None else None
+
+    def sample(self, sid: Optional[str]) -> Optional[dict]:
+        return self.samples.get(sid) if sid is not None else None
+
+    def lot(self, lid: Optional[str]) -> Optional[tuple[str, dict]]:
+        return self.lots.get(lid) if lid is not None else None
 
     def dimension(self, ssid: Optional[str], dimid: Optional[str]) -> Optional[dict]:
         return self.dimensions.get(ssid, {}).get(dimid) if ssid and dimid else None
@@ -194,6 +203,7 @@ class Indexes:
             "method": self.methods,
             "dataset": self.datasets,
             "derivation": self.derivations,
+            "sample": self.samples,
         }
         for key, id_key in _TOP_LEVEL_SCOPES.items():
             seen: dict[str, list[str]] = {}
@@ -201,6 +211,17 @@ class Indexes:
             for i, obj in enumerate(doc.get(key, []) or []):
                 self._register(table, seen, obj, id_key, json_pointer(key, i))
             self._collect_dupes(key, seen, self.duplicates)
+
+        # Chemical lots live under their compound but are document-unique.
+        seen_lots: dict[str, list[str]] = {}
+        for ci, comp in enumerate(doc.get("compound", []) or []):
+            for li, lot in enumerate(comp.get("lot", []) or []):
+                lid = lot.get("lotID")
+                if lid is None:
+                    continue
+                seen_lots.setdefault(lid, []).append(json_pointer("compound", ci, "lot", li))
+                self.lots.setdefault(lid, (comp.get("compoundID"), lot))
+        self._collect_dupes("lot", seen_lots, self.duplicates)
 
         # System -> component compoundIDs.
         for sid, sys in self.systems.items():

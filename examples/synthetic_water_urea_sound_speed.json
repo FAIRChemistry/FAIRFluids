@@ -1,6 +1,6 @@
 {
   "documentID": "10.0000/fairfluids-example-sound-speed",
-  "version": "3.3",
+  "version": "3.4",
   "citation": {
     "doi": "10.0000/fairfluids-example-sound-speed",
     "title": "Synthetic example data (not measured) - FAIRFluids",
@@ -12,11 +12,11 @@
     ],
     "@context": {
       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-      "qudt": "http://qudt.org/schema/qudt/",
       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "unit": "http://qudt.org/vocab/unit/",
       "prov": "http://www.w3.org/ns/prov#",
       "schema": "https://schema.org/",
-      "unit": "http://qudt.org/vocab/unit/",
       "doi": "schema:identifier",
       "title": "schema:name"
     }
@@ -33,11 +33,11 @@
     ],
     "@context": {
       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-      "qudt": "http://qudt.org/schema/qudt/",
       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "unit": "http://qudt.org/vocab/unit/",
       "prov": "http://www.w3.org/ns/prov#",
-      "schema": "https://schema.org/",
-      "unit": "http://qudt.org/vocab/unit/"
+      "schema": "https://schema.org/"
     }
   },
   "compound": [
@@ -47,17 +47,18 @@
       "molecularFormula": "H2O",
       "molecularWeight": 18.015,
       "tag": [],
+      "lot": [],
       "@id": "fairfluids:Compound/water",
       "@type": [
         "fairfluids:Compound"
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "compoundID": {
           "@type": "@id"
         }
@@ -69,17 +70,18 @@
       "molecularFormula": "CH4N2O",
       "molecularWeight": 60.056,
       "tag": [],
+      "lot": [],
       "@id": "fairfluids:Compound/urea",
       "@type": [
         "fairfluids:Compound"
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "compoundID": {
           "@type": "@id"
         }
@@ -99,11 +101,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
               "@type": "@id"
             }
@@ -116,11 +118,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "systemID": {
           "@type": "@id"
         }
@@ -138,11 +140,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
               "@type": "@id"
             }
@@ -156,11 +158,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "compoundID": {
               "@type": "@id"
             }
@@ -173,17 +175,18 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "systemID": {
           "@type": "@id"
         }
       }
     }
   ],
+  "sample": [],
   "stateSpace": [
     {
       "stateSpaceID": "statespace_1",
@@ -202,11 +205,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -218,11 +221,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -254,11 +257,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -270,11 +273,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -308,11 +311,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -325,11 +328,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -355,11 +358,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "stateSpaceID": {
           "@type": "@id"
         }
@@ -382,11 +385,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -398,11 +401,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -434,11 +437,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -450,11 +453,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -485,11 +488,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -502,11 +505,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -537,11 +540,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -554,11 +557,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -592,11 +595,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -609,11 +612,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -639,11 +642,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "stateSpaceID": {
           "@type": "@id"
         }
@@ -666,11 +669,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -682,11 +685,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -718,11 +721,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -734,11 +737,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -769,11 +772,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -786,11 +789,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -821,11 +824,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -838,11 +841,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -876,11 +879,11 @@
             ],
             "@context": {
               "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-              "qudt": "http://qudt.org/schema/qudt/",
               "quantitykind": "http://qudt.org/vocab/quantitykind/",
+              "qudt": "http://qudt.org/schema/qudt/",
+              "unit": "http://qudt.org/vocab/unit/",
               "prov": "http://www.w3.org/ns/prov#",
               "schema": "https://schema.org/",
-              "unit": "http://qudt.org/vocab/unit/",
               "ucumCode": "qudt:ucumCode"
             }
           },
@@ -893,11 +896,11 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "dimensionID": {
               "@type": "@id"
             },
@@ -923,11 +926,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "stateSpaceID": {
           "@type": "@id"
         }
@@ -937,7 +940,7 @@
   "method": [
     {
       "methodID": "method_1",
-      "type": "literature",
+      "type": "experimental",
       "name": "Test",
       "parameter": [],
       "@id": "fairfluids:Method/method_1",
@@ -946,11 +949,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "methodID": {
           "@type": "@id"
         }
@@ -984,11 +987,11 @@
                 ],
                 "@context": {
                   "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                  "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
                   "prov": "http://www.w3.org/ns/prov#",
                   "schema": "https://schema.org/",
-                  "unit": "http://qudt.org/vocab/unit/",
                   "ucumCode": "qudt:ucumCode"
                 }
               },
@@ -998,11 +1001,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "conditionID": {
                   "@type": "@id"
                 },
@@ -1030,11 +1033,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1054,11 +1057,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1074,11 +1077,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1102,11 +1105,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1126,11 +1129,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1146,11 +1149,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1174,11 +1177,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1198,11 +1201,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1218,11 +1221,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1246,11 +1249,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1270,11 +1273,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1290,11 +1293,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1318,11 +1321,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1342,11 +1345,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1362,11 +1365,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1390,11 +1393,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1414,11 +1417,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1434,11 +1437,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1462,11 +1465,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1486,11 +1489,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1506,11 +1509,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1534,11 +1537,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1558,11 +1561,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1578,11 +1581,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1606,11 +1609,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1630,11 +1633,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1650,11 +1653,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1673,12 +1676,15 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "seriesID": {
+              "@type": "@id"
+            },
+            "sampleID": {
               "@type": "@id"
             }
           }
@@ -1692,11 +1698,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "datasetID": {
           "@type": "@id"
         },
@@ -1736,11 +1742,11 @@
                 ],
                 "@context": {
                   "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                  "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
                   "prov": "http://www.w3.org/ns/prov#",
                   "schema": "https://schema.org/",
-                  "unit": "http://qudt.org/vocab/unit/",
                   "ucumCode": "qudt:ucumCode"
                 }
               },
@@ -1750,11 +1756,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "conditionID": {
                   "@type": "@id"
                 },
@@ -1782,11 +1788,11 @@
                     ],
                     "@context": {
                       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                      "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
                       "prov": "http://www.w3.org/ns/prov#",
                       "schema": "https://schema.org/",
-                      "unit": "http://qudt.org/vocab/unit/",
                       "compoundID": {
                         "@type": "@id"
                       },
@@ -1811,11 +1817,11 @@
                       ],
                       "@context": {
                         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                        "qudt": "http://qudt.org/schema/qudt/",
                         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
                         "prov": "http://www.w3.org/ns/prov#",
                         "schema": "https://schema.org/",
-                        "unit": "http://qudt.org/vocab/unit/",
                         "ucumCode": "qudt:ucumCode"
                       }
                     },
@@ -1825,11 +1831,11 @@
                     ],
                     "@context": {
                       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                      "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
                       "prov": "http://www.w3.org/ns/prov#",
                       "schema": "https://schema.org/",
-                      "unit": "http://qudt.org/vocab/unit/",
                       "compoundID": {
                         "@type": "@id"
                       },
@@ -1845,11 +1851,11 @@
                 ],
                 "@context": {
                   "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                  "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
                   "prov": "http://www.w3.org/ns/prov#",
                   "schema": "https://schema.org/",
-                  "unit": "http://qudt.org/vocab/unit/",
                   "compositionID": {
                     "@type": "@id"
                   }
@@ -1861,11 +1867,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "conditionID": {
                   "@type": "@id"
                 },
@@ -1893,11 +1899,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1917,11 +1923,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1937,11 +1943,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -1965,11 +1971,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -1989,11 +1995,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2009,11 +2015,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2037,11 +2043,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2061,11 +2067,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2081,11 +2087,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2109,11 +2115,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2133,11 +2139,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2153,11 +2159,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2181,11 +2187,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2205,11 +2211,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2225,11 +2231,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2253,11 +2259,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2277,11 +2283,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2297,11 +2303,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2325,11 +2331,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2349,11 +2355,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2369,11 +2375,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2397,11 +2403,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2421,11 +2427,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2441,11 +2447,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2469,11 +2475,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2493,11 +2499,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2513,11 +2519,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2536,12 +2542,15 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "seriesID": {
+              "@type": "@id"
+            },
+            "sampleID": {
               "@type": "@id"
             }
           }
@@ -2555,11 +2564,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "datasetID": {
           "@type": "@id"
         },
@@ -2599,11 +2608,11 @@
                 ],
                 "@context": {
                   "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                  "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
                   "prov": "http://www.w3.org/ns/prov#",
                   "schema": "https://schema.org/",
-                  "unit": "http://qudt.org/vocab/unit/",
                   "ucumCode": "qudt:ucumCode"
                 }
               },
@@ -2613,11 +2622,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "conditionID": {
                   "@type": "@id"
                 },
@@ -2645,11 +2654,11 @@
                     ],
                     "@context": {
                       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                      "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
                       "prov": "http://www.w3.org/ns/prov#",
                       "schema": "https://schema.org/",
-                      "unit": "http://qudt.org/vocab/unit/",
                       "compoundID": {
                         "@type": "@id"
                       },
@@ -2674,11 +2683,11 @@
                       ],
                       "@context": {
                         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                        "qudt": "http://qudt.org/schema/qudt/",
                         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                        "qudt": "http://qudt.org/schema/qudt/",
+                        "unit": "http://qudt.org/vocab/unit/",
                         "prov": "http://www.w3.org/ns/prov#",
                         "schema": "https://schema.org/",
-                        "unit": "http://qudt.org/vocab/unit/",
                         "ucumCode": "qudt:ucumCode"
                       }
                     },
@@ -2688,11 +2697,11 @@
                     ],
                     "@context": {
                       "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                      "qudt": "http://qudt.org/schema/qudt/",
                       "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                      "qudt": "http://qudt.org/schema/qudt/",
+                      "unit": "http://qudt.org/vocab/unit/",
                       "prov": "http://www.w3.org/ns/prov#",
                       "schema": "https://schema.org/",
-                      "unit": "http://qudt.org/vocab/unit/",
                       "compoundID": {
                         "@type": "@id"
                       },
@@ -2708,11 +2717,11 @@
                 ],
                 "@context": {
                   "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                  "qudt": "http://qudt.org/schema/qudt/",
                   "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                  "qudt": "http://qudt.org/schema/qudt/",
+                  "unit": "http://qudt.org/vocab/unit/",
                   "prov": "http://www.w3.org/ns/prov#",
                   "schema": "https://schema.org/",
-                  "unit": "http://qudt.org/vocab/unit/",
                   "compositionID": {
                     "@type": "@id"
                   }
@@ -2724,11 +2733,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "conditionID": {
                   "@type": "@id"
                 },
@@ -2756,11 +2765,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2780,11 +2789,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2800,11 +2809,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2828,11 +2837,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2852,11 +2861,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2872,11 +2881,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2900,11 +2909,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2924,11 +2933,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2944,11 +2953,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -2972,11 +2981,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -2996,11 +3005,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3016,11 +3025,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3044,11 +3053,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3068,11 +3077,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3088,11 +3097,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3116,11 +3125,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3140,11 +3149,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3160,11 +3169,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3188,11 +3197,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3212,11 +3221,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3232,11 +3241,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3260,11 +3269,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3284,11 +3293,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3304,11 +3313,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3332,11 +3341,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3356,11 +3365,11 @@
                   ],
                   "@context": {
                     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                    "qudt": "http://qudt.org/schema/qudt/",
                     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                    "qudt": "http://qudt.org/schema/qudt/",
+                    "unit": "http://qudt.org/vocab/unit/",
                     "prov": "http://www.w3.org/ns/prov#",
                     "schema": "https://schema.org/",
-                    "unit": "http://qudt.org/vocab/unit/",
                     "dimensionID": {
                       "@type": "@id"
                     },
@@ -3376,11 +3385,11 @@
               ],
               "@context": {
                 "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-                "qudt": "http://qudt.org/schema/qudt/",
                 "quantitykind": "http://qudt.org/vocab/quantitykind/",
+                "qudt": "http://qudt.org/schema/qudt/",
+                "unit": "http://qudt.org/vocab/unit/",
                 "prov": "http://www.w3.org/ns/prov#",
                 "schema": "https://schema.org/",
-                "unit": "http://qudt.org/vocab/unit/",
                 "datapointID": {
                   "@type": "@id"
                 },
@@ -3399,12 +3408,15 @@
           ],
           "@context": {
             "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-            "qudt": "http://qudt.org/schema/qudt/",
             "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "unit": "http://qudt.org/vocab/unit/",
             "prov": "http://www.w3.org/ns/prov#",
             "schema": "https://schema.org/",
-            "unit": "http://qudt.org/vocab/unit/",
             "seriesID": {
+              "@type": "@id"
+            },
+            "sampleID": {
               "@type": "@id"
             }
           }
@@ -3418,11 +3430,11 @@
       ],
       "@context": {
         "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-        "qudt": "http://qudt.org/schema/qudt/",
         "quantitykind": "http://qudt.org/vocab/quantitykind/",
+        "qudt": "http://qudt.org/schema/qudt/",
+        "unit": "http://qudt.org/vocab/unit/",
         "prov": "http://www.w3.org/ns/prov#",
         "schema": "https://schema.org/",
-        "unit": "http://qudt.org/vocab/unit/",
         "datasetID": {
           "@type": "@id"
         },
@@ -3445,11 +3457,11 @@
   ],
   "@context": {
     "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
-    "qudt": "http://qudt.org/schema/qudt/",
     "quantitykind": "http://qudt.org/vocab/quantitykind/",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "unit": "http://qudt.org/vocab/unit/",
     "prov": "http://www.w3.org/ns/prov#",
     "schema": "https://schema.org/",
-    "unit": "http://qudt.org/vocab/unit/",
     "documentID": {
       "@type": "@id"
     }
