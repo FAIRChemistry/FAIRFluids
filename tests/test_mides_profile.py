@@ -157,6 +157,13 @@ def test_water_added_on_purpose_must_be_weighed(doc):
     assert _codes(doc) == {"MID107"}
 
 
+def test_a_lot_shared_by_two_samples_is_reported_once(doc):
+    lots = [s["preparation"]["sourceLot"] for s in doc["sample"]]
+    assert all("chcl_lot_1" in lot for lot in lots)  # the premise
+    _lot(doc, "chcl").pop("lotNumber")
+    assert [i.code for i in check_mides(doc).issues] == ["MID103"]
+
+
 def test_composition_entries_need_their_uncertainty(doc):
     comp = next(c for c in _series(doc)["condition"] if c.get("composition"))["composition"]
     comp["entry"][0].pop("uncertainty")

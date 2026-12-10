@@ -279,6 +279,36 @@ def test_the_mides_template_has_its_sheets(tmp_path):
     assert not {"lots", "samples"} & set(openpyxl.load_workbook(plain).sheetnames)
 
 
+def test_an_untouched_mides_template_reads_back(tmp_path):
+    """Nothing the writer puts on a sheet may be read as an answer: the hint
+    beside the compounds once sat in the pubChemID column."""
+    pytest.importorskip("openpyxl")
+    from fairfluids.ingest.tabular import build_template_spec, write_template
+    from fairfluids.ingest.tabular.template import read_filled
+
+    path = write_template(build_template_spec(properties=["density"], compounds=["a", "b"],
+                                              mides=True), tmp_path / "t.xlsx")
+    _, spec = read_filled(path)
+    assert list(spec.compounds) == ["a", "b"]
+    assert all(not c.model_dump(exclude_defaults=True) for c in spec.compounds.values())
+    assert spec.samples == {}
+
+
+def test_a_template_with_the_hint_in_the_pubchem_column_still_reads(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    from fairfluids.ingest.tabular import build_template_spec, write_template
+    from fairfluids.ingest.tabular.template import COMPOUND_HINT, read_filled
+
+    path = write_template(build_template_spec(properties=["density"], compounds=["a"],
+                                              mides=True), tmp_path / "old.xlsx")
+    wb = openpyxl.load_workbook(path)
+    head = [c.value for c in wb["compounds"][1]]
+    wb["compounds"].cell(row=2, column=head.index("pubChemID") + 1, value=COMPOUND_HINT)
+    wb.save(path)
+    _, spec = read_filled(path)
+    assert spec.compounds["a"].pubChemID is None
+
+
 # --- the PDF pipeline ------------------------------------------------------------------
 
 

@@ -84,7 +84,11 @@ _SEVERITY = {"R": Severity.ERROR, "R*": Severity.ERROR, "Rec": Severity.INFO}
 
 def check_mides(document: Any) -> Report:
     """Check *document* against the FAIRFluids part of MIDES."""
-    return Report(issues=list(_Checker(as_dict(document)).run()))
+    # A lot mixed into several samples is checked with each; say it once.
+    found: dict[tuple[str, str, str], Issue] = {}
+    for issue in _Checker(as_dict(document)).run():
+        found.setdefault((issue.code, issue.path, issue.message), issue)
+    return Report(issues=list(found.values()))
 
 
 # ---------------------------------------------------------------------------

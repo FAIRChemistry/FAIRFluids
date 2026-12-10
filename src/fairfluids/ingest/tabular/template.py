@@ -58,6 +58,12 @@ MIDES_DATA_COLUMNS: dict[str, dict] = {
     "storage.waterContent [%]": {"role": "storage", "field": "waterContent", "unit": "%"},
 }
 
+#: The note beside the compounds sheet's table.
+COMPOUND_HINT = (
+    "compoundID must match the composition column headers on 'data'. "
+    "Leave the ids as generated."
+)
+
 #: Extra columns of the compounds sheet in a MIDES template.
 MIDES_COMPOUND_COLUMNS = ["role", "pubChemID"]
 
@@ -352,12 +358,10 @@ def _write_xlsx(spec: TableSpec, path: Path, *, n_rows: int) -> Path:
     for r, cid in enumerate(spec.compounds, start=2):
         ws.cell(row=r, column=1, value=cid)
     # The hint goes in a spare column, never in compoundID — a note in column A
-    # would be read back as a compound.
-    hint = ws.cell(row=2, column=len(COMPOUND_COLUMNS) + 2,
-                   value="compoundID must match the composition column headers on 'data'. "
-                         "Leave the ids as generated.")
-    hint.font = note_font
-    ws.column_dimensions[get_column_letter(len(COMPOUND_COLUMNS) + 2)].width = 60
+    # would be read back as a compound — nor in one a MIDES template adds.
+    hint_column = len(COMPOUND_COLUMNS) + len(MIDES_COMPOUND_COLUMNS) + 2
+    ws.cell(row=2, column=hint_column, value=COMPOUND_HINT).font = note_font
+    ws.column_dimensions[get_column_letter(hint_column)].width = 60
 
     # -- metadata -------------------------------------------------------
     ws = wb.create_sheet(METADATA_SHEET)
@@ -509,6 +513,9 @@ def _apply_compounds(spec: TableSpec, sheet: Optional[pd.DataFrame]) -> None:
             for k in [*COMPOUND_COLUMNS, *MIDES_COMPOUND_COLUMNS]
             if k != "compoundID" and _clean(row.get(k))
         }
+        # The first MIDES templates put the hint into the pubChemID column.
+        if props.get("pubChemID") == COMPOUND_HINT:
+            del props["pubChemID"]
         if "pubChemID" in props:
             try:
                 props["pubChemID"] = int(float(props["pubChemID"]))
