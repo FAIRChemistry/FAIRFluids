@@ -133,7 +133,7 @@ def scenario_1() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss1",
-                inputDimension=[
+                inputParameter=[
                     Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K")),
                     Dimension(
                         dimensionID="x_chcl",
@@ -148,7 +148,7 @@ def scenario_1() -> FAIRFluidsDocument:
                         appliesTo="glycerol",
                     ),
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(
                         dimensionID="n",
                         quantity=QuantityKind.REFRACTIVE_INDEX,
@@ -247,14 +247,14 @@ def scenario_2() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss2",
-                inputDimension=[
+                inputParameter=[
                     Dimension(
                         dimensionID="lam",
                         quantity=QuantityKind.WAVELENGTH,
                         unit=_u("nm"),
                     )
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(dimensionID="n", quantity=QuantityKind.REFRACTIVE_INDEX, unit=_u("1"))
                 ],
             )
@@ -295,7 +295,7 @@ def scenario_2() -> FAIRFluidsDocument:
 
 def test_s2_constructs():
     doc = _roundtrip(scenario_2())
-    dim = doc.stateSpace[0].inputDimension[0]
+    dim = doc.stateSpace[0].inputParameter[0]
     assert dim.quantity is QuantityKind.WAVELENGTH
 
 
@@ -334,7 +334,7 @@ def scenario_3() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss3",
-                inputDimension=[
+                inputParameter=[
                     Dimension(
                         dimensionID="x_w",
                         quantity=QuantityKind.MOLE_FRACTION,
@@ -343,7 +343,7 @@ def scenario_3() -> FAIRFluidsDocument:
                         molarBasis=des_basis,
                     )
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(
                         dimensionID="vexc",
                         quantity=QuantityKind.EXCESS_MOLAR_VOLUME,
@@ -386,10 +386,10 @@ def scenario_3() -> FAIRFluidsDocument:
 
 def test_s3_constructs():
     doc = _roundtrip(scenario_3())
-    out = doc.stateSpace[0].outputDimension[0]
+    out = doc.stateSpace[0].outputProperty[0]
     assert out.molarBasis.constituent[1].stoichiometricCoefficient == 2.0
     assert out.molarBasis.constituent[0].compoundID == "chcl"
-    assert doc.stateSpace[0].inputDimension[0].molarBasis is not None
+    assert doc.stateSpace[0].inputParameter[0].molarBasis is not None
 
 
 # ---------------------------------------------------------------------------
@@ -401,7 +401,7 @@ def scenario_4() -> FAIRFluidsDocument:
     """The same reline sample, once as weighed and once KF-corrected."""
     space = StateSpace(
         stateSpaceID="ss4",
-        inputDimension=[
+        inputParameter=[
             Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K")),
             Dimension(
                 dimensionID="x_chcl",
@@ -422,7 +422,7 @@ def scenario_4() -> FAIRFluidsDocument:
                 appliesTo="water",
             ),
         ],
-        outputDimension=[
+        outputProperty=[
             Dimension(dimensionID="rho", quantity=QuantityKind.DENSITY, unit=_u("kg/m3"))
         ],
     )
@@ -583,7 +583,7 @@ def scenario_5() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss5",
-                inputDimension=[
+                inputParameter=[
                     Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K")),
                     Dimension(
                         dimensionID="x_chcl",
@@ -598,7 +598,7 @@ def scenario_5() -> FAIRFluidsDocument:
                         appliesTo="glycerol",
                     ),
                 ],
-                outputDimension=[rho_dim, eta_dim],
+                outputProperty=[rho_dim, eta_dim],
             )
         ],
         dataset=[
@@ -656,7 +656,7 @@ def scenario_5() -> FAIRFluidsDocument:
 
 def test_s5_constructs():
     doc = _roundtrip(scenario_5())
-    rho, eta = doc.stateSpace[0].outputDimension
+    rho, eta = doc.stateSpace[0].outputProperty
     assert rho.uncertaintyComponent[0].correlationScope is CorrelationScope.DATASET
     assert rho.uncertaintyComponent[2].correlationScope is CorrelationScope.POINT
     # correlation key: same (name, scope) on both axes = same error source
@@ -699,7 +699,7 @@ def scenario_6() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss6",
-                inputDimension=[
+                inputParameter=[
                     Dimension(
                         dimensionID="x_etoh",
                         quantity=QuantityKind.MOLE_FRACTION,
@@ -707,7 +707,7 @@ def scenario_6() -> FAIRFluidsDocument:
                         appliesTo="ethanol",
                     )
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(dimensionID="rho", quantity=QuantityKind.DENSITY, unit=_u("kg/m3")),
                     Dimension(
                         dimensionID="vexc",
@@ -756,7 +756,7 @@ def scenario_6() -> FAIRFluidsDocument:
 def test_s6_constructs():
     doc = _roundtrip(scenario_6())
     assert doc.derivation[0].sourceDimension == ["rho"]
-    rho, vexc = doc.stateSpace[0].outputDimension
+    rho, vexc = doc.stateSpace[0].outputProperty
     assert rho.derivationID is None and vexc.derivationID == "der_vexc"
 
 
@@ -781,7 +781,7 @@ def scenario_7() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss7_vle",
-                inputDimension=[
+                inputParameter=[
                     Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K")),
                     Dimension(
                         dimensionID="z_etoh",
@@ -799,7 +799,7 @@ def scenario_7() -> FAIRFluidsDocument:
                         appliesTo="water",
                     ),
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(
                         dimensionID="x_etoh",
                         quantity=QuantityKind.MOLE_FRACTION,
@@ -818,10 +818,10 @@ def scenario_7() -> FAIRFluidsDocument:
             ),
             StateSpace(
                 stateSpaceID="ss7_sat",
-                inputDimension=[
+                inputParameter=[
                     Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K"))
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(
                         dimensionID="rho_l",
                         quantity=QuantityKind.DENSITY,
@@ -918,7 +918,7 @@ def test_s7_constructs():
     sat_cond = doc.dataset[1].series[0].condition[0]
     assert sat_cond.constraint is StateConstraint.SATURATION
     assert sat_cond.value is None
-    x, y = doc.stateSpace[0].outputDimension
+    x, y = doc.stateSpace[0].outputProperty
     assert (x.phase, y.phase) == (Phase.LIQUID, Phase.GAS)
 
 
@@ -943,7 +943,7 @@ def scenario_8() -> FAIRFluidsDocument:
         stateSpace=[
             StateSpace(
                 stateSpaceID="ss8",
-                inputDimension=[
+                inputParameter=[
                     Dimension(dimensionID="t", quantity=QuantityKind.TEMPERATURE, unit=_u("K")),
                     Dimension(
                         dimensionID="x_chcl",
@@ -958,7 +958,7 @@ def scenario_8() -> FAIRFluidsDocument:
                         appliesTo="glycerol",
                     ),
                 ],
-                outputDimension=[
+                outputProperty=[
                     Dimension(dimensionID="rho", quantity=QuantityKind.DENSITY, unit=_u("kg/m3"))
                 ],
             )
@@ -1010,7 +1010,7 @@ def scenario_8_underdetermined() -> FAIRFluidsDocument:
     doc = scenario_8()
     doc.documentID = "s8_underdetermined"
     space = doc.stateSpace[0]
-    space.inputDimension = [d for d in space.inputDimension if d.dimensionID != "x_gly"]
+    space.inputParameter = [d for d in space.inputParameter if d.dimensionID != "x_gly"]
     comp = doc.dataset[0].series[0].condition[0].composition
     comp.closure = CompositionClosure.UNDER_DETERMINED
     comp.entry = [e for e in comp.entry if e.compoundID == "chcl"]

@@ -236,7 +236,7 @@ class Indexes:
             ssid = ss.get("stateSpaceID")
             dims: dict[str, dict] = {}
             seen_dims: dict[str, list[str]] = {}
-            for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+            for role, key in (("input", "inputParameter"), ("output", "outputProperty")):
                 for di, dim in enumerate(ss.get(key, []) or []):
                     dimid = dim.get("dimensionID")
                     path = json_pointer("stateSpace", si, key, di)

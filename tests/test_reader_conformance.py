@@ -39,11 +39,11 @@ DOC = {
     "system": [{"systemID": "s1", "component": [{"compoundID": "water"}, {"compoundID": "ethanol"}]}],
     "stateSpace": [{
         "stateSpaceID": "ss1",
-        "inputDimension": [
+        "inputParameter": [
             _dim("T", "temperature", "K"),
             _dim("x", "mole_fraction", "1", appliesTo="ethanol"),
         ],
-        "outputDimension": [_dim("eta", "viscosity", "Pa.s")],
+        "outputProperty": [_dim("eta", "viscosity", "Pa.s")],
     }],
     "method": [{"methodID": "m1", "type": "experimental"}],
     "dataset": [{
@@ -122,11 +122,11 @@ VLE = {
     "system": [{"systemID": "s1", "component": [{"compoundID": "water"}, {"compoundID": "ethanol"}]}],
     "stateSpace": [{
         "stateSpaceID": "ss1",
-        "inputDimension": [
+        "inputParameter": [
             _dim("T", "temperature", "K"),
             _dim("x", "mole_fraction", "1", appliesTo="ethanol", phase="liquid"),
         ],
-        "outputDimension": [
+        "outputProperty": [
             _dim("y", "mole_fraction", "1", appliesTo="ethanol", phase="gas"),
             _dim("p", "pressure", "kPa"),
         ],

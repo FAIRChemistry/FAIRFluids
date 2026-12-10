@@ -103,7 +103,7 @@ Each rule is a pure function `document_dict → list[Issue]`.
   a Condition under `FittedModel.appliesTo` is checked like a Series' one.
 - `STR002` A list the spec marks required is not empty. md-models drops
   "required" on lists, so the table lives in `rules/structure.py` and a test
-  re-reads it from the spec. `StateSpace.inputDimension` is not enforced yet:
+  re-reads it from the spec. `StateSpace.inputParameter` is not enforced yet:
   zero-dimensional state spaces (melting point of a pure compound) are an open
   v3.4 decision.
 - `REF001` All `*ID` unique per scope (R1.1). Since v3.3, `datapointID` is
@@ -193,8 +193,9 @@ Each rule is a pure function `document_dict → list[Issue]`.
   composition coordinate *is* an input dimension, so a document without it is not
   an incomplete 3.3 document but a 3.2 document. To read a legacy document before
   migration, it can be downgraded per call:
-  `Config(severity_overrides={"CMP007": Severity.WARNING})`;
-  `scripts/migrate_3_2_to_3_3.py` performs the binding mechanically.
+  `Config(severity_overrides={"CMP007": Severity.WARNING})`. (The
+  3.2 → 3.3 migration script was retired with v3.4; legacy documents are
+  re-ingested.)
 - `CMP008` a stored `Composition` is a **mole fraction** (R2.7). A mass or
   volume fraction is the source of a composition, kept per entry in
   `sourceBasis`/`sourceValue`, never the stored type. An invalid type is left

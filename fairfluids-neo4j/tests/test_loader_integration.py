@@ -46,7 +46,7 @@ def integration_document() -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "tp-viscosity",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "T",
                         "axisIndex": 0,
@@ -60,7 +60,7 @@ def integration_document() -> dict:
                         "unit": {"ucumCode": "bar"},
                     },
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "eta",
                         "axisIndex": 0,

@@ -70,8 +70,8 @@ classDiagram
     class StateSpace {
         +stateSpaceID?: string
         +name?: string
-        +inputDimension[0..*]: Dimension
-        +outputDimension[0..*]: Dimension
+        +inputParameter[0..*]: Dimension
+        +outputProperty[0..*]: Dimension
     }
 
     class Dimension {

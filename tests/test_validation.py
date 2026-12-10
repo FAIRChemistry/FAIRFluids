@@ -62,8 +62,8 @@ def base_doc() -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "ss1",
-                "inputDimension": [dim("T", "temperature")],
-                "outputDimension": [dim("rho", "density")],
+                "inputParameter": [dim("T", "temperature")],
+                "outputProperty": [dim("rho", "density")],
             }
         ],
         "method": [{"methodID": "m1"}],
@@ -85,7 +85,7 @@ def with_composition(doc: dict, entries, *, ctype="mole_fraction", closure=None)
     comp = {"compositionID": "comp1", "type": ctype, "entry": entries}
     if closure is not None:
         comp["closure"] = closure
-    dims = doc["stateSpace"][0]["inputDimension"]
+    dims = doc["stateSpace"][0]["inputParameter"]
     declared = {d.get("appliesTo") for d in dims}
     for entry in entries:
         cpid = entry.get("compoundID")
@@ -233,10 +233,10 @@ def test_cmp001_severity_override():
 
 def scalar_fraction_doc(x_urea_values) -> dict:
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_urea", "mole_fraction", appliesTo="urea")
     )
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_water", "mole_fraction", appliesTo="water")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
@@ -260,7 +260,7 @@ def test_cmp001_scalar_closed_ok():
 
 def test_cmp001_scalar_underclosed_is_warning():
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_urea", "mole_fraction", appliesTo="urea")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
@@ -273,10 +273,10 @@ def test_cmp001_scalar_underclosed_is_warning():
 
 def test_cmp001_scalar_over_one_is_error():
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_urea", "mole_fraction", appliesTo="urea")
     )
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_water", "mole_fraction", appliesTo="water")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
@@ -296,7 +296,7 @@ def test_cmp001_scalar_over_one_is_error():
 def test_cmp001_molar_concentration_not_flagged():
     """Non-fraction component quantities must never trigger the simplex rule."""
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("c_urea", "molar_concentration", appliesTo="urea")
     )
     doc["dataset"][0]["series"][0]["datapoint"] = [
@@ -548,7 +548,7 @@ def test_ss001_fix_and_vary_same_dimension():
 
 def test_ss002_required_appliesto_missing():
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("x_urea", "mole_fraction")  # no appliesTo
     )
     report = validate(doc)
@@ -557,15 +557,15 @@ def test_ss002_required_appliesto_missing():
 
 def test_ss002_forbidden_appliesto_present():
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"][0]["appliesTo"] = "water"  # on temperature
+    doc["stateSpace"][0]["inputParameter"][0]["appliesTo"] = "water"  # on temperature
     report = validate(doc)
     assert "SS002" in codes(report)
 
 
 def test_ss003_axis_index_gap():
     doc = base_doc()
-    doc["stateSpace"][0]["inputDimension"][0]["axisIndex"] = 0
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"][0]["axisIndex"] = 0
+    doc["stateSpace"][0]["inputParameter"].append(
         dim("P", "pressure", axisIndex=2)  # gap
     )
     report = validate(doc)
@@ -574,7 +574,7 @@ def test_ss003_axis_index_gap():
 
 def test_ss004_missing_reference_state():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"].append(
+    doc["stateSpace"][0]["outputProperty"].append(
         dim("vE", "excess_molar_volume")  # no referenceState
     )
     report = validate(doc)
@@ -636,14 +636,14 @@ def test_phs002_observed_phase_of_without_phase():
 
 def test_uni001_parentheses_in_ucum():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["unit"] = {"ucumCode": "J/(mol.K)"}
+    doc["stateSpace"][0]["outputProperty"][0]["unit"] = {"ucumCode": "J/(mol.K)"}
     report = validate(doc)
     assert "UNI001" in codes(report)
 
 
 def test_uni002_unmapped_ucum_is_warning():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["unit"] = {"ucumCode": "zorp"}
+    doc["stateSpace"][0]["outputProperty"][0]["unit"] = {"ucumCode": "zorp"}
     report = validate(doc)
     uni = by_code(report, "UNI002")
     assert uni and uni[0].severity is Severity.WARNING
@@ -858,7 +858,7 @@ def test_a_missing_required_field_does_not_short_circuit():
         base_doc(),
         [{"compoundID": "water", "value": 0.7}, {"compoundID": "urea", "value": 0.5}],
     )
-    del doc["stateSpace"][0]["outputDimension"][0]["unit"]
+    del doc["stateSpace"][0]["outputProperty"][0]["unit"]
     report = validate(doc)
     assert "STR001" in codes(report)
     assert "CMP001" in codes(report)
@@ -948,13 +948,13 @@ def test_str000_reports_types_and_enums_a_dict_gets_wrong():
         base_doc(),
         [{"compoundID": "water", "value": 0.6}, {"compoundID": "urea", "value": 0.4}],
     )
-    doc["stateSpace"][0]["inputDimension"][0]["quantity"] = "densty"
+    doc["stateSpace"][0]["inputParameter"][0]["quantity"] = "densty"
     doc["dataset"][0]["series"][0]["datapoint"] = [{
         "datapointID": "p1",
         "inputValue": [{"dimensionID": "T", "value": "abc"}],
     }]
     paths = {i.path for i in by_code(validate(doc), "STR000")}
-    assert "/stateSpace/0/inputDimension/0/quantity" in paths
+    assert "/stateSpace/0/inputParameter/0/quantity" in paths
     assert "/dataset/0/series/0/datapoint/0/inputValue/0/value" in paths
 
 
@@ -974,8 +974,8 @@ def test_str003_names_a_key_the_schema_does_not_have():
 
 @pytest.mark.parametrize("cls,field,where", [
     ("Composition", "entry", lambda d: with_composition(d, [])),
-    ("StateSpace", "outputDimension",
-     lambda d: d["stateSpace"][0].update(outputDimension=[]) or d),
+    ("StateSpace", "outputProperty",
+     lambda d: d["stateSpace"][0].update(outputProperty=[]) or d),
 ])
 def test_str002_required_lists_must_not_be_empty(cls, field, where):
     doc = where(base_doc())
@@ -1050,7 +1050,7 @@ def test_ref001_datapoint_ids_document_unique():
 
 def test_ref004_molar_basis_constituent_resolves():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["molarBasis"] = {
+    doc["stateSpace"][0]["outputProperty"][0]["molarBasis"] = {
         "constituent": [{"compoundID": "ghost", "stoichiometricCoefficient": 1.0}]
     }
     found = by_code(validate(doc), "REF004")
@@ -1059,14 +1059,14 @@ def test_ref004_molar_basis_constituent_resolves():
 
 def test_ref006_derivation_refs():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "ghost"
+    doc["stateSpace"][0]["outputProperty"][0]["derivationID"] = "ghost"
     assert "REF006" in codes(validate(doc))
 
     doc = base_doc()
     doc["derivation"] = [
         {"derivationID": "d1", "operationType": "other", "sourceDimension": ["nope"]}
     ]
-    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "d1"
+    doc["stateSpace"][0]["outputProperty"][0]["derivationID"] = "d1"
     found = by_code(validate(doc), "REF006")
     assert any(i.context.get("value") == "nope" for i in found)
 
@@ -1076,13 +1076,13 @@ def test_ref006_derivation_refs():
 
 def test_ss006_atypical_role_is_advisory():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"].append(
+    doc["stateSpace"][0]["outputProperty"].append(
         dim("x_out", "mole_fraction", appliesTo="water", phase="liquid")
     )
     found = by_code(validate(doc), "SS006")
     assert found and all(i.severity is Severity.INFO for i in found)
 
-    doc["stateSpace"][0]["outputDimension"].append(dim("lam", "wavelength"))
+    doc["stateSpace"][0]["outputProperty"].append(dim("lam", "wavelength"))
     found = by_code(validate(doc), "SS006")
     assert any(i.severity is Severity.WARNING for i in found)  # param as output
 
@@ -1097,7 +1097,7 @@ def test_ss007_measurement_parameter_condition_must_bind():
     ]
     assert "SS007" in codes(validate(doc))
 
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         {"dimensionID": "gdot", "quantity": "shear_rate", "unit": {"ucumCode": "1/s"}}
     )
     doc["dataset"][0]["series"][0]["condition"][0]["dimensionID"] = "gdot"
@@ -1107,19 +1107,19 @@ def test_ss007_measurement_parameter_condition_must_bind():
 def test_ss008_molar_basis_placement():
     basis = {"constituent": [{"compoundID": "water", "stoichiometricCoefficient": 2.0}]}
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["molarBasis"] = basis  # on density
+    doc["stateSpace"][0]["outputProperty"][0]["molarBasis"] = basis  # on density
     found = by_code(validate(doc), "SS008")
     assert found and found[0].severity is Severity.WARNING
 
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"].append(
+    doc["stateSpace"][0]["outputProperty"].append(
         dim("vexc", "excess_molar_volume", molarBasis=basis,
             referenceState={"standardState": "pure liquids"})
     )
     assert "SS008" not in codes(validate(doc))
 
     bad = {"constituent": [{"compoundID": "water", "stoichiometricCoefficient": 0}]}
-    doc["stateSpace"][0]["outputDimension"][1]["molarBasis"] = bad
+    doc["stateSpace"][0]["outputProperty"][1]["molarBasis"] = bad
     found = by_code(validate(doc), "SS008")
     assert found and found[0].severity is Severity.ERROR
 
@@ -1166,7 +1166,7 @@ def test_cnd002_phase_guard():
 
 def test_phs003_mixed_coexistence_encoding():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"] = [
+    doc["stateSpace"][0]["outputProperty"] = [
         dim("x_l", "mole_fraction", appliesTo="water", phase="liquid"),
         dim("y_v", "mole_fraction", appliesTo="water", phase="gas"),
     ]
@@ -1258,7 +1258,7 @@ def test_unc002_one_magnitude_form():
 def test_unc003_component_magnitude():
     doc = base_doc()
     comp = {"name": "calibration", "correlationScope": "dataset"}
-    doc["stateSpace"][0]["outputDimension"][0]["uncertaintyComponent"] = [comp]
+    doc["stateSpace"][0]["outputProperty"][0]["uncertaintyComponent"] = [comp]
     assert "UNC003" in codes(validate(doc))  # neither value nor relativeValue
 
     comp["value"] = 0.05
@@ -1271,7 +1271,7 @@ def test_unc003_component_magnitude():
 
 def test_unc004_budget_consistency_info():
     doc = base_doc()
-    doc["stateSpace"][0]["outputDimension"][0]["uncertaintyComponent"] = [
+    doc["stateSpace"][0]["outputProperty"][0]["uncertaintyComponent"] = [
         {"name": "calibration", "correlationScope": "dataset", "value": 0.5},
     ]
     doc["dataset"][0]["series"][0]["datapoint"] = [
@@ -1291,7 +1291,7 @@ def test_unc004_budget_consistency_info():
 def test_mth001_method_parameter_collision():
     doc = base_doc()
     doc["method"][0]["parameter"] = [{"name": "Shear rate", "value": "100"}]
-    doc["stateSpace"][0]["inputDimension"].append(
+    doc["stateSpace"][0]["inputParameter"].append(
         {"dimensionID": "gdot", "quantity": "shear_rate", "unit": {"ucumCode": "1/s"}}
     )
     found = by_code(validate(doc), "MTH001")

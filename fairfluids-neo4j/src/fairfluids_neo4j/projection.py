@@ -1212,11 +1212,11 @@ def project_document(
             }
         )
         inputs = _ordered_dimensions(
-            state_space.inputDimension,
+            state_space.inputParameter,
             f"state space {state_space.stateSpaceID!r} inputs",
         )
         outputs = _ordered_dimensions(
-            state_space.outputDimension,
+            state_space.outputProperty,
             f"state space {state_space.stateSpaceID!r} outputs",
         )
         overlap = {item.dimensionID for item, _ in inputs} & {

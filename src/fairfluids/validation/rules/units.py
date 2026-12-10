@@ -186,7 +186,7 @@ def unc003_component_form(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     sev = cfg.severity_for("UNC003", Severity.ERROR)
     issues: list[Issue] = []
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 for ci, con in enumerate(dim.get("uncertaintyComponent", []) or []):
                     path = json_pointer(

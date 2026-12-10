@@ -58,7 +58,7 @@ Solid arrows are containment; dashed arrows are references by ID.
 | **Document** | `documentID` | contains everything below | `version`, `citation`, `curation` |
 | **Compound** | `compoundID` | | `standardInChIKey`, `casNumber`, `smiles`, `molecularWeight`, `charge` |
 | **System** | `systemID` | → `Compound` via `Component` (N:M) | `name`, `Component.role` (advisory only) |
-| **StateSpace** | `stateSpaceID` | contains `Dimension` | `inputDimension[]`, `outputDimension[]`, at least one of each |
+| **StateSpace** | `stateSpaceID` | contains `Dimension` | `inputParameter[]`, `outputProperty[]`, at least one of each |
 | **Dimension** | `dimensionID` (per StateSpace) | → `Compound` (`appliesTo`, `phaseOf`), → `Method`, → `Derivation` | `quantity`, `unit`, `phase`, `axisIndex`, `referenceState`, `molarBasis`, `uncertaintyComponent[]` |
 | **Method** | `methodID` | | `type`, `name`, `parameter[]` |
 | **DataSet** | `datasetID` | → `System`, → `StateSpace`, → `Method` | `citation` and `curation` as overrides |

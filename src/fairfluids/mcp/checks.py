@@ -225,7 +225,7 @@ def check_plausibility(document: dict) -> CheckResult:
     dimensions = {
         d.get("dimensionID"): d
         for space in document.get("stateSpace", []) or []
-        for key in ("inputDimension", "outputDimension")
+        for key in ("inputParameter", "outputProperty")
         for d in space.get(key, []) or []
     }
 

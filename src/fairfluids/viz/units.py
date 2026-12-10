@@ -190,7 +190,7 @@ def canonicalize_document(
     space_targets: dict[str, dict[str, tuple[Optional[str], Optional[str]]]] = {}
     for ss in d.get("stateSpace", []):
         dim_map: dict[str, tuple[Optional[str], Optional[str]]] = {}
-        for dim in ss.get("inputDimension", []) + ss.get("outputDimension", []):
+        for dim in ss.get("inputParameter", []) + ss.get("outputProperty", []):
             src = (dim.get("unit") or {}).get("ucumCode")
             tgt = canonical_unit(dim.get("quantity"), table=table)
             dim_map[dim.get("dimensionID")] = (src, tgt)

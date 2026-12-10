@@ -115,8 +115,8 @@ def _skeleton() -> dict:
         "system": [{"component": [{}]}],
         "stateSpace": [
             {
-                "inputDimension": [{}],
-                "outputDimension": [
+                "inputParameter": [{}],
+                "outputProperty": [
                     {
                         "molarBasis": {"constituent": [{}]},
                         "uncertaintyComponent": [{}],
@@ -175,8 +175,8 @@ def test_required_lists_are_not_enforced_by_pydantic():
     "at least one entry" is not a construction-time guarantee — the state-space
     and composition rules own it."""
     ss = StateSpace(stateSpaceID="ss1")
-    assert ss.inputDimension == [] and ss.outputDimension == []
-    assert "inputDimension" not in required_fields()["StateSpace"]
+    assert ss.inputParameter == [] and ss.outputProperty == []
+    assert "inputParameter" not in required_fields()["StateSpace"]
 
 
 # --- v3.3.2: the reference state a relative quantity is stated against ------

@@ -69,7 +69,7 @@ def ext002_quantity_in_qudt(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]
             )
 
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 check(dim.get("quantity"), json_pointer("stateSpace", ssi, key, dmi, "quantity"))
     return issues

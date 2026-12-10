@@ -99,7 +99,7 @@ def test_in_situ_keeps_one_series_with_composition_as_an_axis():
     # A titration: one sample, composition changed in place.
     doc = build_document(WIDE, mapping(series={"in_situ": True}))
     assert len(doc.dataset[0].series) == 1
-    axes = {d.quantity.value for d in doc.stateSpace[0].inputDimension}
+    axes = {d.quantity.value for d in doc.stateSpace[0].inputParameter}
     assert "mole_fraction" in axes
     # ...and then it is not a fixed condition
     assert not [c for c in doc.dataset[0].series[0].condition if c.composition]
@@ -1416,7 +1416,7 @@ def test_a_molality_constant_becomes_the_composition():
         0.0176962, abs=1e-7
     )
     assert not any(c.quantity == QuantityKind.MOLALITY for c in series[0].condition)
-    axes = [d.quantity for d in doc.stateSpace[0].inputDimension]
+    axes = [d.quantity for d in doc.stateSpace[0].inputParameter]
     assert QuantityKind.MOLALITY not in axes
     assert QuantityKind.MOLE_FRACTION in axes
     assert validate(as_dict(doc)).ok()
@@ -1648,7 +1648,7 @@ def test_a_synthesis_temperature_lands_in_the_preparation():
     assert [p.temperature for p in preparations] == [85.0, 90.0]
     assert preparations[0].temperatureUnit.ucumCode == "Cel"
     # and it stayed out of the measured axes
-    assert [d.quantity.value for d in doc.stateSpace[0].outputDimension] == ["density"]
+    assert [d.quantity.value for d in doc.stateSpace[0].outputProperty] == ["density"]
     assert validate(as_dict(doc)).ok()
 
 

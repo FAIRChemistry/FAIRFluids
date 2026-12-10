@@ -17,11 +17,11 @@ from fairfluids.viz import CensoredValueError, convert_units, to_dataframe
 def _base_space(outputs, inputs=None, space_id="ss"):
     return {
         "stateSpaceID": space_id,
-        "inputDimension": inputs or [
+        "inputParameter": inputs or [
             {"dimensionID": "T", "quantity": "temperature",
              "unit": {"ucumCode": "K", "name": "kelvin"}},
         ],
-        "outputDimension": outputs,
+        "outputProperty": outputs,
     }
 
 

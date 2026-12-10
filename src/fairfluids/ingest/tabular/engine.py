@@ -951,8 +951,8 @@ def build_document(
     state_space = StateSpace(
         stateSpaceID="ss",
         name=spec.dataset.name,
-        inputDimension=in_dims + const_dims,
-        outputDimension=out_dims,
+        inputParameter=in_dims + const_dims,
+        outputProperty=out_dims,
     )
 
     # -- group rows into series ------------------------------------------
@@ -1052,8 +1052,8 @@ def build_document(
 
     # Composition coordinates become declared axes, bound per entry (v3.3 D1),
     # so the input vector assembles by ID join like every other coordinate.
-    state_space.inputDimension.extend(
-        declare_composition_axes(series_list, len(state_space.inputDimension))
+    state_space.inputParameter.extend(
+        declare_composition_axes(series_list, len(state_space.inputParameter))
     )
 
     citation = None

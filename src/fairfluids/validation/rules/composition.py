@@ -414,8 +414,8 @@ def cmp007_signature_coverage(doc: dict, idx: Indexes, cfg: Config) -> list[Issu
     composition coordinate *is* an input dimension, so a document that keeps it
     outside the signature is not an incomplete v3.3 document but a 3.2 one. The
     ThermoML and tabular writers bind every entry (747008/747008 over the
-    6305-file corpus), and `scripts/migrate_3_2_to_3_3.py` does it for
-    hand-built documents. To inspect a pre-v3.3 document without the noise,
+    6305-file corpus); legacy documents are re-ingested (the 3.2 -> 3.3
+    migration script was retired with v3.4). To inspect a pre-v3.3 document without the noise,
     relax it per call: ``Config(severity_overrides={"CMP007":
     Severity.WARNING})``.
     """

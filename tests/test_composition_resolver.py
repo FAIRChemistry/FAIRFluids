@@ -367,7 +367,7 @@ def test_thermoml_x_and_y_of_one_compound_become_phase_resolved_compositions(tmp
     assert {e["compoundID"]: e["value"] for e in comps["gas"]["entry"]} == pytest.approx(
         {"methanol": 0.352, "benzene": 0.648}
     )
-    axes = {x["dimensionID"]: x.get("phase") for x in d["stateSpace"][0]["inputDimension"]}
+    axes = {x["dimensionID"]: x.get("phase") for x in d["stateSpace"][0]["inputParameter"]}
     assert axes["x_methanol_liquid"] == "liquid" and axes["x_methanol_gas"] == "gas"
     assert not report.series_dropped and not report.notes
     assert report.ok(), report.validation.errors()

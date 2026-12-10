@@ -28,11 +28,11 @@ def _doc(pressure_unit="kPa", pressure_value=101.0):
         "stateSpace": [
             {
                 "stateSpaceID": "ss1",
-                "inputDimension": [
+                "inputParameter": [
                     {"dimensionID": "T", "quantity": "temperature",
                      "unit": {"ucumCode": "K", "name": "kelvin"}},
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {"dimensionID": "eta", "quantity": "viscosity",
                      "unit": {"ucumCode": "mPa.s", "name": "millipascal second"}},
                 ],
@@ -88,7 +88,7 @@ def test_document_values_and_units_are_converted():
     assert dv["value"] == pytest.approx(0.0015)
     assert dv["uncertainty"]["value"] == pytest.approx(0.0001)
 
-    dim = out["stateSpace"][0]["outputDimension"][0]
+    dim = out["stateSpace"][0]["outputProperty"][0]
     assert dim["unit"]["ucumCode"] == "Pa.s"
 
 

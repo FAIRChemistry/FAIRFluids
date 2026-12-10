@@ -53,7 +53,7 @@ def example_document(document_id: str = "doc-a") -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "tp-eta",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "P",
                         "axisIndex": 1,
@@ -67,7 +67,7 @@ def example_document(document_id: str = "doc-a") -> dict:
                         "unit": {"ucumCode": "K"},
                     },
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "eta",
                         "axisIndex": 0,
@@ -209,7 +209,7 @@ def composition_scan_document() -> dict:
     document["stateSpace"] = [
         {
             "stateSpaceID": "tx-eta",
-            "inputDimension": [
+            "inputParameter": [
                 {
                     "dimensionID": "T",
                     "axisIndex": 0,
@@ -224,7 +224,7 @@ def composition_scan_document() -> dict:
                     "unit": {"ucumCode": "1"},
                 },
             ],
-            "outputDimension": [
+            "outputProperty": [
                 {
                     "dimensionID": "eta",
                     "axisIndex": 0,
@@ -332,8 +332,8 @@ def test_an_under_determined_composition_is_projected_partial():
         "system": [{"systemID": "sys", "component": [
             {"compoundID": "a"}, {"compoundID": "b"}, {"compoundID": "c"}]}],
         "stateSpace": [{"stateSpaceID": "ss",
-            "inputDimension": [{"dimensionID": "T", "axisIndex": 0, "quantity": "temperature", "unit": {"ucumCode": "K"}}],
-            "outputDimension": [{"dimensionID": "eta", "axisIndex": 0, "quantity": "viscosity", "unit": {"ucumCode": "mPa.s"}}]}],
+            "inputParameter": [{"dimensionID": "T", "axisIndex": 0, "quantity": "temperature", "unit": {"ucumCode": "K"}}],
+            "outputProperty": [{"dimensionID": "eta", "axisIndex": 0, "quantity": "viscosity", "unit": {"ucumCode": "mPa.s"}}]}],
         "dataset": [{"datasetID": "ds", "systemID": "sys", "stateSpaceID": "ss", "series": [
             {"seriesID": "bad", "condition": [{"conditionID": "x", "composition": {
                 "compositionID": "c1", "type": "mole_fraction",
@@ -528,14 +528,14 @@ def test_non_scalar_projection_links_same_point_density_derivation():
         "stateSpace": [
             {
                 "stateSpaceID": "state",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "T",
                         "quantity": "temperature",
                         "unit": {"ucumCode": "K"},
                     }
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "rho",
                         "quantity": "density",
@@ -607,14 +607,14 @@ def _concentration_document(quantity: str) -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "state",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "T",
                         "quantity": "temperature",
                         "unit": {"ucumCode": "K"},
                     }
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "c",
                         "quantity": quantity,
@@ -674,14 +674,14 @@ def test_molar_concentration_with_density_derives_molality_like_molarity():
         "stateSpace": [
             {
                 "stateSpaceID": "state",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "T",
                         "quantity": "temperature",
                         "unit": {"ucumCode": "K"},
                     }
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "rho",
                         "quantity": "density",
@@ -762,14 +762,14 @@ def _composed_document(document_id: str, water_fraction: float = 0.3) -> dict:
         "stateSpace": [
             {
                 "stateSpaceID": "t-eta",
-                "inputDimension": [
+                "inputParameter": [
                     {
                         "dimensionID": "T",
                         "quantity": "temperature",
                         "unit": {"ucumCode": "K"},
                     }
                 ],
-                "outputDimension": [
+                "outputProperty": [
                     {
                         "dimensionID": "eta",
                         "quantity": "viscosity",

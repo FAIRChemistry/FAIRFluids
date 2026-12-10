@@ -132,7 +132,7 @@ def ref004_compound_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
             )
 
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 check(
                     dim.get("appliesTo"),
@@ -235,7 +235,7 @@ def ref006_derivation_refs(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     # Dimension level: a dimension belongs to a state space that several
     # datasets may share, so collect the state space's own id.
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 check(
                     dim.get("derivationID"),

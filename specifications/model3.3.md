@@ -355,6 +355,14 @@ observation rather than the thermodynamic state: declared as input
 dimensions only when genuinely scanned; fixed instrument settings
 belong in `Method.parameter`.
 
+Input axes are called *parameters* and output axes *properties* — the
+terms of FAIRFluids v1 (J. Chem. Eng. Data 71 (2026) 3155) and, for
+outputs, of ThermoML (`Property`; its inputs are `Variable` and, when
+fixed, `Constraint`). Both lists hold `Dimension`s: whether a quantity is
+a parameter or a property is its role in this signature, not a property
+of the quantity. A temperature is an input parameter of a density
+dataset and the output property of a melting-point dataset.
+
 - __stateSpaceID__
   - Type: Identifier
   - Description: Document-unique identifier. MUST be unique among all
@@ -363,13 +371,13 @@ belong in `Method.parameter`.
   - Type: string
   - Description: Optional human-readable name (e.g. 'T-scan -> density,
     viscosity').
-- __inputDimension__
+- __inputParameter__
   - Type: Dimension[]
   - Description: The independent axes — the n in R^n. At least one input
     dimension is required. Array position carries NO meaning; the
     canonical input-vector ordering for ML is given by each Dimension's
     `axisIndex` (or, if unset, by sorting on `dimensionID`).
-- __outputDimension__
+- __outputProperty__
   - Type: Dimension[]
   - Description: The observed properties — the m in R^m. At least one
     output dimension is required. As for inputs, ordering is carried by
@@ -2031,9 +2039,17 @@ record, copied into every preparation) is replaced by
 enums `LotSource` and `LotStatus`; `ReferenceType` gains `XDL` for
 executable preparation and purification protocols.
 
+**Input parameters and output properties.** `StateSpace.inputDimension`
+and `outputDimension` are renamed `inputParameter` and `outputProperty`,
+the terms of FAIRFluids v1 and ThermoML. The structure is unchanged: both
+are lists of `Dimension`, and the role, not the quantity, decides which
+list an axis belongs to. `DataPoint.inputValue`/`outputValue` keep their
+names, which pair with the new ones by prefix.
+
 **Breaking, without migration.** Documents are re-ingested from their
 source. A reader refuses a document whose series still carry
-`preparation`, instead of silently dropping it.
+`preparation`, or whose state spaces still use `inputDimension` /
+`outputDimension`, instead of silently dropping them.
 
 ## v3.3.1 → v3.3.2
 

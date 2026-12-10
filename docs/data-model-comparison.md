@@ -35,7 +35,7 @@ FAIRFluidsDocument
 FAIRFluidsDocument                        (JSON-LD: @id/@type/@context)
 ├── Citation, Curation, Compound[], ExternalReference[]
 ├── System[]        = membership (which compounds), define-once
-├── StateSpace[]    = f: R^n → R^m  (inputDimension[], outputDimension[])
+├── StateSpace[]    = f: R^n → R^m  (inputParameter[], outputProperty[])
 │   └── Dimension{ quantity: QuantityKind, unit(UCUM), appliesTo, phase,
 │                  referenceState, domain, methodID, axisIndex }
 ├── Method[]        = { type: MethodType, name, description, software }

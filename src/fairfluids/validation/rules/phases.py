@@ -71,7 +71,7 @@ def phs002_phase_of_requires_phase(doc: dict, idx: Indexes, cfg: Config) -> list
     issues: list[Issue] = []
 
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 if dim.get("phaseOf") is not None and dim.get("phase") is None:
                     issues.append(

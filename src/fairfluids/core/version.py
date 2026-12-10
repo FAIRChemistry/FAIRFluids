@@ -19,6 +19,9 @@ without inline preparations reads unchanged, so the version floor stays at
 3.3; one that still carries ``Series.preparation`` is refused, because a
 reader would otherwise drop the preparation without a word. There is no
 migration for this step: such documents are re-ingested from their source.
+The same holds for state spaces that still use ``inputDimension`` /
+``outputDimension`` (v3.4 names them ``inputParameter`` / ``outputProperty``):
+read as they are, their axes would vanish.
 """
 
 from __future__ import annotations
@@ -32,8 +35,9 @@ SCHEMA_VERSION = "3.4"
 MINIMUM_SUPPORTED_VERSION = (3, 3)
 
 MIGRATION_HINT = (
-    "Migrate it with scripts/migrate_3_2_to_3_3.py, or re-ingest the source "
-    "(ThermoML/PDF) with this version of fairfluids."
+    "Re-ingest the source (ThermoML/PDF/table) with this version of fairfluids; "
+    "there is no migration (the 3.2 -> 3.3 script was retired with v3.4, whose "
+    "documents it could not produce)."
 )
 
 
@@ -56,8 +60,9 @@ def parse_version(value: Any) -> Optional[tuple[int, ...]]:
 
 def check_document_version(doc: Any, *, source: str = "document") -> None:
     """Raise :class:`UnsupportedDocumentVersion` for a document this package
-    cannot read without losing content: pre-v3.3, or a series that still
-    carries the inline ``preparation`` removed in v3.4.
+    cannot read without losing content: pre-v3.3, a series that still carries
+    the inline ``preparation`` removed in v3.4, or a state space that still
+    uses the pre-v3.4 axis names.
 
     A missing or unparsable version is accepted (see the module docstring).
     """
@@ -65,6 +70,12 @@ def check_document_version(doc: Any, *, source: str = "document") -> None:
         raise UnsupportedDocumentVersion(
             f"{source} carries Series.preparation, which v3.4 moved to the "
             "document-level Sample (Series.sampleID). Re-ingest the source "
+            "(ThermoML/PDF/table) with this version of fairfluids."
+        )
+    if isinstance(doc, dict) and _has_old_axis_names(doc):
+        raise UnsupportedDocumentVersion(
+            f"{source} uses StateSpace.inputDimension/outputDimension, which "
+            "v3.4 renamed inputParameter/outputProperty. Re-ingest the source "
             "(ThermoML/PDF/table) with this version of fairfluids."
         )
     version = doc.get("version") if isinstance(doc, dict) else getattr(doc, "version", None)
@@ -85,3 +96,10 @@ def _has_inline_preparation(doc: dict) -> bool:
             if isinstance(series, dict) and series.get("preparation") is not None:
                 return True
     return False
+
+
+def _has_old_axis_names(doc: dict) -> bool:
+    return any(
+        isinstance(space, dict) and ("inputDimension" in space or "outputDimension" in space)
+        for space in doc.get("stateSpace") or []
+    )

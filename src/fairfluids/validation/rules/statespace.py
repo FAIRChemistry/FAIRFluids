@@ -105,7 +105,7 @@ def ss003_axis_index(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     sev = cfg.severity_for("SS003", Severity.ERROR)
     issues: list[Issue] = []
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             group = ss.get(key, []) or []
             indices = [d.get("axisIndex") for d in group]
             present = [i for i in indices if i is not None]
@@ -142,7 +142,7 @@ def ss004_reference_state(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     sev = cfg.severity_for("SS004", Severity.ERROR)
     issues: list[Issue] = []
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 q = dim.get("quantity")
                 if requires_reference_state(q) and dim.get("referenceState") is None:
@@ -196,7 +196,7 @@ def ss006_atypical_role(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """
     issues: list[Issue] = []
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key, role in (("inputDimension", "input"), ("outputDimension", "output")):
+        for key, role in (("inputParameter", "input"), ("outputProperty", "output")):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 group = quantity_group(dim.get("quantity"))
                 path = json_pointer("stateSpace", ssi, key, dmi, "quantity")
@@ -259,7 +259,7 @@ def ss008_molar_basis(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
     """
     issues: list[Issue] = []
     for ssi, ss in enumerate(doc.get("stateSpace", []) or []):
-        for key in ("inputDimension", "outputDimension"):
+        for key in ("inputParameter", "outputProperty"):
             for dmi, dim in enumerate(ss.get(key, []) or []):
                 mb = dim.get("molarBasis")
                 if not isinstance(mb, dict):

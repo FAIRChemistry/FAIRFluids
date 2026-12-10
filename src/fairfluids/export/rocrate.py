@@ -146,7 +146,7 @@ def _field_specs(doc: dict, idx: _DocIndex, dataset: dict) -> list[dict]:
     ranges = _ranges(dataset)
 
     # --- Measurement (group 1): the measured output property/properties ---
-    for od in ss.get("outputDimension", []):
+    for od in ss.get("outputProperty", []):
         q = od.get("quantity")
         ucum = (od.get("unit") or {}).get("ucumCode")
         iri = quantity_iri(q, expanded=True) if q else None
@@ -170,7 +170,7 @@ def _field_specs(doc: dict, idx: _DocIndex, dataset: dict) -> list[dict]:
         add("Components (InChIKey)", "text", "; ".join(keys), 2)
 
     # --- Conditions (group 3): input-dimension ranges as numeric fields ---
-    for din in ss.get("inputDimension", []):
+    for din in ss.get("inputParameter", []):
         r = ranges.get(din.get("dimensionID"))
         if not r:
             continue
@@ -241,11 +241,11 @@ def _html_summary(doc: dict, idx: _DocIndex, dataset: dict) -> str:
             f" ({(od.get('unit') or {}).get('ucumCode')})"
             if (od.get("unit") or {}).get("ucumCode") else ""
         )
-        for od in ss.get("outputDimension", [])
+        for od in ss.get("outputProperty", [])
     ) or "—"
 
     inputs = []
-    for din in ss.get("inputDimension", []):
+    for din in ss.get("inputParameter", []):
         r = ranges.get(din.get("dimensionID"))
         label = _pretty(din.get("quantity"))
         ucum = (din.get("unit") or {}).get("ucumCode") or ""
@@ -409,8 +409,8 @@ def _compound_entry(compound: dict, *, category_id: str, now: str) -> dict:
 
 def _plot_png(sub_doc: dict, state_space: dict) -> Optional[bytes]:
     """Render property-vs-temperature (or first input) as a PNG. None on failure."""
-    outs = state_space.get("outputDimension", [])
-    ins = state_space.get("inputDimension", [])
+    outs = state_space.get("outputProperty", [])
+    ins = state_space.get("inputParameter", [])
     if not outs or not ins:
         return None
     y = outs[0].get("quantity")

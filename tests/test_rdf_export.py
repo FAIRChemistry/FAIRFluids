@@ -38,7 +38,7 @@ def _with_output_quantity(doc: dict, quantity: str, document_id: str) -> dict:
     out = copy.deepcopy(doc)
     out["documentID"] = document_id
     for ss in out["stateSpace"]:
-        for dim in ss["outputDimension"]:
+        for dim in ss["outputProperty"]:
             dim["quantity"] = quantity
     return out
 

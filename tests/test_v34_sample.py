@@ -99,6 +99,13 @@ def test_a_document_with_an_inline_preparation_is_refused():
         check_document_version(old)
 
 
+@pytest.mark.parametrize("old_name", ["inputDimension", "outputDimension"])
+def test_a_state_space_with_pre_v34_axis_names_is_refused(old_name):
+    old = {"version": "3.4", "stateSpace": [{"stateSpaceID": "ss", old_name: []}]}
+    with pytest.raises(UnsupportedDocumentVersion, match="inputParameter/outputProperty"):
+        check_document_version(old)
+
+
 def test_a_v33_document_without_inline_preparation_still_reads():
     check_document_version({"version": "3.3", "dataset": [{"series": [{"seriesID": "s"}]}]})
 

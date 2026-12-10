@@ -30,7 +30,7 @@ def v33_document(document_id: str = "doc-33") -> dict:
         }
     ]
     space = document["stateSpace"][0]
-    space["inputDimension"] += [
+    space["inputParameter"] += [
         {
             "dimensionID": "x_fluid",
             "axisIndex": 2,
@@ -46,8 +46,8 @@ def v33_document(document_id: str = "doc-33") -> dict:
             "unit": {"ucumCode": "1"},
         },
     ]
-    space["outputDimension"][0]["derivationID"] = "der-excess"
-    space["outputDimension"][0]["molarBasis"] = {
+    space["outputProperty"][0]["derivationID"] = "der-excess"
+    space["outputProperty"][0]["molarBasis"] = {
         "description": "one mole of the pseudo-component",
         "constituent": [
             {"compoundID": "fluid", "stoichiometricCoefficient": 1.0},
@@ -233,7 +233,7 @@ def test_a_property_without_a_ucum_code_costs_its_column_not_the_document():
     was rejected, which lost every other property in the paper with it."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["outputDimension"].append(
+    space["outputProperty"].append(
         {
             "dimensionID": "lambda",
             "axisIndex": 1,
@@ -256,7 +256,7 @@ def test_a_property_without_a_ucum_code_costs_its_column_not_the_document():
 
 def test_a_state_axis_without_a_ucum_code_is_refused():
     document = v33_document()
-    document["stateSpace"][0]["inputDimension"][0]["unit"] = {"name": "furlongs"}
+    document["stateSpace"][0]["inputParameter"][0]["unit"] = {"name": "furlongs"}
     with pytest.raises(ProjectionError, match="no UCUM"):
         project_document(document)
 
@@ -270,7 +270,7 @@ def test_a_unit_that_does_not_fit_the_quantity_costs_its_column():
     the paper stays."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["outputDimension"].append(
+    space["outputProperty"].append(
         {
             "dimensionID": "kappa",
             "axisIndex": 1,
@@ -293,7 +293,7 @@ def test_a_unit_that_does_not_fit_the_quantity_costs_its_column():
 def test_a_convertible_unit_is_not_mistaken_for_a_mismatch():
     """mPa.s is a viscosity; only a dimensional mismatch costs the column."""
     document = v33_document()
-    document["stateSpace"][0]["outputDimension"][0]["unit"] = {
+    document["stateSpace"][0]["outputProperty"][0]["unit"] = {
         "ucumCode": "mPa.s",
         "name": "mPa*s",
     }
@@ -307,7 +307,7 @@ def test_the_measurement_parameters_are_loadable_axes():
     refused on the axis."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["inputDimension"].append(
+    space["inputParameter"].append(
         {
             "dimensionID": "lam",
             "axisIndex": 4,
@@ -331,7 +331,7 @@ def test_a_quantity_added_after_the_graph_was_written_still_loads():
     asserts the loading half of the same contract."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["outputDimension"].append(
+    space["outputProperty"].append(
         {
             "dimensionID": "lambda_m",
             "axisIndex": 1,
@@ -361,7 +361,7 @@ def test_a_henry_constant_keeps_the_scale_it_was_measured_on():
         ],
         start=1,
     ):
-        space["outputDimension"].append(
+        space["outputProperty"].append(
             {
                 "dimensionID": dim,
                 "axisIndex": index,
@@ -384,7 +384,7 @@ def test_a_henry_constant_keeps_the_scale_it_was_measured_on():
 
 def test_a_skipped_property_is_reported_not_only_logged():
     document = v33_document()
-    document["stateSpace"][0]["outputDimension"].append(
+    document["stateSpace"][0]["outputProperty"].append(
         {"dimensionID": "lambda", "axisIndex": 1, "quantity": "thermal_conductivity",
          "unit": {"name": "W/m/K"}}
     )
@@ -402,8 +402,8 @@ def test_a_molarity_without_density_keeps_its_coordinate():
     fraction is reported."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["inputDimension"] = [
-        d for d in space["inputDimension"] if d["dimensionID"] not in ("x_fluid", "x_water")
+    space["inputParameter"] = [
+        d for d in space["inputParameter"] if d["dimensionID"] not in ("x_fluid", "x_water")
     ] + [{"dimensionID": "c_fluid", "axisIndex": 2, "quantity": "molar_concentration",
           "appliesTo": "fluid", "unit": {"ucumCode": "mol/L"}}]
     series = document["dataset"][0]["series"]
@@ -426,7 +426,7 @@ def test_uncertainties_reach_the_value_nodes_in_the_canonical_unit():
     scaled like the value — without the offset, being a difference — and a
     relative one becomes u_r·|x|."""
     document = v33_document()
-    eta_unit = document["stateSpace"][0]["outputDimension"][0]["unit"]["ucumCode"]
+    eta_unit = document["stateSpace"][0]["outputProperty"][0]["unit"]["ucumCode"]
     assert eta_unit == "mPa.s"
     points = [p for s in document["dataset"][0]["series"] for p in s["datapoint"]]
     points[0]["outputValue"][0]["uncertainty"] = {
@@ -451,8 +451,8 @@ def test_the_raw_fallback_skips_an_axis_the_point_does_not_value():
     must be skipped, not treated as a missing coordinate."""
     document = v33_document()
     space = document["stateSpace"][0]
-    space["inputDimension"] = [
-        d for d in space["inputDimension"] if d["dimensionID"] not in ("x_fluid", "x_water")
+    space["inputParameter"] = [
+        d for d in space["inputParameter"] if d["dimensionID"] not in ("x_fluid", "x_water")
     ] + [
         {"dimensionID": "c_fluid", "axisIndex": 2, "quantity": "molar_concentration",
          "appliesTo": "fluid", "unit": {"ucumCode": "mol/L"}},
@@ -467,3 +467,14 @@ def test_the_raw_fallback_skips_an_axis_the_point_does_not_value():
     projection = project_document(document)  # must not raise
     dims = {row["props"]["dimensionId"] for row in projection.state_values}
     assert "c_fluid" in dims and "c_water" not in dims
+
+
+@pytest.mark.parametrize("old", ["inputDimension", "outputDimension"])
+def test_a_state_space_with_pre_v34_axis_names_is_refused(old):
+    """extra="allow" would keep the old list aside and project a state space
+    without axes; the adapter refuses the document instead (schema v3.4)."""
+    document = v33_document()
+    space = document["stateSpace"][0]
+    space[old] = space.pop("inputParameter" if old == "inputDimension" else "outputProperty")
+    with pytest.raises(ValidationError, match="renamed inputParameter/outputProperty"):
+        DocumentIR.model_validate(document)

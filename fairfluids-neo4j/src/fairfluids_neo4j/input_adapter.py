@@ -85,8 +85,20 @@ class DimensionIR(_IRModel):
 class StateSpaceIR(_IRModel):
     stateSpaceID: str
     name: str | None = None
-    inputDimension: list[DimensionIR] = Field(default_factory=list)
-    outputDimension: list[DimensionIR] = Field(default_factory=list)
+    inputParameter: list[DimensionIR] = Field(default_factory=list)
+    outputProperty: list[DimensionIR] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _refuse_pre_v34_axis_names(self) -> "StateSpaceIR":
+        # extra="allow" would keep a pre-v3.4 document's axes under their old
+        # names and project a state space without any: refuse it instead.
+        old = {"inputDimension", "outputDimension"} & set(self.model_extra or {})
+        if old:
+            raise ValueError(
+                f"state space {self.stateSpaceID!r} uses {sorted(old)}, renamed "
+                "inputParameter/outputProperty in schema v3.4; re-ingest the source"
+            )
+        return self
 
 
 class MethodIR(_IRModel):
@@ -292,19 +304,19 @@ class DocumentIR(_IRModel):
         all_series: dict[str, SeriesIR] = {}
         for state_space in self.stateSpace:
             for dimension in (
-                state_space.inputDimension + state_space.outputDimension
+                state_space.inputParameter + state_space.outputProperty
             ):
                 _check_derivation(
                     dimension.derivationID,
                     f"dimension {dimension.dimensionID!r}",
                 )
             _unique(
-                state_space.inputDimension,
+                state_space.inputParameter,
                 "dimensionID",
                 f"state space {state_space.stateSpaceID!r} inputs",
             )
             _unique(
-                state_space.outputDimension,
+                state_space.outputProperty,
                 "dimensionID",
                 f"state space {state_space.stateSpaceID!r} outputs",
             )

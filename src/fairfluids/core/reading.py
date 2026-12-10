@@ -113,7 +113,7 @@ def dimension_index(doc: dict) -> dict[Any, dict[str, tuple[dict, str]]]:
     index: dict[Any, dict[str, tuple[dict, str]]] = {}
     for ss in doc.get("stateSpace", []) or []:
         dims: dict[str, tuple[dict, str]] = {}
-        for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+        for role, key in (("input", "inputParameter"), ("output", "outputProperty")):
             for dim in ss.get(key, []) or []:
                 if isinstance(dim, dict) and dim.get("dimensionID"):
                     dims[dim["dimensionID"]] = (dim, role)
@@ -141,7 +141,7 @@ def phase_split_state_spaces(doc_or_spaces: Any) -> set[str]:
     split: set[str] = set()
     for ss in spaces or []:
         seen: dict[tuple[Any, Any], set[Optional[str]]] = {}
-        for dim in (ss.get("inputDimension", []) or []) + (ss.get("outputDimension", []) or []):
+        for dim in (ss.get("inputParameter", []) or []) + (ss.get("outputProperty", []) or []):
             key = (as_str(dim.get("quantity")), dim.get("appliesTo"))
             seen.setdefault(key, set()).add(as_str(dim.get("phase")))
         if any(len(phases) > 1 for phases in seen.values()):

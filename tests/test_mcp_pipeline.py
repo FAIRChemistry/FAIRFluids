@@ -704,7 +704,7 @@ def test_a_long_table_shows_its_last_rows_too(parsed):
 def _document_with(quantity: str, unit: str, values: list[float]) -> dict:
     return {
         "stateSpace": [{
-            "outputDimension": [
+            "outputProperty": [
                 {"dimensionID": "d", "quantity": quantity, "unit": {"ucumCode": unit}}
             ]
         }],

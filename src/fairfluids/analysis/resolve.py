@@ -429,11 +429,11 @@ def _statespace_index(doc: dict) -> dict[str, tuple[dict[str, Axis], frozenset[s
         by_phase = ss.get("stateSpaceID") in split
         axes: dict[str, Axis] = {}
         output_keys: set[str] = set()
-        for dim in ss.get("inputDimension", []):
+        for dim in ss.get("inputParameter", []):
             ax = _dim_to_axis(dim, "input", split_by_phase=by_phase)
             if ax:
                 axes[ax.dimension_id] = ax
-        for dim in ss.get("outputDimension", []):
+        for dim in ss.get("outputProperty", []):
             ax = _dim_to_axis(dim, "output", split_by_phase=by_phase)
             if ax:
                 axes[ax.dimension_id] = ax

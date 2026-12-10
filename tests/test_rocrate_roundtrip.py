@@ -30,8 +30,8 @@ DOC = {
                 "component": [{"compoundID": "urea"}, {"compoundID": "water"}]}],
     "stateSpace": [{
         "stateSpaceID": "ss1",
-        "inputDimension": [{"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}}],
-        "outputDimension": [{"dimensionID": "y", "quantity": "density", "unit": {"ucumCode": "kg/m3"}}],
+        "inputParameter": [{"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}}],
+        "outputProperty": [{"dimensionID": "y", "quantity": "density", "unit": {"ucumCode": "kg/m3"}}],
     }],
     "method": [{"methodID": "m1", "type": "experimental"}],
     "dataset": [{
@@ -106,7 +106,7 @@ def _doc_with_every_top_level_field() -> dict:
         {"derivationID": "der_avg", "operationType": "averaging", "sourceDatapoint": ["p1"]},
         {"derivationID": "der_unused", "operationType": "other"},
     ]
-    doc["stateSpace"][0]["outputDimension"][0]["derivationID"] = "der_avg"
+    doc["stateSpace"][0]["outputProperty"][0]["derivationID"] = "der_avg"
     doc["dataset"][0]["series"][0]["datapoint"][1]["outputValue"][0]["derivationID"] = "der_avg"
     doc["externalReference"] = [{"referenceID": "ref1", "identifier": "https://example.org/x"}]
     return doc
@@ -142,7 +142,7 @@ def test_an_entry_pulls_in_what_it_refers_to_transitively():
 
     doc = copy.deepcopy(DOC)
     doc["method"].append({"methodID": "m_dim", "type": "experimental"})
-    doc["stateSpace"][0]["outputDimension"][0]["methodID"] = "m_dim"
+    doc["stateSpace"][0]["outputProperty"][0]["methodID"] = "m_dim"
     doc["compound"].append({"compoundID": "unused"})
     sub = entry_subset(doc, doc["dataset"][0])
     assert [m["methodID"] for m in sub["method"]] == ["m1", "m_dim"]

@@ -30,8 +30,8 @@ DOC = {
                 "component": [{"compoundID": "urea"}, {"compoundID": "water"}]}],
     "stateSpace": [{
         "stateSpaceID": "ss1",
-        "inputDimension": [{"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}}],
-        "outputDimension": [{"dimensionID": "y", "quantity": "density", "unit": {"ucumCode": "kg/m3"}}],
+        "inputParameter": [{"dimensionID": "T", "quantity": "temperature", "unit": {"ucumCode": "K"}}],
+        "outputProperty": [{"dimensionID": "y", "quantity": "density", "unit": {"ucumCode": "kg/m3"}}],
     }],
     "method": [{"methodID": "m1", "type": "experimental"}],
     "dataset": [

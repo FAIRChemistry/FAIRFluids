@@ -222,7 +222,7 @@ def _axis_attrs(state_spaces: list[dict], split_ids: set[str]) -> dict[str, dict
     attrs: dict[str, dict] = {}
     for ss in state_spaces:
         phase_suffix = ss.get("stateSpaceID") in split_ids
-        for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+        for role, key in (("input", "inputParameter"), ("output", "outputProperty")):
             for dim in ss.get(key, []) or []:
                 label = _col_name(dim, phase_suffix=phase_suffix)
                 if label in attrs:
@@ -259,7 +259,7 @@ def _dim_index(state_spaces: list[dict]) -> dict[str, dict[str, dict]]:
     index: dict[str, dict[str, dict]] = {}
     for ss in state_spaces:
         dims: dict[str, dict] = {}
-        for dim in ss.get("inputDimension", []) + ss.get("outputDimension", []):
+        for dim in ss.get("inputParameter", []) + ss.get("outputProperty", []):
             if dim.get("dimensionID"):
                 dims[dim["dimensionID"]] = dim
         index[ss.get("stateSpaceID")] = dims
@@ -872,7 +872,7 @@ def uncertainty_budget(doc: Any) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for ss in d.get("stateSpace", []):
         ssid = ss.get("stateSpaceID")
-        for role, key in (("input", "inputDimension"), ("output", "outputDimension")):
+        for role, key in (("input", "inputParameter"), ("output", "outputProperty")):
             for dim in ss.get(key, []) or []:
                 for con in dim.get("uncertaintyComponent", []) or []:
                     for dataset_id in by_space.get(ssid) or [None]:

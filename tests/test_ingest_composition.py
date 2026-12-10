@@ -321,7 +321,7 @@ def test_excess_quantity_gets_reference_state(tmp_path):
         ],
     )
     doc = from_thermoml(path)
-    out = doc.dataset[0].series and doc.stateSpace[0].outputDimension[0]
+    out = doc.dataset[0].series and doc.stateSpace[0].outputProperty[0]
     assert out.quantity.value == "excess_molar_volume"
     assert out.referenceState is not None
     assert out.referenceState.standardState == "ideal mixture"
@@ -347,7 +347,7 @@ def test_self_diffusion_applies_to_sole_component(tmp_path):
         ],
     )
     doc = from_thermoml(path)
-    out = doc.stateSpace[0].outputDimension[0]
+    out = doc.stateSpace[0].outputProperty[0]
     assert out.quantity.value == "self_diffusion_coefficient"
     assert out.appliesTo == "water"
     assert "SS002" not in {i.code for i in validate(doc)}
@@ -485,7 +485,7 @@ def test_solubility_output_infers_solute_appliesto(tmp_path):
         ],
     )
     doc = from_thermoml(path)
-    out = doc.stateSpace[0].outputDimension[0]
+    out = doc.stateSpace[0].outputProperty[0]
     assert out.quantity.value == "molality"
     assert out.appliesTo == "lithium_chloride"
     assert "SS002" not in {i.code for i in validate(doc)}

@@ -333,19 +333,19 @@ _CONSUMED = (
     "system.component.compoundID",
     "stateSpace.stateSpaceID",
     "stateSpace.name",
-    "stateSpace.inputDimension.dimensionID",
-    "stateSpace.inputDimension.quantity",
-    "stateSpace.inputDimension.unit",
-    "stateSpace.inputDimension.axisIndex",
-    "stateSpace.inputDimension.appliesTo",
-    "stateSpace.inputDimension.phase",
-    "stateSpace.outputDimension.dimensionID",
-    "stateSpace.outputDimension.quantity",
-    "stateSpace.outputDimension.unit",
-    "stateSpace.outputDimension.axisIndex",
-    "stateSpace.outputDimension.appliesTo",
-    "stateSpace.outputDimension.phase",
-    "stateSpace.outputDimension.methodID",
+    "stateSpace.inputParameter.dimensionID",
+    "stateSpace.inputParameter.quantity",
+    "stateSpace.inputParameter.unit",
+    "stateSpace.inputParameter.axisIndex",
+    "stateSpace.inputParameter.appliesTo",
+    "stateSpace.inputParameter.phase",
+    "stateSpace.outputProperty.dimensionID",
+    "stateSpace.outputProperty.quantity",
+    "stateSpace.outputProperty.unit",
+    "stateSpace.outputProperty.axisIndex",
+    "stateSpace.outputProperty.appliesTo",
+    "stateSpace.outputProperty.phase",
+    "stateSpace.outputProperty.methodID",
     "method.methodID",
     "method.type",
     "method.name",
@@ -680,7 +680,7 @@ class _Exporter:
             if e.get("dimensionID")
         }
         inputs = sorted(
-            (d for d in space.get("inputDimension") or [] if d["dimensionID"] not in comp_dims),
+            (d for d in space.get("inputParameter") or [] if d["dimensionID"] not in comp_dims),
             key=lambda d: (d.get("axisIndex", 0), d["dimensionID"]),
         )
         point_dims = {
@@ -862,7 +862,7 @@ class _Exporter:
     def _properties(self, ds: dict, space: dict) -> list[tuple[dict, _VarSpec, Optional[dict], Optional[str]]]:
         out = []
         for d in sorted(
-            space.get("outputDimension") or [],
+            space.get("outputProperty") or [],
             key=lambda d: (d.get("axisIndex", 0), d["dimensionID"]),
         ):
             spec = self._spec_for_dim(d, "output")
@@ -1003,7 +1003,7 @@ class _Exporter:
             return self._composition_terms(comp)
         dim_id = cond.get("dimensionID")
         dim = None
-        for d in space.get("inputDimension") or []:
+        for d in space.get("inputParameter") or []:
             if d["dimensionID"] == dim_id:
                 dim = d
         if dim is None:

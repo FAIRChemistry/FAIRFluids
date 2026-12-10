@@ -492,12 +492,12 @@ __name__ `string`
 - Optional human-readable name (e.g. 'T-scan -> density, viscosity').
 
 
-__inputDimension__* [`list[Dimension]`](#dimension)
+__inputParameter__* [`list[Dimension]`](#dimension)
 
 - The independent axes — the n in R^n. At least one input dimension is required. Array position carries NO meaning; the canonical input-vector ordering for ML is given by each Dimension's  (or, if unset, by sorting on ).
 
 
-__outputDimension__* [`list[Dimension]`](#dimension)
+__outputProperty__* [`list[Dimension]`](#dimension)
 
 - The observed properties — the m in R^m. At least one output dimension is required. As for inputs, ordering is carried by , not by array position.
 

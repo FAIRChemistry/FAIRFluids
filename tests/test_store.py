@@ -38,11 +38,11 @@ def _doc(doc_id, *, compounds, system, T, density, extra_output=None):
         }],
         "stateSpace": [{
             "stateSpaceID": "ss",
-            "inputDimension": [
+            "inputParameter": [
                 {"dimensionID": "T", "quantity": "temperature",
                  "unit": {"ucumCode": "K"}},
             ],
-            "outputDimension": outputs,
+            "outputProperty": outputs,
         }],
         "dataset": [{
             "datasetID": "ds",
@@ -115,11 +115,11 @@ def test_dataframe_concatenates_and_canonicalises_units():
         "documentID": "kpa-doc",
         "stateSpace": [{
             "stateSpaceID": "ss",
-            "inputDimension": [
+            "inputParameter": [
                 {"dimensionID": "P", "quantity": "pressure",
                  "unit": {"ucumCode": "kPa"}},
             ],
-            "outputDimension": [
+            "outputProperty": [
                 {"dimensionID": "rho", "quantity": "density",
                  "unit": {"ucumCode": "kg/m3"}},
             ],
@@ -178,7 +178,7 @@ def test_property_table_merges_one_quantity_reported_in_two_units():
     kg/m3 label, leave two columns with one name, and return an empty table."""
     gcm3 = _doc("10.example/gcm3", compounds=["water"], system="pure-water",
                 T=320.0, density=0.989)
-    gcm3["stateSpace"][0]["outputDimension"][0]["unit"] = {"ucumCode": "g/cm3"}
+    gcm3["stateSpace"][0]["outputProperty"][0]["unit"] = {"ucumCode": "g/cm3"}
 
     table = DocumentStore([WATER_DOC, gcm3]).property_table("density", against="temperature")
 

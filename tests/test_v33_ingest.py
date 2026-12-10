@@ -52,7 +52,7 @@ def test_measurement_parameter_keeps_its_axis(tmp_path):
     fallback and was dropped with a warning (audit #1)."""
     doc = _binary_mixture(tmp_path)
     dims = {
-        d.dimensionID: d for ss in doc.stateSpace for d in ss.inputDimension
+        d.dimensionID: d for ss in doc.stateSpace for d in ss.inputParameter
     }
     wavelength = [d for d in dims.values() if d.quantity.value == "wavelength"]
     assert len(wavelength) == 1
@@ -76,7 +76,7 @@ def test_composition_coordinates_are_declared_and_bound(tmp_path):
     axes = {
         d.dimensionID: d
         for ss in doc.stateSpace
-        for d in ss.inputDimension
+        for d in ss.inputParameter
         if d.quantity.value == "mole_fraction"
     }
     assert set(axes) == {"x_water", "x_urea"}
@@ -100,7 +100,7 @@ def test_axis_indices_stay_contiguous(tmp_path):
     """Composition axes continue the input group's numbering (SS003)."""
     doc = _binary_mixture(tmp_path)
     for ss in doc.stateSpace:
-        idx = sorted(d.axisIndex for d in ss.inputDimension)
+        idx = sorted(d.axisIndex for d in ss.inputParameter)
         assert idx == list(range(len(idx)))
 
 
@@ -238,7 +238,7 @@ def test_property_level_declaration_reaches_every_value(tmp_path):
 def test_loaders_refuse_pre_v33_documents():
     with pytest.raises(UnsupportedDocumentVersion) as exc:
         check_document_version({"version": "3.2"})
-    assert "3.3" in str(exc.value) and "migrate" in str(exc.value).lower()
+    assert "3.3" in str(exc.value) and "re-ingest" in str(exc.value).lower()
 
     with pytest.raises(UnsupportedDocumentVersion):
         to_dataframe({"version": "3.2.1", "dataset": []})

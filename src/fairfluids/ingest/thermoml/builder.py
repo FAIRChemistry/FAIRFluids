@@ -9,9 +9,9 @@ quantities that vary from row to row, and *Properties* are the measured
 outputs. The new schema expresses the same shape as:
 
     PureOrMixtureData  ->  DataSet   (+ one System, StateSpace, Method)
-      Constraints      ->  StateSpace.inputDimension  + Series.condition (fixed)
-      Variables        ->  StateSpace.inputDimension  + DataPoint.inputValue
-      Properties       ->  StateSpace.outputDimension + DataPoint.outputValue
+      Constraints      ->  StateSpace.inputParameter  + Series.condition (fixed)
+      Variables        ->  StateSpace.inputParameter  + DataPoint.inputValue
+      Properties       ->  StateSpace.outputProperty + DataPoint.outputValue
       each NumValues   ->  DataPoint
 
 Compounds, systems, methods and state spaces are defined once at document level
@@ -647,8 +647,8 @@ class _Builder:
             StateSpace(
                 stateSpaceID=ss_id,
                 name=self._state_space_name(input_dims, output_dims),
-                inputDimension=input_dims + comp_dims,
-                outputDimension=output_dims,
+                inputParameter=input_dims + comp_dims,
+                outputProperty=output_dims,
             )
         )
         self.datasets.append(

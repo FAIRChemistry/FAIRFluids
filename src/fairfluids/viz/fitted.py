@@ -75,11 +75,11 @@ def _observed_points(dataset: Any, fitted_model: Any, statespace: Any, feature_q
         return np.array([]), np.array([])
     fitted_q = _clean(fitted_model.fittedQuantity)
     x_dim = next(
-        (d.dimensionID for d in statespace.inputDimension or [] if _clean(d.quantity) == feature_quantity),
+        (d.dimensionID for d in statespace.inputParameter or [] if _clean(d.quantity) == feature_quantity),
         None,
     )
     y_dim = next(
-        (d.dimensionID for d in statespace.outputDimension or [] if _clean(d.quantity) == fitted_q),
+        (d.dimensionID for d in statespace.outputProperty or [] if _clean(d.quantity) == fitted_q),
         None,
     )
     ids = set(fitted_model.sourceDatapoint or [])
@@ -96,7 +96,7 @@ def _observed_points(dataset: Any, fitted_model: Any, statespace: Any, feature_q
                 ys.append(y)
     dims = {
         d.dimensionID: d
-        for d in list(statespace.inputDimension or []) + list(statespace.outputDimension or [])
+        for d in list(statespace.inputParameter or []) + list(statespace.outputProperty or [])
     }
     return (
         _in_equation_unit(np.array(xs), dims.get(x_dim), fitted_model),

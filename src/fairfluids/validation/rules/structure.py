@@ -118,7 +118,7 @@ def _short(value: object, limit: int = 60) -> str:
 #: generated model cannot say which lists are required; this table does, and
 #: ``tests/test_validation.py`` re-reads it from ``specifications/model3.3.md``.
 REQUIRED_LISTS: dict[str, tuple[str, ...]] = {
-    "StateSpace": ("inputDimension", "outputDimension"),
+    "StateSpace": ("inputParameter", "outputProperty"),
     "MolarBasis": ("constituent",),
     "Composition": ("entry",),
     "FittedModel": ("parameter",),
@@ -126,12 +126,12 @@ REQUIRED_LISTS: dict[str, tuple[str, ...]] = {
 
 
 #: Required by the spec but not enforced yet — each an open schema decision.
-#: StateSpace.inputDimension: a melting point, boiling point or transition
+#: StateSpace.inputParameter: a melting point, boiling point or transition
 #: enthalpy of a pure compound is one value with no state variable (an R^0
 #: state space); 28 of 150 sampled ThermoML corpus documents have one. Whether
 #: the spec relaxes "at least one input dimension" or the ingest must declare
 #: an axis is a v3.4 decision (architecture audit 2026-11-18, Phase 2).
-NOT_ENFORCED: frozenset[tuple[str, str]] = frozenset({("StateSpace", "inputDimension")})
+NOT_ENFORCED: frozenset[tuple[str, str]] = frozenset({("StateSpace", "inputParameter")})
 
 
 @rule("STR002", level=1, severity=Severity.ERROR)

@@ -80,7 +80,7 @@ def test_a_binding_names_the_document_s_own_axis(fitted_document):
     declared = {
         dim.dimensionID
         for space in fitted_document.stateSpace
-        for dim in list(space.inputDimension) + list(space.outputDimension)
+        for dim in list(space.inputParameter) + list(space.outputProperty)
     }
     bound = {v.symbol: v.dimensionID for v in model.variable}
     assert bound["T"] in declared
@@ -196,11 +196,11 @@ def fitted_document_in_mpas(tmp_path):
     viscosity = {
         dim.dimensionID
         for space in doc.stateSpace
-        for dim in space.outputDimension
+        for dim in space.outputProperty
         if dim.quantity.value == "viscosity"
     }
     for space in doc.stateSpace:
-        for dim in space.outputDimension:
+        for dim in space.outputProperty:
             if dim.dimensionID in viscosity:
                 dim.unit.ucumCode = "mPa.s"
                 dim.unit.name = "mPa.s"
@@ -225,7 +225,7 @@ def test_a_binding_states_the_unit_the_equation_expects(fitted_document_in_mpas)
     model = _only_model(doc)
     eta = next(v for v in model.variable if v.role.value == "output")
     declared = next(
-        dim for space in doc.stateSpace for dim in space.outputDimension
+        dim for space in doc.stateSpace for dim in space.outputProperty
         if dim.dimensionID == eta.dimensionID
     )
     assert declared.unit.ucumCode == "mPa.s"

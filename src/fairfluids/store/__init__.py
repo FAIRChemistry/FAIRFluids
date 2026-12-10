@@ -102,7 +102,7 @@ def _output_quantities(doc: dict, state_space_id: Any) -> set[str]:
         if ss.get("stateSpaceID") == state_space_id:
             return {
                 _as_str(d.get("quantity"))
-                for d in ss.get("outputDimension", [])
+                for d in ss.get("outputProperty", [])
                 if d.get("quantity")
             }
     return set()
@@ -113,7 +113,7 @@ def _dims_of(doc: dict, state_space_id: Any) -> dict[str, dict]:
         if ss.get("stateSpaceID") == state_space_id:
             return {
                 d["dimensionID"]: d
-                for d in ss.get("inputDimension", []) + ss.get("outputDimension", [])
+                for d in ss.get("inputParameter", []) + ss.get("outputProperty", [])
                 if d.get("dimensionID")
             }
     return {}
@@ -369,7 +369,7 @@ class DocumentStore:
             for ds in doc.get("dataset", []):
                 ss = spaces.get(ds.get("stateSpaceID")) or {}
                 n_points = sum(len(s.get("datapoint", [])) for s in ds.get("series", []))
-                for dim in ss.get("outputDimension", []):
+                for dim in ss.get("outputProperty", []):
                     quantity = _as_str(dim.get("quantity"))
                     if not quantity:
                         continue
