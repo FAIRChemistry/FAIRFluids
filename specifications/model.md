@@ -2116,7 +2116,8 @@ written from now on declares (`version` = '1.0'). Its content is that of the
 internal draft 3.4 described below.
 
 **Version numbers.** FAIRFluids 0.x is the schema of the first publication
-(Gabriel & Pleiss, J. Chem. Eng. Data 2026; tag `v0.1.0` of the repository).
+(Gabriel & Pleiss, J. Chem. Eng. Data 2026; tag `jced-2026` of the
+repository, the last 0.x state tag `v0.1.0`).
 The schema was then developed further in drafts numbered 3.0 to 3.4, which
 were never released; the sections below keep their history under those
 numbers. The schema and the `fairfluids` package now share one version line,

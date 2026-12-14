@@ -15,7 +15,8 @@ The schema itself is generated from a single Markdown spec
 
 The schema and the `fairfluids` package share one version line. 1.0 is the
 first release of this schema; it is **not compatible with FAIRFluids 0.x**, the
-version of the first publication (J. Chem. Eng. Data 2026, tag `v0.1.0`).
+version of the first publication (J. Chem. Eng. Data 2026; tag `jced-2026`,
+last 0.x state tag `v0.1.0`).
 Readers refuse 0.x documents; they are re-ingested from their source. The
 schema went through unreleased drafts numbered 3.0–3.4 on the way, and
 documents of the drafts 3.3 and 3.4 read as 1.0

@@ -2,7 +2,7 @@
 
 **FAIRFluids 1.0** is the first released version of this schema. It is not
 compatible with FAIRFluids 0.x (the schema of the JCED 2026 paper, tag
-``v0.1.0``): a 0.x document stated its version as an object
+``jced-2026``; last 0.x state ``v0.1.0``): a 0.x document stated its version as an object
 (``versionMajor``/``versionMinor``) and has none of the state-space structure
 every reader here relies on. Such documents are refused; they are re-ingested
 from their source.
