@@ -1,6 +1,6 @@
 """Check that the generated schema still matches the Markdown spec.
 
-``src/fairfluids/core/lib.py`` is generated from ``specifications/model3.3.md``
+``src/fairfluids/core/lib.py`` is generated from ``specifications/model.md``
 by ``mdmodels-core``, the Python build of md-models (the ``schema`` extra, where
 its version is pinned). This script regenerates it and compares.
 
@@ -28,7 +28,7 @@ from pathlib import Path
 from rich.console import Console
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = ROOT / "specifications" / "model3.3.md"
+SPEC = ROOT / "specifications" / "model.md"
 TARGET = ROOT / "src" / "fairfluids" / "core" / "lib.py"
 
 #: Rich directly, not ``fairfluids.console``: importing the package

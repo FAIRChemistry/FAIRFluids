@@ -110,8 +110,8 @@ def test_a_v33_document_without_inline_preparation_still_reads():
     check_document_version({"version": "3.3", "dataset": [{"series": [{"seriesID": "s"}]}]})
 
 
-def test_the_version_floor_message_names_the_floor_not_the_current_version():
-    with pytest.raises(UnsupportedDocumentVersion, match=r"reads v3\.3 and later"):
+def test_the_refusal_of_an_old_draft_names_what_is_read():
+    with pytest.raises(UnsupportedDocumentVersion, match=r"FAIRFluids 1\.0 and the drafts 3\.3 and 3\.4"):
         check_document_version({"version": "3.2"})
 
 

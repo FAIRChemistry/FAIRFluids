@@ -116,7 +116,10 @@ class FAIRFluidsDocument(BaseModel):
     version: Optional[str] = Field(
         default=None,
         description="""Schema version this document conforms to, as a
-        semantic version string (e.g. '3.3').""",
+        semantic version string (e.g. '1.0').
+        Which software wrote the document
+        is recorded in Curation.tool and
+        Curation.toolVersion.""",
     )
     citation: Optional[Citation] = Field(
         default=None,

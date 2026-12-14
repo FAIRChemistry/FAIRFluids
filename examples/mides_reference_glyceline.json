@@ -1,6 +1,6 @@
 {
   "documentID": "fairfluids-example-mides-glyceline",
-  "version": "3.4",
+  "version": "1.0",
   "citation": {
     "title": "Synthetic MIDES reference example (not measured) - FAIRFluids",
     "author": [],
@@ -24,9 +24,9 @@
     "date": "2026-12-10",
     "extractionMethod": "programmatic",
     "tool": "fairfluids.ingest.tabular",
-    "toolVersion": "3.3.2",
+    "toolVersion": "1.0.0",
     "reviewStatus": "unreviewed",
-    "@id": "fairfluids:Curation/2ade0ee3e5afb5fa",
+    "@id": "fairfluids:Curation/7d1b3abccb780cfc",
     "@type": [
       "fairfluids:Curation"
     ],

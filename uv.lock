@@ -529,7 +529,7 @@ wheels = [
 
 [[package]]
 name = "fairfluids"
-version = "3.3.2"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },

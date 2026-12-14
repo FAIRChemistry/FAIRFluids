@@ -1,6 +1,6 @@
 ```mermaid
 classDiagram
-    %% GENERATED from specifications/model3.3.md by scripts/gen_mermaid.py — do not edit by hand
+    %% GENERATED from specifications/model.md by scripts/gen_mermaid.py — do not edit by hand
     %% Class definitions with attributes
     class FAIRFluidsDocument {
         +documentID?: string

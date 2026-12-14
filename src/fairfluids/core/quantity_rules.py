@@ -1,6 +1,6 @@
 """Single source of truth: what each ``QuantityKind`` is, one row per kind.
 
-``core.lib.QuantityKind`` is generated from ``specifications/model3.3.md``, and
+``core.lib.QuantityKind`` is generated from ``specifications/model.md``, and
 md-models enum members carry no attributes. Everything the code needs to know
 *about* a quantity therefore lives in :data:`RULES` — one row for every member,
 read by the ingest producers and by the validator alike, so they cannot drift:
@@ -21,7 +21,7 @@ for a QuantityKind without a row, so a new kind gets a decision, not a silent
 default. A string that is *not* a QuantityKind (a foreign document's typo)
 still gets the safe defaults: appliesTo FORBIDDEN, no group.
 
-Decisions recorded in the table (model3.3.md § QuantityKind):
+Decisions recorded in the table (model.md § QuantityKind):
 
 * REQUIRED appliesTo — the composition measures, partial pressure, and the
   output properties that are one component's (activity, activity and fugacity
@@ -57,7 +57,7 @@ class AppliesTo(Enum):
 
 
 class QuantityGroup(Enum):
-    """The three vocabulary groups of model3.3.md § QuantityKind.
+    """The three vocabulary groups of model.md § QuantityKind.
 
     The grouping states the *typical* role of a quantity — what is independent
     is decided by the experiment, so an atypical side is advisory (INFO), never
@@ -243,7 +243,7 @@ def default_reference_state(quantity: Union[QuantityKind, str, None]) -> Optiona
 
 
 def quantity_group(quantity: Union[QuantityKind, str, None]) -> Optional[QuantityGroup]:
-    """Classify *quantity* into its model3.3.md vocabulary group.
+    """Classify *quantity* into its model.md vocabulary group.
 
     A string that is no QuantityKind, or ``None``, returns ``None``.
     """

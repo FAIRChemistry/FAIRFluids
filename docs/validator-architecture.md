@@ -1,4 +1,4 @@
-# FAIRFluids v3.3 — Validator architecture
+# FAIRFluids 1.0 — Validator architecture
 
 *Architecture of the semantic validation layer. Pydantic enforces the
 **structure** (L0: types, enums, required fields); on top of that, the
@@ -340,7 +340,7 @@ validate(document, *, level=None, config=None) -> Report   # validation/__init__
 
 ## 6. Two complementary backends
 
-The schema is generated from `specifications/model3.3.md` — md-models can emit
+The schema is generated from `specifications/model.md` — md-models can emit
 **several** validation forms. A **two-backend approach** is recommended:
 
 1. **Python rule engine (this document).** For imperative/semantic rules

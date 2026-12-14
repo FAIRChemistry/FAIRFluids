@@ -234,7 +234,7 @@ __documentID__ `string`
 
 __version__ `string`
 
-- Schema version this document conforms to, as a semantic version string (e.g. '3.3').
+- Schema version this document conforms to, as a semantic version string (e.g. '1.0'). Which software wrote the document is recorded in Curation.tool and Curation.toolVersion.
 
 
 __citation__ [`Citation`](#citation)

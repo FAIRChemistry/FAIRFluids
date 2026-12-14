@@ -96,7 +96,7 @@ CANONICAL_UNITS: dict[str, str] = {
     # reaction with any other change in amount states its unit as the
     # literal string "kPa^n", which never maps to a code, so the value
     # keeps its raw label and the property is skipped rather than
-    # converted (model3.3.md, QuantityKind).
+    # converted (model.md, QuantityKind).
     "equilibrium_constant_partial_pressure": "kPa",
     "et30": "kJ/mol",
     "eutectic_temperature": "K",

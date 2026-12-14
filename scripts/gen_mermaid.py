@@ -1,6 +1,6 @@
 """Generate the Mermaid class diagram from the Markdown spec.
 
-The diagram in ``schemes/`` is a projection of ``specifications/model3.3.md``
+The diagram in ``schemes/`` is a projection of ``specifications/model.md``
 and drifts when maintained by hand (that is how v3.2 lost ``closure`` and the
 ``source*`` fields). This script derives it mechanically: every ``###`` class
 section becomes a ``class`` block with its attributes, every ``###`` enum
@@ -10,7 +10,7 @@ enum a relation — in spec order, one relation per field.
 
 Usage::
 
-    python scripts/gen_mermaid.py            # write schemes/mermaid_v3.3.md
+    python scripts/gen_mermaid.py            # write schemes/mermaid.md
     python scripts/gen_mermaid.py --check    # exit 1 if the file is stale
 """
 
@@ -23,8 +23,8 @@ from pathlib import Path
 from rich.console import Console
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = ROOT / "specifications" / "model3.3.md"
-TARGET = ROOT / "schemes" / "mermaid_v3.3.md"
+SPEC = ROOT / "specifications" / "model.md"
+TARGET = ROOT / "schemes" / "mermaid.md"
 
 #: Rich directly, not ``fairfluids.console``: this script needs no
 #: more than the spec.
@@ -92,7 +92,7 @@ def render(classes, enums) -> str:
     out: list[str] = [
         "```mermaid",
         "classDiagram",
-        "    %% GENERATED from specifications/model3.3.md by"
+        "    %% GENERATED from specifications/model.md by"
         " scripts/gen_mermaid.py — do not edit by hand",
         "    %% Class definitions with attributes",
     ]

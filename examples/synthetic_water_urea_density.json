@@ -1,6 +1,6 @@
 {
   "documentID": "10.0000/fairfluids-example-density",
-  "version": "3.4",
+  "version": "1.0",
   "citation": {
     "doi": "10.0000/fairfluids-example-density",
     "title": "Synthetic example data (not measured) - FAIRFluids",
@@ -23,11 +23,11 @@
   },
   "curation": {
     "extractionMethod": "thermoml_import",
-    "tool": "FF2 thermoml ingest",
-    "toolVersion": "3.3.2",
+    "tool": "fairfluids.ingest.thermoml",
+    "toolVersion": "1.0.0",
     "sourceHash": "b4c1b3513051f6b2c6604ee34bdcb4a4b0fa296a992ed5e7723ad7e6a20a0b80",
     "reviewStatus": "unreviewed",
-    "@id": "fairfluids:Curation/6322ff395620ccaf",
+    "@id": "fairfluids:Curation/178d9d16fc8d225a",
     "@type": [
       "fairfluids:Curation"
     ],

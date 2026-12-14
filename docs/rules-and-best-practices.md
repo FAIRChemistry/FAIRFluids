@@ -1,4 +1,4 @@
-# FAIRFluids v3.3 — Rules, Limits & Best Practices
+# FAIRFluids 1.0 — Rules, Limits & Best Practices
 
 *Rulebook for authors of documents, ingest adapters and extensions. The
 "MUST/SHOULD/MAY" language follows RFC 2119. Some of what is stated here is
@@ -158,7 +158,7 @@ REQUIRED in order to propagate correlated parameters (e.g. VFT B–T0) correctly
 ## 8. Extension rules (for developers)
 
 - **R8.1** `src/fairfluids/core/lib.py` is **generated** — never edit it by hand.
-Changes go into `specifications/model3.3.md`, then `python scripts/check_schema_sync.py --write`.
+Changes go into `specifications/model.md`, then `python scripts/check_schema_sync.py --write`.
 - **R8.2** New `QuantityKind`/`MethodType` values are added in the Markdown enum.
 For component-specific quantities, document the `appliesTo` rule.
 - **R8.3** Ontology terms are bound as `Term:` annotations in the Markdown

@@ -103,7 +103,8 @@ describe physics.
 - version
   - Type: string
   - Description: Schema version this document conforms to, as a semantic
-    version string (e.g. '3.3').
+    version string (e.g. '1.0'). Which software wrote the document is
+    recorded in Curation.tool and Curation.toolVersion.
 - citation
   - Type: Citation
   - Description: Default bibliographic source for the whole document.
@@ -2108,6 +2109,25 @@ SHEAR_RATE = shear_rate
 
 # 10. Changelog
 
+## FAIRFluids 1.0
+
+The first released version of this schema, and the version every document
+written from now on declares (`version` = '1.0'). Its content is that of the
+internal draft 3.4 described below.
+
+**Version numbers.** FAIRFluids 0.x is the schema of the first publication
+(Gabriel & Pleiss, J. Chem. Eng. Data 2026; tag `v0.1.0` of the repository).
+The schema was then developed further in drafts numbered 3.0 to 3.4, which
+were never released; the sections below keep their history under those
+numbers. The schema and the `fairfluids` package now share one version line,
+starting at 1.0.
+
+**Breaking against 0.x, without migration.** A 0.x document (a root
+`fluid` list, its version an object of `versionMajor`/`versionMinor`) is
+refused by every reader; it is re-ingested from its source. Documents of the
+drafts 3.3 and 3.4 are read as 1.0, under the conditions of v3.4 below;
+earlier drafts are refused.
+
 ## v3.3.2 → v3.4
 
 **The physical sample is its own entity.** Until v3.3 a `Series` was the
@@ -2130,7 +2150,7 @@ executable preparation and purification protocols.
 
 **Input parameters and output properties.** `StateSpace.inputDimension`
 and `outputDimension` are renamed `inputParameter` and `outputProperty`,
-the terms of FAIRFluids v1 and ThermoML. The structure is unchanged: both
+the terms of FAIRFluids 0.x and ThermoML. The structure is unchanged: both
 are lists of `Dimension`, and the role, not the quantity, decides which
 list an axis belongs to. `DataPoint.inputValue`/`outputValue` keep their
 names, which pair with the new ones by prefix.

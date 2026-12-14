@@ -100,7 +100,7 @@ IDENTIFIER_FIELDS: dict[str, str] = {
     "KeyValue": "name",
 }
 
-#: The spec's Identifier type (model3.3.md § Identifier): lowercase, starting
+#: The spec's Identifier type (model.md § Identifier): lowercase, starting
 #: with a letter, no whitespace, path separators or quotes.
 IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
 

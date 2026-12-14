@@ -249,5 +249,29 @@ def test_missing_version_is_accepted():
     (authoring UI, PDF extraction) remain serializable mid-construction."""
     check_document_version({})
     check_document_version({"version": None})
-    check_document_version({"version": "3.3"})
-    check_document_version({"version": "4.0"})
+    check_document_version({"version": "1.0"})
+    check_document_version({"version": "2.0"})
+
+
+def test_the_released_schema_is_1_0():
+    assert SCHEMA_VERSION == "1.0"
+
+
+@pytest.mark.parametrize("draft", ["3.3", "3.4", "3.4.0"])
+def test_the_drafts_3_3_and_3_4_read_as_1_0(draft):
+    """Documents of the unreleased drafts exist locally (workspaces, graph)."""
+    check_document_version({"version": draft})
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        {"version": {"versionMajor": 0, "versionMinor": 1}},
+        {"version": "0.1"},
+        {"fluid": [], "compound": []},
+    ],
+    ids=["version-object", "version-0.1", "no-version-but-fluid"],
+)
+def test_a_fairfluids_0x_document_is_refused(doc):
+    with pytest.raises(UnsupportedDocumentVersion, match="FAIRFluids 0.x"):
+        check_document_version(doc)

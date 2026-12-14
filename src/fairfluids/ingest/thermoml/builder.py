@@ -1076,7 +1076,7 @@ class _Builder:
             citation=self.build_citation(),
             curation=Curation(
                 extractionMethod=ExtractionMethod.THERMOML_IMPORT,
-                tool="FF2 thermoml ingest",
+                tool="fairfluids.ingest.thermoml",
                 date=date.today().isoformat(),
                 reviewStatus=ReviewStatus.UNREVIEWED,
             ),

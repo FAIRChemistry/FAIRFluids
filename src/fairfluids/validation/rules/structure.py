@@ -8,7 +8,7 @@ check the references that are actually present.
 
 This rule is the dict-level mirror of the Pydantic requirement. The required
 field set is **read off the generated model** rather than restated here, so it
-tracks ``specifications/model3.3.md`` automatically and cannot drift.
+tracks ``specifications/model.md`` automatically and cannot drift.
 """
 
 from __future__ import annotations
@@ -116,7 +116,7 @@ def _short(value: object, limit: int = 60) -> str:
 #: List fields the spec marks required (``__field__`` with a ``Type: X[]``).
 #: md-models turns a required list into ``default_factory=list``, so the
 #: generated model cannot say which lists are required; this table does, and
-#: ``tests/test_validation.py`` re-reads it from ``specifications/model3.3.md``.
+#: ``tests/test_validation.py`` re-reads it from ``specifications/model.md``.
 REQUIRED_LISTS: dict[str, tuple[str, ...]] = {
     "StateSpace": ("inputParameter", "outputProperty"),
     "MolarBasis": ("constituent",),
@@ -211,7 +211,7 @@ def str003_unknown_fields(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
 
 @rule("STR004", level=1, severity=Severity.WARNING)
 def str004_identifier_pattern(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
-    """Every identifier matches ``^[a-z][a-z0-9_-]*$`` (model3.3.md § Identifier).
+    """Every identifier matches ``^[a-z][a-z0-9_-]*$`` (model.md § Identifier).
 
     Checked where an identifier is *defined* (core.identity.ID_SCOPES); a
     reference to it is held to the definition by the REF rules. A WARNING for

@@ -1,6 +1,6 @@
 {
   "documentID": "10.0000/fairfluids-example-sound-speed",
-  "version": "3.4",
+  "version": "1.0",
   "citation": {
     "doi": "10.0000/fairfluids-example-sound-speed",
     "title": "Synthetic example data (not measured) - FAIRFluids",
@@ -23,11 +23,11 @@
   },
   "curation": {
     "extractionMethod": "thermoml_import",
-    "tool": "FF2 thermoml ingest",
-    "toolVersion": "3.3.2",
+    "tool": "fairfluids.ingest.thermoml",
+    "toolVersion": "1.0.0",
     "sourceHash": "834d8ac4a0794ea9eb87d2011513d88d964f8af230f6889887459040b49be379",
     "reviewStatus": "unreviewed",
-    "@id": "fairfluids:Curation/d933ec9df3d4211e",
+    "@id": "fairfluids:Curation/f0f6d81de915a5f5",
     "@type": [
       "fairfluids:Curation"
     ],

@@ -1,7 +1,7 @@
 """FAIRFluids — a FAIR data model for thermophysical property data of fluids.
 
 The schema itself (:class:`~fairfluids.core.lib.FAIRFluidsDocument`) is generated
-from ``specifications/model3.3.md`` by md-models. Around it sit the ingest
+from ``specifications/model.md`` by md-models. Around it sit the ingest
 adapters, the semantic validator, the tidy-table/plotting layer, and the
 analysis stack.
 
@@ -28,7 +28,7 @@ from .store import DocumentStore
 from .validation import Config, Issue, Report, Severity, validate
 from .viz import summary, to_dataframe, uncertainty_budget
 
-__version__ = "3.3.2"
+__version__ = "1.0.0"
 
 #: Subpackages resolved on first attribute access (see :pep:`562`).
 _LAZY = (

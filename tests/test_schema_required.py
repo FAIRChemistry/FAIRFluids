@@ -1,7 +1,7 @@
 """Mandatory fields: Pydantic (construction) and STR001 (dict) must agree.
 
 The schema marks a small set of structurally-required fields in
-``specifications/model3.3.md`` (md-models' ``__bold__`` syntax). Pydantic
+``specifications/model.md`` (md-models' ``__bold__`` syntax). Pydantic
 enforces them for documents built through the model; STR001 enforces the same
 set for foreign JSON, reading it off the generated model so the two cannot
 drift apart.

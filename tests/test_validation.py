@@ -990,7 +990,7 @@ def test_str002_list_matches_the_spec():
 
     from fairfluids.validation.rules.structure import NOT_ENFORCED, REQUIRED_LISTS
 
-    spec = Path(__file__).resolve().parents[1] / "specifications" / "model3.3.md"
+    spec = Path(__file__).resolve().parents[1] / "specifications" / "model.md"
     if not spec.exists():
         pytest.skip("spec not present")
     declared: dict[str, set[str]] = {}
