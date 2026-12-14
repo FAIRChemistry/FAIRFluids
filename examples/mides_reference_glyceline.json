@@ -1013,7 +1013,57 @@
       "type": "experimental",
       "name": "Vibrating-tube density meter (Example DM 500)",
       "description": "Oscillating U-tube; calibrated with air and degassed water at 293.15 K.",
-      "parameter": [],
+      "parameter": [
+        {
+          "name": "calibration",
+          "value": "air and degassed water",
+          "@id": "fairfluids:KeyValue/method/calibration",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        },
+        {
+          "name": "controlSample",
+          "value": "degassed water at 293.15 K, in every session",
+          "@id": "fairfluids:KeyValue/method/controlSample",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        },
+        {
+          "name": "replicates",
+          "value": "repeated readings",
+          "numericValue": 1.0,
+          "@id": "fairfluids:KeyValue/method/replicates",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        }
+      ],
       "@id": "fairfluids:Method/method",
       "@type": [
         "fairfluids:Method"
@@ -1057,6 +1107,55 @@
             }
           },
           "@id": "fairfluids:KeyValue/rheometer/shearRate",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        },
+        {
+          "name": "calibration",
+          "value": "viscosity standard oil",
+          "@id": "fairfluids:KeyValue/rheometer/calibration",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        },
+        {
+          "name": "controlSample",
+          "value": "glycerol at 293.15 K, in every session",
+          "@id": "fairfluids:KeyValue/rheometer/controlSample",
+          "@type": [
+            "fairfluids:KeyValue"
+          ],
+          "@context": {
+            "fairfluids": "https://github.com/FAIRChemistry/FAIRFluids/",
+            "prov": "http://www.w3.org/ns/prov#",
+            "quantitykind": "http://qudt.org/vocab/quantitykind/",
+            "qudt": "http://qudt.org/schema/qudt/",
+            "schema": "https://schema.org/",
+            "unit": "http://qudt.org/vocab/unit/"
+          }
+        },
+        {
+          "name": "replicates",
+          "value": "repeated readings",
+          "numericValue": 1.0,
+          "@id": "fairfluids:KeyValue/rheometer/replicates",
           "@type": [
             "fairfluids:KeyValue"
           ],

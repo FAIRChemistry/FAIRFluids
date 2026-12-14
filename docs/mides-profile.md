@@ -7,8 +7,9 @@ come in three tiers — **R** required, **R\*** required when a condition
 applies, **Rec** recommended — and each names the data model that holds it.
 This profile checks the items MIDES assigns to FAIRFluids. Enzyme and
 reaction metadata belong to EnzymeML/STRENDA, the executable preparation
-protocol to XDL; FAIRFluids only requires that the preparation is stated or
-linked (`ExternalReference` of type `xdl`).
+protocol to XDL. The method, temperature and atmosphere of the preparation are
+required all the same: a linked protocol (`ExternalReference`, DOI or XDL) adds
+detail and replaces none of them.
 
 The schema keeps every MIDES field optional, because ThermoML and literature
 sources cannot supply them. The profile is the opt-in gate for data that
@@ -30,8 +31,24 @@ purity and storage fragments carry lot and product numbers, the storage
 duration and the water content at use.
 
 A series without a sample, or a sample without lots, leaves open every item
-they would have answered (MID103 to MID107, MID202), not only the first; a
+they would have answered (MID103 to MID107, MID202, MID205), not only the first; a
 recovered sample leaves its lots to the batch it came from.
+
+**What is required.** As a rule, what only has to be written down; what needs
+an additional measurement is recommended. The one exception is the water
+content, measured once after preparation (or at any one measurement).
+
+**When more water measurements count** (MIDES, Figure 1). MIDES assumes closed
+storage:
+
+1. **Was it stored open?** Then the water content at use is required. Opening a
+   vessel to take a sample does not count.
+2. **Is the sample still clear and one phase?** If not, its state is the result:
+   phase, age and storage, no water content. A value measured all the same must
+   say which part it belongs to.
+3. **Which property?** Density, pH and polarity hardly depend on water and need
+   nothing more. For every other property the water content at use is
+   recommended.
 
 A missing R or R\* item is an ERROR, a missing Rec item an INFO. Each finding
 carries the tier, MIDES section and item in its `context`. The reference
@@ -47,30 +64,71 @@ finding.
 | MID102 | Rec | 3.1 PubChem CID, CAS | `Compound.pubChemID`, `casNumber` |
 | MID103 | R | 3.1 Supplier, product, lot | `ChemicalLot.supplier`, `productNumber`, `lotNumber` (not for lots synthesized in house) |
 | MID104 | R | 3.1 Purity and its basis | a `PurificationStep` with `purity` and `analysisMethod` ('Stated by supplier' = certificate) |
-| MID105 | R | 3.1 Pre-treatment | `PurificationStep.purificationMethod`, or `Preparation.dryingProcedure` |
 | MID106 | Rec | 3.1 Water of each component | `PurificationStep.waterMassPercent` / `waterMolePercent` |
-| MID107 | R | 3.1 Weighed mass, balance resolution | `Preparation.weighing` for every compound's lot; residual water (measured, not weighed) and recovered samples are exempt |
-| MID108 | R | 3.1 Mole fractions incl. water, with uncertainty | series `Composition` with `waterBasis` = `water_included`, every entry with `uncertainty` |
+| MID107 | Rec | 3.1 Weighed mass, balance resolution | `Preparation.weighing` for every compound's lot; residual water (measured, not weighed) and recovered samples are exempt |
+| MID109 | R | 3.1 Complete composition | a `Composition` of the series, or `Preparation.nominalComposition`, whose `closure` is complete or absent |
 | MID201 | R | 3.2 Preparation date, batch identifier | `Series.sampleID`, `Sample.preparedAt` |
-| MID202 | R | 3.2 Preparation method | `Preparation.method`, or an XDL `externalReference` |
-| MID203 | R | 3.2 Appearance at use | `Series.phase` (or `DataPoint.observedPhase`) |
-| MID204 | R\* | 3.2 Identity check, if heated | above 303.15 K: `Preparation.purityControl` or a `spectral` reference on the Sample |
-| MID301 | R | 3.3 / 3.4 Water content at use, with method | `SampleStorage.waterContent`, `waterContentUnit`, `waterContentMethodID` |
+| MID202 | R | 3.2 Preparation method | `Preparation.method` |
+| MID204 | Rec | 3.2 Identity check, if heated | above 303.15 K: `Preparation.purityControl` or a `spectral` reference on the Sample |
+| MID205 | R | 3.2 Temperature and atmosphere of the preparation | `Preparation.temperature` with its unit, `atmosphere` |
+| MID301 | R | 3.3 Water content after preparation, with method | `waterContent`, `waterContentUnit`, `waterContentMethodID` of `Preparation`, or of one `SampleStorage` of the sample, or a measured `water_content_*` |
 | MID302 | R\* | 3.3 Apparent pH, if pH is stated | the pH method's `parameter` `pHScale` = 'apparent' and a `description` (electrode, buffers, dilution) |
 | MID303 | R | 3.3 Temperature and pressure | a value for each: a fixed `Condition` or values in the data points |
 | MID304 | R | 3.3 Instrument and principle | a named `Method` for every output property |
-| MID305 | R | 3.3 Uncertainty | every output value has an `uncertainty` with `type`; expanded ones a `coverageFactor` |
-| MID306 | Rec | 3.3 Viscosity: shear rate | a shear-rate key in the viscosity method's `parameter`, or a shear-rate axis |
-| MID401 | R | 3.4 Storage | `SampleStorage.duration`, `container`, `temperature`, `atmosphere`, `stabilityObservation` |
+| MID305 | R\* | 3.3 Scatter, if measured more than once | where the method's `replicates` number is above 1: every output value has an `uncertainty` of any kind, or a second reading at the same state (not judged for separate samples, which may each have their own series) |
+| MID307 | Rec | 3.3 Water activity | a `water_activity` value of every sample water was added to (`Preparation.nominalComposition` or a water lot in `sourceLot`) |
+| MID308 | Rec | 3.3 Calibration | the method's `parameter` `calibration` (reference standard) |
+| MID309 | R | 3.3 Number and kind of replicates | the method's `parameter` `replicates`: `numericValue` the number, `value` the kind ('repeated readings' or 'separate samples') |
+| MID310 | Rec | 3.3 Individual readings, not only the mean | as many values as `replicates` says; a value with a `standard_deviation` is a mean |
+| MID311 | Rec | 3.3 Uncertainty | an `uncertainty` with `type` standard or expanded (with `coverageFactor`) |
+| MID312 | Rec | 3.3 Control sample, if values of different days are compared | the method's `parameter` `controlSample` |
+| MID401 | R | 3.4 Age at use | `SampleStorage.duration` with its unit |
 | MID402 | Rec | 3.4 Light exposure | `SampleStorage.lightExposure` |
+| MID403 | R\* | 3.4 Water content at use, if stored open | `SampleStorage.waterContent` with unit and method |
+| MID404 | Rec | 3.4 Water content at use | the same, for properties that depend on water |
+| MID405 | R | 3.4 Appearance at use | `Series.phase`, `DataPoint.observedPhase` or a `stabilityObservation` in fixed terms; a value of a sample in several phases also needs the `phase` of the property or of the composition |
+| MID406 | R\* | 3.4 Storage, if stored | `SampleStorage.container` with its closure, `temperature`, `atmosphere`, and `stabilityObservation` (or a phase other than liquid) |
 | MID601 | R\* | 3.6 Reuse, if claimed | with `Sample.reuseCycle` > 0: `derivedFrom`, `recoveryMethod`, `recoveredFraction` |
 | MID602 | R\* | 3.6 Identity check per cycle | a reused sample has `purityControl` or a `spectral` reference |
 
-Not checked: density (R\* "if volumes are dispensed" — the document cannot
+**Composition.** MIDES asks that it be complete and resolvable to mole
+fractions, whatever basis it was reported on; the ingest does the conversion.
+That the fractions add up to 1 is checked by the validator itself (`CMP001`).
+A component that is not listed counts as not added, so a forgotten one cannot
+be found.
+
+**Words.** `container` must say whether the vessel was closed: open, closed,
+capped, sealed, with lid, stopper or septum. `stabilityObservation` must use a
+fixed term: clear, turbid, unchanged, crystallized, precipitated, phase
+separation, colour change. Both also work in German.
+
+**Stored or not.** A sample counts as stored unless its storage `duration` is
+below one day. Used on the day it was made, it needs no storage conditions and
+no second water content.
+
+Not checked: a treatment before use such as warming or remelting (R\* "if
+applied": not stated counts as not done; put it in the series description), the
+vessel identifier and how often a vessel was opened (both
+recommended; no field, put them in `container`). The unit of a value is
+enforced by the schema. The date of a measurement follows from `preparedAt`
+and the storage duration.
+
+Also not checked, of the preparation: its duration, the vessel's closure and
+the appearance after cooling (required, but without a field; put them in
+`Preparation.description`), drying or another treatment (R\* "if applied": not
+stated counts as not done), and a linked protocol (recommended; it says nothing
+about completeness).
+
+Also not checked, of the properties: the dye and scale of a polarity (R\*; the
+quantity names them, e.g. `nile_red_polarity`; for Kamlet-Taft put the dyes in
+the method's `description`), and that a water content in % is a mass fraction
+of the whole sample.
+
+Also not checked: density (R\* "if volumes are dispensed" — the document cannot
 know), hydration state or salt form (part of the compound's identity: a
 hydrate is its own compound or expands to compound + water), and the
-recommended spectroscopy and thermal-behaviour items, which are ordinary
-measured properties or `spectral` references when reported.
+recommended conductivity and thermal-behaviour items, which are ordinary measured
+properties when reported.
 
 None of these fields has a place in ThermoML: a ThermoML ingest leaves them
 empty, and the ThermoML export lists them as not representable.

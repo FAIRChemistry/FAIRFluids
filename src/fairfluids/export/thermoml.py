@@ -29,6 +29,11 @@ temperature, K" and "Upper consolute temperature, K" are both a temperature);
 the exporter prefers the name whose base is the vocabulary's own key, then XSD
 order — deterministic, and the collapse shows up as a loss in the round trip.
 
+A water activity has no ThermoML name. It is written the way the archive
+states one: the "(Relative) activity" of water, relative to the pure compound.
+That needs water among the dataset's components; where it is not (a solvent
+whose residual water nobody measured), the property is reported as skipped.
+
 The output is deterministic: the same document gives byte-identical XML.
 """
 
@@ -48,6 +53,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Optional, Union
 from xml.etree import ElementTree as ET
+
+from fairfluids.core.identity import is_water
 
 from . import thermoml_names as names
 
@@ -451,6 +458,7 @@ class _VarSpec:
 
     def __init__(self, name: str, org: Optional[int], phase: Optional[str]):
         self.name = name
+        self.standard_state: Optional[str] = None
         self.org = org
         self.phase = phase
         self.factor_from: Optional[str] = None  # doc unit, when converting
@@ -479,6 +487,8 @@ class _Exporter:
             for n, lot in enumerate(c.get("lot") or [], 1):
                 self.lots[lot["lotID"]] = (c["compoundID"], n)
         self.samples = {s["sampleID"]: s for s in doc.get("sample") or []}
+        # nOrgNum of water in the dataset being written, if it is a component.
+        self.water_org: Optional[int] = None
 
     # -- top level ----------------------------------------------------------
 
@@ -659,6 +669,9 @@ class _Exporter:
             if c.get("compoundID") in self.org
         ]
         comps = [self.org[cid] for cid in comp_ids]
+        self.water_org = next(
+            (self.org[cid] for cid in comp_ids if is_water(self.compounds[cid])), None
+        )
         space = self.spaces.get(ds.get("stateSpaceID"), {})
         series = ds.get("series") or []
         if not comps:
@@ -836,6 +849,14 @@ class _Exporter:
     def _spec_for_dim(self, d: dict, role: str) -> Optional[_VarSpec]:
         q = _clean_q(d.get("quantity"))
         ucum = _ucum(d.get("unit"))
+        # ThermoML has no name for a water activity: it is the activity of
+        # water, relative to the pure compound.
+        of_water = q == "water_activity"
+        if of_water:
+            if self.water_org is None:
+                self.report.skipped[(f"{role}Dimension", "water_not_a_component")] += 1
+                return None
+            q = "activity"
         props_idx, vars_idx = _name_index()
         idx = props_idx if role == "output" else vars_idx
         cand = _pick(idx.get(q, []), ucum)
@@ -843,8 +864,12 @@ class _Exporter:
             self.report.skipped[(f"{role}Dimension", f"no_thermoml_name:{q}")] += 1
             return None
         org = self.org.get(d.get("appliesTo")) if d.get("appliesTo") else None
+        if of_water:
+            org = self.water_org
         phase = self._phase(d.get("phase"), f"{role}Dimension.phase")
         spec = _VarSpec(cand.name, org, phase)
+        if of_water:
+            spec.standard_state = "Pure compound"
         spec.group = cand.group  # type: ignore[attr-defined]
         if cand.ucum != ucum:
             spec.factor_from = ucum
@@ -901,6 +926,8 @@ class _Exporter:
         if phase:
             _sub(_sub(prop, "PropPhaseID"), "ePropPhase", phase)
         _sub(prop, "ePresentation", DIRECT_VALUE)
+        if spec.standard_state:
+            _sub(prop, "eStandardState", spec.standard_state)
 
         # Uncertainty declarations: one assessment per distinct statement.
         decls: dict[tuple, int] = {}

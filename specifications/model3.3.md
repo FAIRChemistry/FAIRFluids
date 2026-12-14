@@ -1137,6 +1137,14 @@ How a physical sample was prepared before measurement.
     the sample's composition and of its uncertainty. Each names a lot of
     `sourceLot`, at most once. Intentionally added water is a lot of
     water weighed in like any other.
+- nominalComposition
+  - Type: Composition
+  - Description: The composition the sample was made to have: the molar
+    ratio it was mixed at and the water added on purpose. Each entry keeps
+    the stated number (a part of the ratio, a mass fraction of water) as
+    its source value. It MUST NOT be WATER_INCLUDED: the
+    composition the sample actually had, with the water it contained,
+    belongs to each Series.
 - waterContentMethodID
   - Type: Identifier
   - Description: References the document-level Method that measured
@@ -1977,6 +1985,7 @@ ET30 = et30
 KAMLET_TAFT_ALPHA = kamlet_taft_alpha
 KAMLET_TAFT_BETA = kamlet_taft_beta
 KAMLET_TAFT_PI_STAR = kamlet_taft_pi_star
+NILE_RED_POLARITY = nile_red_polarity
 AMOUNT_DENSITY = amount_density
 VOLUMETRIC_HEAT_CAPACITY = volumetric_heat_capacity
 MOLAR_CONDUCTIVITY = molar_conductivity
@@ -2007,6 +2016,11 @@ a molar enthalpy. `ACTIVITY`, `FUGACITY_COEFFICIENT`,
 `OSTWALD_COEFFICIENT` and the three Henry constants name one component
 (`appliesTo` REQUIRED for the first two, OPTIONAL for the rest, which
 sources often report without naming the solute).
+
+`NILE_RED_POLARITY` is E_NR, the molar transition energy of the dye Nile
+red (28591/λmax in nm gives kcal/mol). It is not `ET30`: the two dyes
+answer to different interactions, the scales run in opposite directions,
+and no conversion holds across solvents.
 
 The three Henry constants and the two equilibrium constants are one
 quantity per *scale*, because the scale decides the dimension and no
@@ -2125,10 +2139,15 @@ names, which pair with the new ones by prefix.
 `Sample.preparedAt`, `derivedFrom`, `reuseCycle`, `recoveryMethod`,
 `recoveredFraction` (sample age and solvent reuse); `Preparation.weighing:
 Weighing[]` (mass per lot and balance resolution) and
-`waterContentMethodID`, also on `SampleStorage`; `ChemicalLot.productNumber`
+`waterContentMethodID`, also on `SampleStorage`;
+`Preparation.nominalComposition` (as mixed, next to the composition as
+measured in each Series); `ChemicalLot.productNumber`
 and `lotNumber`; `ComponentRole` `HBA` and `HBD`. An apparent pH is a
 `Method.parameter` convention (key `pHScale`, value 'apparent'), not a quantity of
 its own: ThermoML knows one pH, and a second kind would collapse on export.
+
+**Nile red polarity.** `QuantityKind` gains `NILE_RED_POLARITY` (E_NR),
+a polarity scale common for deep eutectic solvents.
 
 **Breaking, without migration.** Documents are re-ingested from their
 source. A reader refuses a document whose series still carry

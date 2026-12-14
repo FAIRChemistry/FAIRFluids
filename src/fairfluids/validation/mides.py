@@ -5,8 +5,9 @@ deep-eutectic-solvent experiment repeatable and comparable, in three tiers:
 **R** required, **R\\*** required when a condition applies, **Rec**
 recommended. This module checks the items MIDES assigns to FAIRFluids (target
 "FF"); enzyme and reaction metadata belong to EnzymeML/STRENDA and the
-executable preparation protocol to XDL, so they are not checked here — only
-that the preparation is stated or linked.
+executable preparation protocol to XDL, so they are not checked here. The
+method, temperature and atmosphere of the preparation are required all the
+same: a linked protocol (DOI, XDL) adds detail and replaces none of them.
 
 The schema keeps every MIDES field optional, because a ThermoML or literature
 document cannot supply them. This profile is the opt-in gate for data that
@@ -21,21 +22,56 @@ Every finding is an :class:`~fairfluids.validation.model.Issue` with code
 and INFO for a missing Rec item, and ``context`` naming the tier, the MIDES
 section and item. The profile assumes a document the semantic validator
 accepts; unresolved references are skipped here, not reported twice.
+
+As a rule, MIDES requires what only has to be written down; what needs an
+additional measurement is recommended. The one exception is the water content,
+measured once after preparation. Measuring it again at use is required only if
+the solvent was stored open, and recommended for properties that depend on
+water (its decision tree: not for density, pH and polarity). A sample that is
+no longer one clear liquid is reported by its state.
+
+Four facts have no field of their own in the schema. They are read from a
+convention: the parameters ``calibration``, ``controlSample`` and
+``replicates`` of a :class:`Method`, and the words for the vessel's closure in
+``SampleStorage.container``.
 """
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
+from fairfluids.core.identity import is_water
 from fairfluids.validation.index import as_dict
 from fairfluids.validation.model import Issue, Report, Severity, json_pointer
 
 #: Lot origins for which a supplier, product and lot number exist.
 _SYNTHESIZED = {"synthesized_by_authors", "synthesized_by_others"}
-#: Residual water is measured (Karl Fischer), not weighed; it needs a weighed
-#: lot only when it was added on purpose, i.e. when a lot of it is named.
-_WATER_INCHIKEY = "XLYOFNOQVPJJNP-UHFFFAOYSA-N"
+#: Properties that water hardly changes (MIDES Figure 1): for these the water
+#: content after preparation will do, if the vessel stayed closed.
+_WATER_INSENSITIVE = {
+    "density", "ph", "nile_red_polarity", "et30",
+    "kamlet_taft_alpha", "kamlet_taft_beta", "kamlet_taft_pi_star",
+}
+_WATER_CONTENT = {"water_content_mass", "water_content_mole"}
+#: States in which a sample is more than one phase.
+_NOT_HOMOGENEOUS = {"biphasic_liquid", "suspension", "emulsion", "crystallized", "precipitated"}
+#: How `container` says whether the vessel was closed. English and German.
+#: "opened" is not "open": taking a sample is not open storage.
+_OPEN = re.compile(r"\bopen\b|uncapped|without (a )?(cap|lid|closure)|\boffen|ohne (deckel|kappe)", re.I)
+_CLOSED = re.compile(
+    r"closed|\bcap(ped)?\b|\blid\b|seal|stopper|septum|crimp|"
+    r"geschlossen|verschlossen|kappe|deckel|stopfen", re.I,
+)
+#: The fixed terms an observation uses. English and German.
+_FIXED_TERMS = re.compile(
+    r"clear|turbid|opaque|unchanged|no change|cryst|precipit|phase|colou?r|"
+    r"klar|trüb|unverändert|keine veränderung|kristall|ausgefallen|niederschlag|farb", re.I,
+)
+#: Units of a storage duration below or at a day; any other unit is longer.
+_DAYS = {"d": 1.0, "h": 1 / 24, "min": 1 / 1440, "s": 1 / 86400}
 #: A preparation above this temperature counts as heated (MIDES 3.2: heating
 #: can esterify choline chloride with acids, brown sugars, decompose urea).
 _HEATED_K = 303.15
@@ -58,22 +94,30 @@ ITEMS: dict[str, Item] = {
         Item("MID102", "Rec", "3.1", "PubChem CID, CAS number"),
         Item("MID103", "R", "3.1", "Supplier, product and lot number"),
         Item("MID104", "R", "3.1", "Purity and its basis (certificate or own analysis)"),
-        Item("MID105", "R", "3.1", "Pre-treatment of components"),
         Item("MID106", "Rec", "3.1", "Water content of each component before mixing"),
-        Item("MID107", "R", "3.1", "Weighed mass per component, balance resolution"),
-        Item("MID108", "R", "3.1", "Composition as mole fractions including water, with uncertainty"),
+        Item("MID107", "Rec", "3.1", "Weighed mass per component, balance resolution"),
+        Item("MID109", "R", "3.1", "Complete composition"),
         Item("MID201", "R", "3.2", "Preparation date and batch identifier"),
-        Item("MID202", "R", "3.2", "Preparation method (stated, or linked as XDL)"),
-        Item("MID203", "R", "3.2", "Appearance at use temperature"),
-        Item("MID204", "R*", "3.2", "Identity check after preparation (if heated)"),
-        Item("MID301", "R", "3.3", "Water content at time of use, with method"),
-        Item("MID302", "R*", "3.3", "Apparent pH: scale, electrode, calibration (if pH is stated)"),
+        Item("MID202", "R", "3.2", "Preparation method"),
+        Item("MID204", "Rec", "3.2", "Identity check after preparation (if heated)"),
+        Item("MID205", "R", "3.2", "Temperature and atmosphere of the preparation"),
+        Item("MID301", "R", "3.3", "Water content after preparation, with method"),
+        Item("MID302", "R*", "3.3", "Apparent pH: scale, electrode, calibration buffers (if pH is stated)"),
         Item("MID303", "R", "3.3", "Temperature and pressure of measurement"),
         Item("MID304", "R", "3.3", "Instrument and measurement principle"),
-        Item("MID305", "R", "3.3", "Uncertainty: standard or expanded, coverage factor"),
-        Item("MID306", "Rec", "3.3", "Viscosity: shear rate"),
-        Item("MID401", "R", "3.4", "Storage: time to use, container, temperature, atmosphere, observed changes"),
+        Item("MID305", "R*", "3.3", "Scatter of the values (if measured more than once)"),
+        Item("MID307", "Rec", "3.3", "Water activity, with method"),
+        Item("MID308", "Rec", "3.3", "Calibration: reference standard"),
+        Item("MID309", "R", "3.3", "Number and kind of replicates"),
+        Item("MID310", "Rec", "3.3", "Individual readings, not only the mean"),
+        Item("MID311", "Rec", "3.3", "Uncertainty: standard or expanded, coverage factor"),
+        Item("MID312", "Rec", "3.3", "Control sample in every session"),
+        Item("MID401", "R", "3.4", "Age at use"),
         Item("MID402", "Rec", "3.4", "Storage: light exposure"),
+        Item("MID403", "R*", "3.4", "Water content re-measured at use (if stored open)"),
+        Item("MID404", "Rec", "3.4", "Water content re-measured at use"),
+        Item("MID405", "R", "3.4", "Appearance at use, in fixed terms; if not homogeneous, which part was measured"),
+        Item("MID406", "R*", "3.4", "Storage: container and closure, temperature, atmosphere, changes (if stored)"),
         Item("MID601", "R*", "3.6", "Reuse: recovery method and recovered fraction (if reuse is claimed)"),
         Item("MID602", "R*", "3.6", "Reuse: identity check per cycle (if reuse is claimed)"),
     )
@@ -112,6 +156,11 @@ def _kelvin(value: Optional[float], unit: Optional[dict]) -> Optional[float]:
     return None
 
 
+def _state(point: dict) -> tuple:
+    """Where in state space a point lies; readings at one state are repeats."""
+    return tuple(sorted((v.get("dimensionID"), v.get("value")) for v in point.get("inputValue") or []))
+
+
 class _Checker:
     def __init__(self, doc: dict):
         self.doc = doc
@@ -141,14 +190,18 @@ class _Checker:
     def run(self) -> Iterable[Issue]:
         yield from self.compound_identity()
         checked_samples: set[str] = set()
+        of_sample: dict[str, list[tuple[dict, dict]]] = {}
         for di, ds in enumerate(self.doc.get("dataset") or []):
             system = self.systems.get(ds.get("systemID")) or {}
             members = [c.get("compoundID") for c in system.get("component") or []]
             space = self.spaces.get(ds.get("stateSpaceID")) or {}
             yield from self.measurement_context(di, ds, space)
+            yield from self.water_activity(di, ds, space)
             for si, series in enumerate(ds.get("series") or []):
                 path = json_pointer("dataset", di, "series", si)
-                yield from self.series(path, series, members, space)
+                sid = series.get("sampleID")
+                of_sample.setdefault(sid if sid in self.samples else path, []).append((series, space))
+                yield from self.series(path, series, members, ds, space)
                 sid = series.get("sampleID")
                 if sid not in self.samples:
                     yield from self.no_sample(path, members)
@@ -157,6 +210,10 @@ class _Checker:
                     checked_samples.add(sid)
                     yield from self.sample(*self.samples[sid], members)
                     sid = self.samples[sid][1].get("derivedFrom")
+        for key, series in of_sample.items():
+            known = key in self.samples
+            yield from self.water_once(json_pointer("sample", self.samples[key][0]) if known else key,
+                                       key if known else None, series)
 
     # -- 3.1 compounds and lots ------------------------------------------------
 
@@ -172,7 +229,7 @@ class _Checker:
                 yield self.miss("MID102", path, f"{c.get('compoundID')!r} lacks {rec}",
                                 missing=rec)
 
-    def lot_checks(self, lot_id: str, sample_path: str, prep: dict) -> Iterable[Issue]:
+    def lot_checks(self, lot_id: str, sample_path: str) -> Iterable[Issue]:
         cid, lot = self.lots[lot_id]
         ci = list(self.compounds).index(cid)
         li = [x.get("lotID") for x in self.compounds[cid].get("lot") or []].index(lot_id)
@@ -188,9 +245,6 @@ class _Checker:
             yield self.miss("MID104", path,
                             f"lot {lot_id!r} states no purity with the method it rests on "
                             "(an analysis, or 'Stated by supplier')", **ctx)
-        if not any(s.get("purificationMethod") for s in steps) and not prep.get("dryingProcedure"):
-            yield self.miss("MID105", path, f"lot {lot_id!r} states no pre-treatment, and the "
-                            "preparation no drying procedure", **ctx)
         if not any(
             s.get("waterMassPercent") is not None or s.get("waterMolePercent") is not None
             for s in steps
@@ -199,7 +253,7 @@ class _Checker:
 
     def no_lot(self, cid: str, path: str) -> Iterable[Issue]:
         """Every item a lot would have answered, for a compound without one."""
-        for code in ("MID103", "MID104", "MID105", "MID106"):
+        for code in ("MID103", "MID104", "MID106"):
             yield self.miss(code, path, f"no lot of {cid!r} is named", compoundID=cid)
         yield self.miss("MID107", path, f"no lot of {cid!r} is named, so its weighed mass "
                         "cannot be", compoundID=cid)
@@ -213,13 +267,14 @@ class _Checker:
                 continue
             lots = [lot.get("lotID") for lot in (self.compounds.get(cid) or {}).get("lot") or []]
             for lid in lots:
-                yield from self.lot_checks(lid, path, {})
+                yield from self.lot_checks(lid, path)
             if lots:
                 yield self.miss("MID107", path, f"no sample says how much of {cid!r} was "
                                 "weighed in", compoundID=cid)
             else:
                 yield from self.no_lot(cid, path)
-        yield self.miss("MID202", path, "no sample says how it was prepared")
+        for code in ("MID202", "MID205"):
+            yield self.miss(code, path, "no sample says how it was prepared")
 
     def sample(self, index: int, sample: dict, members: list[str]) -> Iterable[Issue]:
         path = json_pointer("sample", index)
@@ -229,14 +284,14 @@ class _Checker:
 
         for lid in lots:
             if lid in self.lots:
-                yield from self.lot_checks(lid, path, prep)
+                yield from self.lot_checks(lid, path)
 
         weighed = {
             w.get("lotID"): w for w in prep.get("weighing") or []
             if w.get("mass") is not None and w.get("balanceResolution") is not None
         }
         # A sample recovered from another was not weighed together; its
-        # composition is the measured one of its series (MID108).
+        # composition is the measured one of its series (MID109).
         for cid in [] if sample.get("derivedFrom") else members:
             lid = lot_compound.get(cid)
             if lid is None and self._is_water(cid):
@@ -250,9 +305,14 @@ class _Checker:
 
         if not sample.get("preparedAt"):
             yield self.miss("MID201", path, "no preparation date (preparedAt)")
-        if not (prep.get("method") or self._xdl(sample) or self._xdl(prep)):
-            yield self.miss("MID202", path + json_pointer("preparation"),
-                            "no preparation method and no XDL protocol linked")
+        if not prep.get("method"):
+            yield self.miss("MID202", path + json_pointer("preparation"), "no preparation method")
+        stated = {"temperature": prep.get("temperature") is not None and prep.get("temperatureUnit"),
+                  "atmosphere": prep.get("atmosphere")}
+        missing = [f for f, ok in stated.items() if not ok]
+        if missing:
+            yield self.miss("MID205", path + json_pointer("preparation"),
+                            f"the preparation lacks {missing}", missing=missing)
         heated = _kelvin(prep.get("temperature"), prep.get("temperatureUnit"))
         if heated is not None and heated > _HEATED_K and not self._identity_checked(sample):
             yield self.miss("MID204", path,
@@ -272,11 +332,9 @@ class _Checker:
                                 f"reuse cycle {sample['reuseCycle']} has no identity check")
 
     def _is_water(self, cid: str) -> bool:
-        return (self.compounds.get(cid) or {}).get("standardInChIKey") == _WATER_INCHIKEY
-
-    @staticmethod
-    def _xdl(obj: dict) -> bool:
-        return any(_q(r.get("type")) == "xdl" for r in obj.get("externalReference") or [])
+        # Residual water is measured (Karl Fischer), not weighed; it needs a
+        # weighed lot only when it was added on purpose.
+        return is_water(self.compounds.get(cid) or {})
 
     @staticmethod
     def _identity_checked(sample: dict) -> bool:
@@ -287,61 +345,231 @@ class _Checker:
 
     # -- per series ---------------------------------------------------------------
 
-    def series(self, path: str, series: dict, members: list[str], space: dict) -> Iterable[Issue]:
+    def series(self, path: str, series: dict, members: list[str], ds: dict, space: dict) -> Iterable[Issue]:
         if not series.get("sampleID"):
             yield self.miss("MID201", path, "the series names no sample (sampleID)")
 
         comps = [c.get("composition") for c in series.get("condition") or [] if c.get("composition")]
-        if not comps:
-            yield self.miss("MID108", path, "no composition is stated for the series")
-        for comp in comps:
-            if _q(comp.get("waterBasis")) != "water_included":
-                yield self.miss("MID108", path, "the composition does not include the water "
-                                "as measured (waterBasis water_included)")
-            bare = [e.get("compoundID") for e in comp.get("entry") or [] if not e.get("uncertainty")]
-            if bare:
-                yield self.miss("MID108", path, f"composition entries without uncertainty: "
-                                f"{bare}", compounds=bare)
+        yield from self.composition(path, series, comps, space)
 
-        if not series.get("phase") and not any(
-            p.get("observedPhase") for p in series.get("datapoint") or []
-        ):
-            yield self.miss("MID203", path, "no phase state at use (Series.phase)")
-
+        points = series.get("datapoint") or []
+        phases = {_q(p) for p in [series.get("phase"), *(p.get("observedPhase") for p in points)] if p}
         storage = series.get("sampleStorage") or {}
-        if storage.get("waterContent") is None or not storage.get("waterContentUnit") \
-                or not storage.get("waterContentMethodID"):
-            yield self.miss("MID301", path + json_pointer("sampleStorage"),
-                            "no water content at use with its unit and method")
+        seen = storage.get("stabilityObservation")
+        yield from self.appearance(path, phases, seen, points, comps, space)
+        yield from self.water(path, series, storage, space)
+
+        if storage.get("duration") is None or not storage.get("durationUnit"):
+            yield self.miss("MID401", path + json_pointer("sampleStorage"), "no storage duration with its unit")
         required = {
-            "duration": storage.get("duration") is not None and storage.get("durationUnit"),
             "container": storage.get("container"),
+            "closure of the container (open, capped, sealed)": self._closure(storage),
             "temperature": storage.get("temperature") is not None and storage.get("temperatureUnit"),
             "atmosphere": storage.get("atmosphere"),
-            "stabilityObservation": storage.get("stabilityObservation"),
+            # A state other than liquid is itself a change in fixed terms.
+            "stabilityObservation": seen or phases - {"liquid"},
         }
         missing = [f for f, ok in required.items() if not ok]
-        if missing:
-            yield self.miss("MID401", path + json_pointer("sampleStorage"),
+        stored = self._stored(storage)
+        if stored and missing:
+            yield self.miss("MID406", path + json_pointer("sampleStorage"),
                             f"storage lacks {missing}", missing=missing)
-        if not storage.get("lightExposure"):
+        if seen and not _FIXED_TERMS.search(seen):
+            yield self.miss("MID405", path + json_pointer("sampleStorage", "stabilityObservation"),
+                            f"{seen!r} is not a fixed term (clear, turbid, crystallized, "
+                            "precipitated, phase separation, colour change, unchanged)")
+        if stored and not storage.get("lightExposure"):
             yield self.miss("MID402", path + json_pointer("sampleStorage"), "no light exposure")
 
-        unc_missing = 0
-        for point in series.get("datapoint") or []:
-            for v in point.get("outputValue") or []:
-                u = v.get("uncertainty") or {}
-                kind = _q(u.get("type"))
-                if u.get("value") is None and u.get("relativeValue") is None:
-                    unc_missing += 1
-                elif kind is None or (kind == "expanded_uncertainty" and u.get("coverageFactor") is None):
-                    unc_missing += 1
-        if unc_missing:
-            yield self.miss("MID305", path, f"{unc_missing} output value(s) without an "
-                            "uncertainty of stated type (and coverage factor if expanded)",
-                            count=unc_missing)
+        repeated = {d.get("dimensionID") for d in space.get("outputProperty") or []
+                    if self._repeated(self._method_for(ds, d))}
+        yield from self.scatter(path, points, repeated)
+
+    def composition(self, path: str, series: dict, comps: list, space: dict) -> Iterable[Issue]:
+        """The composition is stated in full. That stated fractions add up is the
+        semantic validator's to check (CMP001); here it is that there are any, and
+        that they are not declared incomplete."""
+        prep = self.samples.get(series.get("sampleID"), (0, {}))[1].get("preparation") or {}
+        stated = [*comps, *([prep["nominalComposition"]] if prep.get("nominalComposition") else [])]
+        if any(_q(c.get("closure")) in (None, "complete") for c in stated):
+            return
+        fractions = {d.get("dimensionID") for d in space.get("inputParameter") or []
+                     if (_q(d.get("quantity")) or "").endswith("_fraction")}
+        if any(v.get("dimensionID") in fractions for p in series.get("datapoint") or []
+               for v in p.get("inputValue") or []):
+            return  # varied point by point (a titration)
+        yield self.miss("MID109", path, f"the composition is incomplete ({_q(stated[0].get('closure'))})"
+                        if stated else "neither the series nor its sample states a composition")
+
+    def appearance(
+        self, path: str, phases: set, seen: Optional[str], points: list, comps: list, space: dict
+    ) -> Iterable[Issue]:
+        if not phases:
+            if not seen:
+                yield self.miss("MID405", path, "no appearance at use (Series.phase or stabilityObservation)")
+            return
+        mixed = phases & _NOT_HOMOGENEOUS
+        used = {v.get("dimensionID") for p in points for v in p.get("outputValue") or []}
+        stated = any(c.get("phase") for c in comps) or any(
+            d.get("phase") for d in space.get("outputProperty") or [] if d.get("dimensionID") in used
+        )
+        if mixed and used and not stated:
+            yield self.miss("MID405", path, f"measured although {sorted(mixed)}, and nothing says which "
+                            "part was measured (phase of the property or of the composition)")
+
+    @staticmethod
+    def _repeated(method: Optional[dict]) -> bool:
+        """Whether a value of this method stands for several readings of one sample.
+        Separate samples may each have their own series, so their values are not judged."""
+        for p in (method or {}).get("parameter") or []:
+            if p.get("name") == "replicates":
+                return (p.get("numericValue") or 0) > 1 and "sample" not in (p.get("value") or "").lower()
+        return False
+
+    def scatter(self, path: str, points: list, repeated: set) -> Iterable[Issue]:
+        """Scatter is required of values measured more than once (*repeated* names
+        their dimensions), as an uncertainty or as the readings; a full uncertainty
+        (of stated type) is recommended."""
+        values = [(v, _state(p)) for p in points for v in p.get("outputValue") or []]
+        readings = Counter((v.get("dimensionID"), at) for v, at in values)
+        alone = untyped = 0
+        for v, at in values:
+            u = v.get("uncertainty") or {}
+            kind = _q(u.get("type"))
+            stated = any(u.get(k) is not None for k in ("value", "relativeValue", "upperValue"))
+            alone += v.get("dimensionID") in repeated and not stated and readings[v.get("dimensionID"), at] < 2
+            untyped += not stated or kind in (None, "standard_deviation") or (
+                kind == "expanded_uncertainty" and u.get("coverageFactor") is None
+            )
+        if alone:
+            yield self.miss("MID305", path, f"{alone} output value(s) measured more than once, with neither "
+                            "an uncertainty nor the readings", count=alone)
+        if untyped:
+            yield self.miss("MID311", path, f"{untyped} output value(s) without a standard or expanded "
+                            "uncertainty (with its coverage factor)", count=untyped)
+
+    @staticmethod
+    def _stored(storage: dict) -> bool:
+        """False only where the duration says the sample was used on the day it was made."""
+        days = _DAYS.get((storage.get("durationUnit") or {}).get("ucumCode"))
+        duration = storage.get("duration")
+        return duration is None or days is None or duration * days >= 1
+
+    @staticmethod
+    def _closure(storage: dict) -> Optional[str]:
+        """"open" or "closed", or None where `container` does not say."""
+        text = storage.get("container") or ""
+        if _OPEN.search(text):
+            return "open"
+        return "closed" if _CLOSED.search(text) else None
+
+    @staticmethod
+    def _water_known(where: dict) -> bool:
+        return where.get("waterContent") is not None and bool(
+            where.get("waterContentUnit") and where.get("waterContentMethodID")
+        )
+
+    def water(self, path: str, series: dict, storage: dict, space: dict) -> Iterable[Issue]:
+        quantity = {d.get("dimensionID"): _q(d.get("quantity")) for d in space.get("outputProperty") or []}
+        measured = {quantity.get(v.get("dimensionID"))
+                    for p in series.get("datapoint") or [] for v in p.get("outputValue") or []}
+        measured -= _WATER_CONTENT  # its own value, which is the water content
+        # Nothing but the state was reported, or the water content itself.
+        # A sample of the same day has just had its water measured (MID301).
+        if not measured or self._water_known(storage) or not self._stored(storage):
+            return
+        where, what = path + json_pointer("sampleStorage"), "no water content at use with its unit and method"
+        if self._closure(storage) == "open":
+            yield self.miss("MID403", where, what + ", although the sample was stored open")
+        elif not measured <= _WATER_INSENSITIVE:
+            yield self.miss("MID404", where, what)
+
+    def water_once(self, path: str, sid: Optional[str], series: list[tuple[dict, dict]]) -> Iterable[Issue]:
+        """Each sample's water content is known at least once: after preparation,
+        or at one of its measurements. *series* are the sample's, with their spaces."""
+        if sid in self.samples and self._water_known(self.samples[sid][1].get("preparation") or {}):
+            return
+        for s, space in series:
+            dims = {d.get("dimensionID") for d in space.get("outputProperty") or []
+                    if _q(d.get("quantity")) in _WATER_CONTENT}
+            if self._water_known(s.get("sampleStorage") or {}) or any(
+                v.get("dimensionID") in dims for p in s.get("datapoint") or [] for v in p.get("outputValue") or []
+            ):
+                return
+        yield self.miss("MID301", path, "no water content with its unit and method")
 
     # -- per dataset: the measurement context --------------------------------------
+
+    def water_activity(self, di: int, ds: dict, space: dict) -> Iterable[Issue]:
+        """Samples water was added to need their water activity."""
+        dims = {d.get("dimensionID") for d in space.get("outputProperty") or []
+                if _q(d.get("quantity")) == "water_activity"}
+        done: dict[str, bool] = {}
+        for series in ds.get("series") or []:
+            sid = series.get("sampleID")
+            if sid in self.samples and self._water_added(self.samples[sid][1]):
+                has = any(v.get("dimensionID") in dims for p in series.get("datapoint") or []
+                          for v in p.get("outputValue") or [])
+                done[sid] = done.get(sid, False) or has
+        for sid, has in done.items():
+            if not has and sid not in self._active_elsewhere(ds):
+                yield self.miss("MID307", json_pointer("sample", self.samples[sid][0]),
+                                "water was added, but no water activity is reported", sampleID=sid)
+
+    def _active_elsewhere(self, here: dict) -> set:
+        """Samples whose water activity another dataset of the document holds."""
+        out = set()
+        for ds in self.doc.get("dataset") or []:
+            if ds is here:
+                continue
+            space = self.spaces.get(ds.get("stateSpaceID")) or {}
+            dims = {d.get("dimensionID") for d in space.get("outputProperty") or []
+                    if _q(d.get("quantity")) == "water_activity"}
+            out |= {s.get("sampleID") for s in ds.get("series") or []
+                    for p in s.get("datapoint") or [] for v in p.get("outputValue") or []
+                    if v.get("dimensionID") in dims}
+        return out
+
+    def _water_added(self, sample: dict) -> bool:
+        prep = sample.get("preparation") or {}
+        nominal = (prep.get("nominalComposition") or {}).get("entry") or []
+        lots = [self.lots[lid][0] for lid in prep.get("sourceLot") or [] if lid in self.lots]
+        return any(self._is_water(cid) for cid in [*(e.get("compoundID") for e in nominal), *lots])
+
+    def practice(self, path: str, ds: dict, dim: dict, method: Optional[dict]) -> Iterable[Issue]:
+        """How a property was measured: calibration, control, replicates."""
+        did, quantity = dim.get("dimensionID"), _q(dim.get("quantity"))
+        params = {p.get("name"): p for p in (method or {}).get("parameter") or []}
+        days, sets, deviation = set(), [], False
+        for series in ds.get("series") or []:
+            readings: dict[tuple, int] = {}
+            for point in series.get("datapoint") or []:
+                at = _state(point)
+                for v in point.get("outputValue") or []:
+                    if v.get("dimensionID") != did:
+                        continue
+                    readings[at] = readings.get(at, 0) + 1
+                    deviation |= _q((v.get("uncertainty") or {}).get("type")) == "standard_deviation"
+            if readings:
+                sets.extend(readings.values())
+                days.add((series.get("sampleStorage") or {}).get("duration"))
+        if not sets:
+            return
+
+        if len(days - {None}) > 1:
+            if not (params.get("controlSample") or {}).get("value"):
+                yield self.miss("MID312", path, f"{quantity!r} is compared between days, but its method "
+                                "states no control sample", dimensionID=did)
+        if not (params.get("calibration") or {}).get("value"):
+            yield self.miss("MID308", path, f"the method of {quantity!r} states no calibration", dimensionID=did)
+        replicates = params.get("replicates") or {}
+        number = replicates.get("numericValue")
+        if number is None or not replicates.get("value"):
+            yield self.miss("MID309", path, f"the method of {quantity!r} does not say how many readings a value "
+                            "stands for, and whether of one sample or of several", dimensionID=did)
+        if deviation or (number or 0) > max(sets):
+            yield self.miss("MID310", path, f"{quantity!r} is given as a mean; its individual readings are missing",
+                            dimensionID=did)
 
     def _method_for(self, ds: dict, dim: dict) -> Optional[dict]:
         return self.methods.get(dim.get("methodID") or ds.get("methodID"))
@@ -364,7 +592,6 @@ class _Checker:
             yield self.miss("MID303", path, f"the measurement state lacks {missing}",
                             missing=missing)
 
-        shear_input = "shear_rate" in stated
         for dim in space.get("outputProperty") or []:
             quantity = _q(dim.get("quantity"))
             method = self._method_for(ds, dim)
@@ -372,14 +599,10 @@ class _Checker:
                 yield self.miss("MID304", path, f"{quantity!r} has no named method",
                                 dimensionID=dim.get("dimensionID"))
             params = {p.get("name"): p for p in (method or {}).get("parameter") or []}
+            yield from self.practice(path, ds, dim, method)
             if quantity == "ph":
                 scale = (params.get("pHScale") or {}).get("value")
                 if scale != "apparent" or not (method or {}).get("description"):
                     yield self.miss("MID302", path,
-                                    "pH without pHScale 'apparent' and a description of "
-                                    "electrode and calibration", dimensionID=dim.get("dimensionID"))
-            if quantity in ("viscosity", "kinematic_viscosity") and not (
-                shear_input or any("shear" in (k or "").lower() for k in params)
-            ):
-                yield self.miss("MID306", path, f"{quantity!r} without a shear rate",
-                                dimensionID=dim.get("dimensionID"))
+                                    "pH without pHScale 'apparent' and a description of electrode and buffers",
+                                    dimensionID=dim.get("dimensionID"))

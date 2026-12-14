@@ -154,6 +154,7 @@ SI_UNIT: dict[str, str] = {
     "molar_volume": "m3/mol",
     "molarity": "mol/m3",
     "mole_fraction": "1",
+    "nile_red_polarity": "J/mol",
     "osmotic_coefficient": "1",
     "ostwald_coefficient": "1",
     "partial_molar_enthalpy": "J/mol",

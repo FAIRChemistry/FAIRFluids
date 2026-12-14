@@ -5003,6 +5003,18 @@ class Preparation(BaseModel):
         most once. Intentionally added water is a
         lot of water weighed in like any other.""",
     )
+    nominalComposition: Optional[Composition] = Field(
+        default=None,
+        description="""The composition the sample was made to have:
+        the molar ratio it was mixed at and the
+        water added on purpose. Each entry keeps
+        the stated number (a part of the ratio,
+        a mass fraction of water) as its source
+        value. It MUST NOT be WATER_INCLUDED: the
+        composition the sample actually had, with
+        the water it contained, belongs to each
+        Series.""",
+    )
     waterContentMethodID: Optional[str] = Field(
         default=None,
         description="""References the document-level Method that measured
@@ -7508,6 +7520,7 @@ class QuantityKind(Enum):
     MOLAR_VOLUME = "molar_volume"
     MOLARITY = "molarity"
     MOLE_FRACTION = "mole_fraction"
+    NILE_RED_POLARITY = "nile_red_polarity"
     OSMOTIC_COEFFICIENT = "osmotic_coefficient"
     OSTWALD_COEFFICIENT = "ostwald_coefficient"
     PARTIAL_MOLAR_ENTHALPY = "partial_molar_enthalpy"

@@ -17,7 +17,7 @@ import logging
 import math
 import re
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Optional, Union
@@ -35,7 +35,7 @@ from fairfluids.core.composition_resolver import (
     Term,
     resolve_composition,
 )
-from fairfluids.core.identity import assign_ids, mint_identifier
+from fairfluids.core.identity import assign_ids, is_water, mint_identifier
 from fairfluids.core.lib import (
     Component,
     Composition,
@@ -52,7 +52,6 @@ from fairfluids.core.lib import (
     ExtractionMethod,
     FAIRFluidsDocument,
     Method,
-    MethodType,
     Phase,
     Preparation,
     QuantityKind,
@@ -138,7 +137,8 @@ def _resolved(
 
     A stated uncertainty stays with a value reported as a mole fraction. A
     converted value does not get it: a u(w) is not a u(x), and propagating it
-    needs the full covariance of the conversion.
+    needs the full covariance of the conversion — except where only one value
+    is uncertain (:func:`_propagated`).
     """
     if not terms:
         return None
@@ -482,6 +482,36 @@ def _sample_composition(
     return _ratio_with_shares(y, parts, shares, mm, tolerance=tolerance, where=where)
 
 
+def nominal_composition(nominal: Any, spec: Any, sid: str) -> Composition:
+    """The Composition a sample was mixed to have, from a ratio and fractions."""
+    where = f"sample {sid!r}: nominalComposition"
+    molar_masses = _molar_masses(spec)
+    shares = _Shares(
+        where=where,
+        kind=nominal.type,
+        terms=[Term(c, v, nominal.type) for c, v in nominal.entry.items() if v > 0],
+        values=list(nominal.entry.values()),
+    )
+    total = sum(nominal.ratio.values())
+    y = {c: v / total for c, v in nominal.ratio.items()}
+    if not y:
+        _check_closure(shares.values, 1e-6, where=where)
+        comp = _resolved(shares.terms, molar_masses, where=where)
+    elif not shares.terms:
+        comp = _resolved(
+            [Term(c, v, CompositionType.MOLE_FRACTION.value) for c, v in y.items() if v > 0],
+            {}, where=where, ratio_parts=nominal.ratio,
+        )
+    else:
+        comp = _ratio_with_shares(
+            y, nominal.ratio, shares, molar_masses, tolerance=1e-6, where=where
+        )
+    if comp is None:
+        raise TabularIngestError(f"{where} states no amounts")
+    comp.waterBasis = WaterBasis.NOMINAL
+    return comp
+
+
 def _molal_composition(
     molal: _Shares,
     group: Optional[tuple[dict[str, float], dict[str, float], str]],
@@ -651,13 +681,76 @@ def _ratio_with_shares(
             shares.terms, molar_masses, where=shares.where, uncertainty_of=shares.uncertainty_of
         )
     members = tuple(c for c, v in y.items() if v > 0)
-    terms = [
+    ratio_terms = [
         Term(c, y[c], CompositionType.MOLE_FRACTION.value, Scope.SOLVENT) for c in members
-    ] + shares.terms
-    return _resolved(
-        terms, molar_masses, where=where, uncertainty_of=shares.uncertainty_of,
-        solvent=members, ratio_parts=parts,
+    ]
+
+    def resolve(share_terms: list[Term], uncertainty_of: dict) -> Optional[Composition]:
+        return _resolved(
+            ratio_terms + share_terms, molar_masses, where=where,
+            uncertainty_of=uncertainty_of, solvent=members, ratio_parts=parts,
+        )
+
+    uncertain = [t for t in shares.terms if shares.uncertainty_of.get(t.compound) is not None]
+    if len(uncertain) != 1:
+        return resolve(shares.terms, shares.uncertainty_of)
+    return _propagated(
+        resolve, shares.terms, uncertain[0], shares.uncertainty_of[uncertain[0].compound],
+        room=1.0 - total,
     )
+
+
+def _propagated(
+    resolve: Any, terms: list[Term], uncertain: Term, u: Uncertainty, *, room: float
+) -> Optional[Composition]:
+    """The composition, with the one uncertain share's uncertainty on every
+    mole fraction it moves (GUM, first order).
+
+    A ratio and one share — a eutectic solvent and its measured water — leave
+    nothing to correlate: each u(x) is |dx/dw| u(w), whatever the others do.
+    The ratio counts as exact; how well it was weighed is not known here.
+    """
+    comp = resolve(terms, {})
+    if comp is None or u.value is None:
+        return comp
+
+    def fractions(value: float) -> dict[str, float]:
+        shifted = [replace(t, value=value) if t is uncertain else t for t in terms]
+        return {e.compoundID: e.value for e in resolve(shifted, {}).entry}
+
+    w = uncertain.value
+    h = 1e-4 * min(w, room)
+    low, high = fractions(w - h), fractions(w + h)
+    for e in comp.entry:
+        slope = (high[e.compoundID] - low[e.compoundID]) / (2 * h)
+        e.uncertainty = u.model_copy(update={
+            "value": abs(slope) * u.value,
+            "source": f"propagated from the {uncertain.kind} of {uncertain.compound}",
+        })
+    return comp
+
+
+def _check_water_stated(df: pd.DataFrame, spec: Any, comp_cols: dict[str, ColumnSpec]) -> None:
+    """``water_basis: water_included`` says the water of every row is stated.
+
+    A blank fraction reads as "not in this mixture", so without this a missing
+    Karl Fischer value would turn a wet sample into a dry one — and the
+    document would claim that its water had been counted.
+    """
+    if spec.water_basis != "water_included":
+        return
+    for col, s in comp_cols.items():
+        if not is_water(spec.compounds[s.compound].model_dump()):
+            continue
+        blank = [
+            int(i) + 2 for i, v in df[col].items()
+            if v is None or (isinstance(v, float) and math.isnan(v)) or not str(v).strip()
+        ]
+        if blank:
+            raise TabularIngestError(
+                f"water_basis is 'water_included', but column {col!r} is blank in row(s) "
+                f"{blank}. Give the water as measured (0 if there is none)."
+            )
 
 
 def _column_shares(
@@ -704,7 +797,7 @@ def _column_shares(
             shares.uncertainty_of[s.compound] = (stated or {}).get(col)
         elif value > 0:  # absence encodes zero (design principle 5)
             shares.terms.append(Term(s.compound, value, kind))
-            shares.uncertainty_of[s.compound] = (stated or {}).get(col)
+            shares.uncertainty_of[s.compound] = _uncertainty(row, s, row_no, col, stated)
     return shares
 
 
@@ -1005,6 +1098,7 @@ def build_document(
     )
 
     # -- group rows into series ------------------------------------------
+    _check_water_stated(df, spec, comp_cols)
     group_cols = list(spec.series.key)
     # Rows measured on different prepared batches are different samples, so
     # different series — as rows of different compositions are.
@@ -1133,13 +1227,7 @@ def build_document(
 
     method = None
     if spec.method:
-        method = Method(
-            methodID="method",
-            type=MethodType(spec.method.type),
-            name=spec.method.name,
-            description=spec.method.description,
-            software=spec.method.software,
-        )
+        method = sample_context.method_from("method", spec.method)
 
     # Composition coordinates become declared axes, bound per entry (v3.3 D1),
     # so the input vector assembles by ID join like every other coordinate.
@@ -1417,7 +1505,10 @@ def _series_label(group_cols: list[str], key: Any) -> Optional[str]:
     if not group_cols:
         return None
     values = key if isinstance(key, tuple) else (key,)
-    return ", ".join(f"{c}={v}" for c, v in zip(group_cols, values, strict=True))
+    return ", ".join(
+        f"{c}={v}" for c, v in zip(group_cols, values, strict=True)
+        if not (v is None or (isinstance(v, float) and math.isnan(v)))
+    ) or None
 
 
 def _curation(source_path: Optional[Path]) -> Curation:

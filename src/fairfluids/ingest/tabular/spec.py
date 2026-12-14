@@ -357,6 +357,37 @@ class WeighingSpec(BaseModel):
     )
 
 
+class NominalCompositionSpec(BaseModel):
+    """What a sample was made to be (schema: Preparation.nominalComposition).
+
+    A molar ratio, fractions of the whole, or both: the ratio fixes the
+    proportions within its compounds (a eutectic solvent at 1:2), the fractions
+    are the shares of the others (20 wt% of added water).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    ratio: dict[str, float] = Field(
+        default_factory=dict, description="Molar parts per compoundID, e.g. {chcl: 1, glycerol: 2}."
+    )
+    type: Literal["mole_fraction", "mass_fraction"] = Field(
+        default="mole_fraction", description="What `entry` holds."
+    )
+    entry: dict[str, float] = Field(
+        default_factory=dict, description="Fraction of the whole per compoundID."
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> "NominalCompositionSpec":
+        if not (self.ratio or self.entry):
+            raise ValueError("`nominalComposition` needs a `ratio`, an `entry`, or both")
+        if any(not (v >= 0 and v < float("inf")) for v in [*self.ratio.values(), *self.entry.values()]):
+            raise ValueError("`nominalComposition`: parts and fractions are zero or positive numbers")
+        if self.ratio and not any(self.ratio.values()):
+            raise ValueError("`nominalComposition`: every part of the ratio is 0")
+        return self
+
+
 class PreparationSpec(BaseModel):
     """How a sample was prepared (schema: Preparation)."""
 
@@ -382,6 +413,7 @@ class PreparationSpec(BaseModel):
     weighing: dict[str, WeighingSpec] = Field(
         default_factory=dict, description="Weighed mass per compoundID."
     )
+    nominalComposition: Optional[NominalCompositionSpec] = None
 
 
 class SampleSpec(BaseModel):
@@ -681,6 +713,11 @@ class TableSpec(BaseModel):
             for lid in prep.sourceLot:
                 if lid not in lots:
                     raise ValueError(f"sample {sid!r} names lot {lid!r}, which no compound has")
+            nominal = prep.nominalComposition
+            for cid in [*nominal.ratio, *nominal.entry] if nominal else []:
+                if cid not in self.compounds:
+                    raise ValueError(f"sample {sid!r}: nominalComposition names undeclared "
+                                     f"compound {cid!r}")
             for cid, w in prep.weighing.items():
                 if cid not in self.compounds:
                     raise ValueError(f"sample {sid!r} weighs undeclared compound {cid!r}")

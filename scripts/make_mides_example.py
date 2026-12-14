@@ -86,6 +86,11 @@ SPEC = {
         "type": "experimental",
         "name": "Vibrating-tube density meter (Example DM 500)",
         "description": "Oscillating U-tube; calibrated with air and degassed water at 293.15 K.",
+        "parameter": [
+            {"name": "calibration", "value": "air and degassed water"},
+            {"name": "controlSample", "value": "degassed water at 293.15 K, in every session"},
+            {"name": "replicates", "value": "repeated readings", "numericValue": 1},
+        ],
     },
     "methods": {
         "rheometer": {
@@ -93,7 +98,12 @@ SPEC = {
             "name": "Rotational rheometer, cone-plate (Example RM 100)",
             "description": "Cone-plate 50 mm / 1 deg, Peltier plate; Newtonian behaviour "
             "checked between 10 and 500 1/s.",
-            "parameter": [{"name": "shearRate", "numericValue": 100.0, "unit": "/s"}],
+            "parameter": [
+                {"name": "shearRate", "numericValue": 100.0, "unit": "/s"},
+                {"name": "calibration", "value": "viscosity standard oil"},
+                {"name": "controlSample", "value": "glycerol at 293.15 K, in every session"},
+                {"name": "replicates", "value": "repeated readings", "numericValue": 1},
+            ],
         },
         "karl_fischer": {
             "type": "experimental",
@@ -241,6 +251,7 @@ SPEC = {
 def build() -> dict:
     """The document, entirely from the mapping: no step after the ingest."""
     doc = build_document(_table(), SPEC)
+    doc.curation.date = "2026-12-10"  # fixed, or the committed file goes stale every day
     return canonical_ids(json.loads(doc.model_dump_json(by_alias=True, exclude_none=True)))
 
 

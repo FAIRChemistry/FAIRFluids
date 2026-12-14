@@ -105,6 +105,19 @@ IDENTIFIER_FIELDS: dict[str, str] = {
 IDENTIFIER_PATTERN = re.compile(r"^[a-z][a-z0-9_-]*$")
 
 
+def is_water(compound: dict) -> bool:
+    """Whether a compound is water, by the first identity it states."""
+    for key, value in (
+        ("standardInChIKey", "XLYOFNOQVPJJNP-UHFFFAOYSA-N"),
+        ("standardInChI", "InChI=1S/H2O/h1H2"),
+        ("casNumber", "7732-18-5"),
+        ("molecularFormula", "H2O"),
+    ):
+        if compound.get(key):
+            return compound[key] == value
+    return False
+
+
 def mint_identifier(
     text: Any,
     *,

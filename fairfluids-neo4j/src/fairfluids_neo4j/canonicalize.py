@@ -154,6 +154,7 @@ CANONICAL_UNITS: dict[str, str] = {
     # derive molality below.
     "molarity": "mol/m3",
     "mole_fraction": "1",
+    "nile_red_polarity": "kJ/mol",
     "osmotic_coefficient": "1",
     "ostwald_coefficient": "1",
     "partial_molar_enthalpy": "J/mol",

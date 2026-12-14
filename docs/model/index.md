@@ -1893,6 +1893,7 @@ __description__ `string`
 | `MOLAR_VOLUME` | molar_volume |
 | `MOLARITY` | molarity |
 | `MOLE_FRACTION` | mole_fraction |
+| `NILE_RED_POLARITY` | nile_red_polarity |
 | `OSMOTIC_COEFFICIENT` | osmotic_coefficient |
 | `OSTWALD_COEFFICIENT` | ostwald_coefficient |
 | `PARTIAL_MOLAR_ENTHALPY` | partial_molar_enthalpy |

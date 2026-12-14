@@ -147,6 +147,7 @@ RULES: dict[QuantityKind, _Rule] = {
     Q.MOLAR_VOLUME:                          _Rule(___, PROP,  molar=True,  reference=None),
     Q.MOLARITY:                              _Rule(REQ, STATE, molar=True,  reference=None),
     Q.MOLE_FRACTION:                         _Rule(REQ, STATE, molar=True,  reference=None),
+    Q.NILE_RED_POLARITY:                     _Rule(___, PROP,  molar=False, reference=None),
     Q.OSMOTIC_COEFFICIENT:                   _Rule(___, PROP,  molar=True,  reference=None),
     Q.OSTWALD_COEFFICIENT:                   _Rule(OPT, PROP,  molar=False, reference=None),
     Q.PARTIAL_MOLAR_ENTHALPY:                _Rule(REQ, PROP,  molar=True,  reference=None),

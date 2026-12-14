@@ -204,6 +204,9 @@ Each rule is a pure function `document_dict → list[Issue]`.
   volume fraction is the source of a composition, kept per entry in
   `sourceBasis`/`sourceValue`, never the stored type. An invalid type is left
   to `CMP003`.
+- `CMP009` `Preparation.nominalComposition` is not `water_included`: it states
+  what was mixed, the series state what was measured. Its compounds are checked
+  by `CMP004` against the systems of the sample's series.
 
 **L4 — Units & uncertainty**
 - `UNI001` `ucumCode` UCUM-parsable (no parentheses) (R5.1).

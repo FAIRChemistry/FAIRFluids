@@ -305,6 +305,10 @@ def _preparation(spec: Any, sid: str, members: list[str], method_ids: dict[str, 
                 fields[f"{name}Unit"] = _unit(getattr(p, f"{name}Unit"))
         if p.waterContentMethod:
             fields["waterContentMethodID"] = method_ids[p.waterContentMethod]
+        if p.nominalComposition:
+            from .engine import nominal_composition
+
+            fields["nominalComposition"] = nominal_composition(p.nominalComposition, spec, sid)
     if from_columns is not None:
         fields.update(from_columns.model_dump(exclude_none=True, exclude_defaults=True,
                                               exclude={"ld_id", "ld_type", "ld_context"}))

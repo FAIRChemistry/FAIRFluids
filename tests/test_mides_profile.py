@@ -73,6 +73,16 @@ def test_every_item_has_a_tier_and_a_severity():
 # --- one item missing at a time -------------------------------------------------
 
 
+def _drop_parameter(doc: dict, method: str, name: str) -> None:
+    m = next(m for m in doc["method"] if m["methodID"] == method)
+    m["parameter"] = [p for p in m["parameter"] if p["name"] != name]
+
+
+def _replicates(doc: dict, method: str, number: int) -> None:
+    m = next(m for m in doc["method"] if m["methodID"] == method)
+    next(p for p in m["parameter"] if p["name"] == "replicates")["numericValue"] = number
+
+
 def _del(obj: dict, *keys: str) -> None:
     for k in keys:
         obj.pop(k, None)
@@ -83,25 +93,35 @@ MUTATIONS = {
     "MID102": lambda d: _del(d["compound"][0], "casNumber"),
     "MID103": lambda d: _del(_lot(d, "chcl"), "lotNumber"),
     "MID104": lambda d: _lot(d, "glycerol")["step"][0].pop("analysisMethod"),
-    "MID105": lambda d: [s.pop("purificationMethod", None) for s in _lot(d, "chcl")["step"]],
     "MID106": lambda d: [s.pop("waterMassPercent", None) for s in _lot(d, "glycerol")["step"]],
     "MID107": lambda d: d["sample"][0]["preparation"].pop("weighing"),
-    "MID108": lambda d: next(
-        c for c in _series(d)["condition"] if c.get("composition")
-    )["composition"].pop("waterBasis"),
+    "MID109": lambda d: _series(d).update(
+        condition=[c for c in _series(d)["condition"] if not c.get("composition")]
+    ),
     "MID201": lambda d: d["sample"][0].pop("preparedAt"),
     "MID202": lambda d: d["sample"][0]["preparation"].pop("method"),
-    "MID203": lambda d: _series(d).pop("phase"),
-    "MID301": lambda d: _series(d)["sampleStorage"].pop("waterContentMethodID"),
+    "MID205": lambda d: d["sample"][0]["preparation"].pop("atmosphere"),
     "MID303": lambda d: [
         s.update(condition=[c for c in s["condition"] if c.get("quantity") != "pressure"])
         for s in d["dataset"][0]["series"]
     ],
     "MID304": lambda d: next(m for m in d["method"] if m["methodID"] == "rheometer").pop("name"),
-    "MID305": lambda d: _series(d)["datapoint"][0]["outputValue"][0]["uncertainty"].pop("type"),
-    "MID306": lambda d: next(m for m in d["method"] if m["methodID"] == "rheometer").pop("parameter"),
-    "MID401": lambda d: _series(d)["sampleStorage"].pop("container"),
+    "MID307": lambda d: d["sample"][0]["preparation"].update(nominalComposition={
+        "type": "mole_fraction", "waterBasis": "nominal",
+        "entry": [{"compoundID": c, "value": x} for c, x in (("chcl", 0.2), ("glycerol", 0.4), ("water", 0.4))],
+    }),
+    "MID308": lambda d: _drop_parameter(d, "rheometer", "calibration"),
+    "MID309": lambda d: _drop_parameter(d, "rheometer", "replicates"),
+    "MID310": lambda d: _replicates(d, "rheometer", 3),
+    "MID311": lambda d: _series(d)["datapoint"][0]["outputValue"][0]["uncertainty"].pop("type"),
+    "MID312": lambda d: _drop_parameter(d, "rheometer", "controlSample"),
+    "MID401": lambda d: _series(d)["sampleStorage"].pop("duration"),
     "MID402": lambda d: _series(d)["sampleStorage"].pop("lightExposure"),
+    "MID403": lambda d: _series(d)["sampleStorage"].update(container="open vial", waterContentMethodID=None),
+    "MID404": lambda d: _series(d)["sampleStorage"].pop("waterContentMethodID"),
+    "MID405": lambda d: (_series(d).pop("phase"), _series(d)["sampleStorage"].update(
+        duration=0.0, stabilityObservation=None)),
+    "MID406": lambda d: _series(d)["sampleStorage"].pop("container"),
     "MID601": lambda d: d["sample"][1].pop("recoveryMethod"),
 }
 
@@ -116,11 +136,13 @@ def test_a_missing_item_is_reported_at_its_tier(doc, code):
     assert report.ok() is (severity is Severity.INFO)
 
 
-def test_an_identity_check_is_required_after_heating_and_per_reuse_cycle(doc):
+def test_an_identity_check_is_recommended_after_heating_and_required_per_reuse_cycle(doc):
     doc["sample"][0]["preparation"].pop("purityControl")  # prepared at 353 K
     assert _codes(doc) == {"MID204"}
+    assert check_mides(doc).ok()
     doc["sample"][1]["preparation"].pop("purityControl")  # recovered, dried at 333 K
     assert _codes(doc) == {"MID204", "MID602"}
+    assert not check_mides(doc).ok()
 
 
 def test_a_spectrum_counts_as_identity_check(doc):
@@ -131,12 +153,24 @@ def test_a_spectrum_counts_as_identity_check(doc):
     assert _codes(doc) == set()
 
 
-def test_an_xdl_protocol_stands_in_for_the_preparation_method(doc):
+def test_a_linked_protocol_does_not_replace_the_preparation_method(doc):
     prep = doc["sample"][0]["preparation"]
     prep.pop("method")
     prep["externalReference"] = [
         {"referenceID": "xdl_b1", "type": "xdl", "identifier": "protocols/glyceline.xdl"}
     ]
+    assert _codes(doc) == {"MID202"}
+
+
+def test_a_preparation_temperature_needs_its_unit(doc):
+    doc["sample"][0]["preparation"].pop("temperatureUnit")
+    assert _codes(doc) == {"MID205"}
+
+
+def test_no_pre_treatment_stated_counts_as_none_applied(doc):
+    for step in _lot(doc, "chcl")["step"]:
+        step.pop("purificationMethod", None)
+    doc["sample"][0]["preparation"].pop("dryingProcedure", None)
     assert _codes(doc) == set()
 
 
@@ -154,7 +188,7 @@ def test_water_added_on_purpose_must_be_weighed(doc):
                      "step": [{"step": 1, "purity": 100.0, "purificationMethod": ["Other"],
                                "analysisMethod": ["Other"], "waterMassPercent": 100.0}]}]
     doc["sample"][0]["preparation"]["sourceLot"].append("water_lot_1")
-    assert _codes(doc) == {"MID107"}
+    assert _codes(doc) == {"MID107", "MID307"}  # and its water activity is expected
 
 
 def test_a_lot_shared_by_two_samples_is_reported_once(doc):
@@ -164,7 +198,7 @@ def test_a_lot_shared_by_two_samples_is_reported_once(doc):
     assert [i.code for i in check_mides(doc).issues] == ["MID103"]
 
 
-LOT_ITEMS = {"MID103", "MID104", "MID105", "MID106", "MID107"}
+LOT_ITEMS = {"MID103", "MID104", "MID106", "MID107"}
 
 
 def test_a_sample_without_lots_leaves_every_lot_item_open(doc):
@@ -183,7 +217,7 @@ def test_a_series_without_a_sample_leaves_open_what_a_sample_would_say(doc):
     doc["sample"] = []
     for s in doc["dataset"][0]["series"]:
         s.pop("sampleID")
-    assert LOT_ITEMS | {"MID201", "MID202"} == _codes(doc)
+    assert LOT_ITEMS | {"MID201", "MID202", "MID205"} == _codes(doc)
 
 
 def test_the_batch_of_a_recovered_sample_is_checked_too(doc):
@@ -192,16 +226,35 @@ def test_the_batch_of_a_recovered_sample_is_checked_too(doc):
     assert [(i.code, i.path) for i in check_mides(doc).issues] == [("MID201", "/sample/0")]
 
 
-def test_composition_entries_need_their_uncertainty(doc):
-    comp = next(c for c in _series(doc)["condition"] if c.get("composition"))["composition"]
-    comp["entry"][0].pop("uncertainty")
-    assert _codes(doc) == {"MID108"}
+def _composition(doc):
+    return next(c for c in _series(doc)["condition"] if c.get("composition"))["composition"]
+
+
+def test_a_composition_declared_incomplete_is_not_enough(doc):
+    _composition(doc)["closure"] = "under_determined"
+    assert _codes(doc) == {"MID109"}
+    doc["sample"][0]["preparation"]["nominalComposition"] = {
+        "type": "mole_fraction", "entry": [{"compoundID": "chcl", "value": 1 / 3}, {"compoundID": "glycerol", "value": 2 / 3}]}
+    assert _codes(doc) == set()  # what was mixed is known in full
+
+
+def test_a_component_left_out_is_found_by_the_validator_itself(doc):
+    _composition(doc)["entry"].pop(1)
+    assert "CMP001" in {i.code for i in validate(doc).errors()}
+
+
+def test_a_composition_needs_neither_water_nor_uncertainty(doc):
+    comp = _composition(doc)
+    comp.pop("waterBasis")
+    for e in comp["entry"]:
+        e.pop("uncertainty")
+    assert _codes(doc) == set()
 
 
 def test_an_expanded_uncertainty_needs_its_coverage_factor(doc):
     u = _series(doc)["datapoint"][0]["outputValue"][0]["uncertainty"]
     u["type"] = "expanded_uncertainty"
-    assert _codes(doc) == {"MID305"}
+    assert _codes(doc) == {"MID311"}
     u["coverageFactor"] = 2.0
     assert _codes(doc) == set()
 
@@ -218,6 +271,186 @@ def test_a_ph_needs_the_apparent_scale_and_its_method(doc):
     meter["parameter"] = [{"name": "pHScale", "value": "apparent"}]
     meter["description"] = "Glass electrode for viscous media; buffers pH 4/7/10; undiluted."
     assert _codes(doc) == set()
+
+
+# --- the decision tree: what a property needs ------------------------------------
+
+
+def _without_water_at_use(doc):
+    _del(_series(doc)["sampleStorage"], "waterContent", "waterContentUnit", "waterContentMethodID")
+
+
+def _only(doc, quantity):
+    """Leave one property in the first series."""
+    dim = next(p["dimensionID"] for p in doc["stateSpace"][0]["outputProperty"] if p["quantity"] == quantity)
+    for point in _series(doc)["datapoint"]:
+        point["outputValue"] = [v for v in point["outputValue"] if v["dimensionID"] == dim]
+
+
+def test_for_viscosity_the_water_content_at_use_is_recommended(doc):
+    _without_water_at_use(doc)
+    _only(doc, "viscosity")
+    assert _codes(doc) == {"MID404"}
+    assert check_mides(doc).ok()
+
+
+def test_for_density_the_water_content_after_preparation_will_do(doc):
+    _without_water_at_use(doc)
+    _only(doc, "density")
+    assert _codes(doc) == set()
+
+
+def test_the_water_content_is_required_once(doc):
+    _without_water_at_use(doc)
+    _only(doc, "density")
+    prep = doc["sample"][0]["preparation"]
+    method = prep.pop("waterContentMethodID")
+    assert [(i.code, i.path) for i in check_mides(doc)] == [("MID301", "/sample/0")]
+    # ... but once is enough: here with a measurement of a later date
+    doc["dataset"][0]["series"].append(copy.deepcopy(_series(doc)))
+    _series(doc, -1)["sampleStorage"].update(
+        waterContent=0.4, waterContentUnit={"ucumCode": "%"}, waterContentMethodID=method)
+    assert "MID301" not in _codes(doc)
+
+
+def test_a_sample_stored_open_needs_the_water_content_at_use_whatever_is_measured(doc):
+    _without_water_at_use(doc)
+    _only(doc, "density")
+    _series(doc)["sampleStorage"]["container"] = "glass vial without cap"
+    assert _codes(doc) == {"MID403"}
+    assert not check_mides(doc).ok()
+
+
+def test_taking_a_sample_is_not_open_storage(doc):
+    _without_water_at_use(doc)
+    _only(doc, "density")
+    _series(doc)["sampleStorage"]["container"] = "glass vial with screw cap, opened daily"
+    assert _codes(doc) == set()
+
+
+@pytest.mark.parametrize("duration, unit, codes", [
+    (0.0, "d", set()), (5.0, "h", set()), (1.0, "d", {"MID402", "MID406"}),
+    (30.0, "h", {"MID402", "MID406"}), (1.0, "wk", {"MID402", "MID406"}),
+])
+def test_storage_is_stated_unless_the_sample_is_used_on_the_same_day(doc, duration, unit, codes):
+    _only(doc, "density")
+    _series(doc)["sampleStorage"] = {"duration": duration, "durationUnit": {"ucumCode": unit}}
+    assert _codes(doc) == codes
+
+
+def test_a_sample_of_the_same_day_has_just_had_its_water_measured(doc):
+    _without_water_at_use(doc)
+    _only(doc, "viscosity")
+    _series(doc)["sampleStorage"].update(duration=0.0, container="open beaker")
+    assert _codes(doc) == set()
+
+
+def test_an_observation_in_fixed_terms_states_the_appearance(doc):
+    _series(doc).pop("phase")
+    assert _codes(doc) == set()
+
+
+def _density_without_scatter(doc, replicates, kind="repeated readings"):
+    _only(doc, "density")
+    for p in _series(doc)["datapoint"]:
+        p["outputValue"][0].pop("uncertainty")
+    for m in doc["method"]:
+        for p in m.get("parameter", []):
+            if p["name"] == "replicates":
+                p.update(numericValue=replicates, value=kind)
+
+
+def test_a_single_reading_has_no_scatter_to_state(doc):
+    _density_without_scatter(doc, 1)
+    assert _codes(doc) == {"MID311"}
+
+
+def test_a_value_measured_more_than_once_needs_its_scatter(doc):
+    _density_without_scatter(doc, 2)
+    found = {i.code: i.severity for i in check_mides(doc)}
+    assert found["MID305"] is Severity.ERROR
+    points = _series(doc)["datapoint"]
+    _series(doc)["datapoint"] = points + copy.deepcopy(points)
+    assert "MID305" not in _codes(doc)  # the two readings show it
+
+
+def test_replicates_of_separate_samples_may_stand_in_other_series(doc):
+    _density_without_scatter(doc, 2, "separate samples")
+    assert "MID305" not in _codes(doc)
+
+
+def test_a_standard_deviation_is_a_scatter_but_not_the_readings(doc):
+    _series(doc)["datapoint"][0]["outputValue"][0]["uncertainty"]["type"] = "standard_deviation"
+    assert _codes(doc) == {"MID310", "MID311"}
+    assert check_mides(doc).ok()
+
+
+def test_a_sample_that_failed_is_reported_by_its_state(doc):
+    _without_water_at_use(doc)
+    series = _series(doc)
+    series["datapoint"] = [{**series["datapoint"][0], "outputValue": [], "observedPhase": "crystallized"}]
+    series.pop("phase")
+    series["sampleStorage"].pop("stabilityObservation")  # the phase says it
+    assert _codes(doc) == set()
+
+
+def test_a_value_of_a_sample_in_two_phases_says_which_part_was_measured(doc):
+    _series(doc)["phase"] = "biphasic_liquid"
+    assert _codes(doc) == {"MID405"}
+    for prop in doc["stateSpace"][0]["outputProperty"]:
+        prop["phase"] = "liquid"
+    assert _codes(doc) == set()
+
+
+@pytest.mark.parametrize("container, codes", [
+    ("glass vial", {"MID406"}),
+    ("glass vial, PTFE-lined screw cap", set()),
+    ("sealed ampoule", set()),
+    ("open beaker", set()),
+    ("Glasvial, Schraubkappe", set()),
+])
+def test_the_container_says_whether_it_was_closed(doc, container, codes):
+    _series(doc)["sampleStorage"]["container"] = container
+    assert _codes(doc) == codes
+
+
+@pytest.mark.parametrize("seen, codes", [
+    ("clear", set()), ("unchanged", set()), ("slight colour change", set()), ("Dead", {"MID405"}),
+])
+def test_an_observation_uses_fixed_terms(doc, seen, codes):
+    _series(doc)["sampleStorage"]["stabilityObservation"] = seen
+    assert _codes(doc) == codes
+
+
+def test_a_control_sample_matters_only_where_days_are_compared(doc):
+    for m in doc["method"]:
+        m["parameter"] = [p for p in m.get("parameter", []) if p["name"] != "controlSample"]
+    assert _codes(doc) == {"MID312"}
+    for s in doc["dataset"][0]["series"]:
+        s["sampleStorage"]["duration"] = 1.0
+    assert _codes(doc) == set()
+
+
+def test_a_mean_of_three_is_missing_its_readings(doc):
+    _replicates(doc, "rheometer", 3)
+    assert _codes(doc) == {"MID310"}
+
+
+def test_the_water_activity_of_a_watered_sample_may_stand_in_another_dataset(doc):
+    MUTATIONS["MID307"](doc)
+    space = copy.deepcopy(doc["stateSpace"][0])
+    space.update(stateSpaceID="ss_aw", outputProperty=[
+        {"dimensionID": "water_activity", "quantity": "water_activity", "unit": {"ucumCode": "1"},
+         "methodID": "rheometer"}])
+    other = copy.deepcopy(doc["dataset"][0])
+    other.update(datasetID="dataset_aw", stateSpaceID="ss_aw")
+    other["series"] = [other["series"][0]]
+    point = other["series"][0]["datapoint"][0]
+    point["outputValue"] = [{**point["outputValue"][0], "dimensionID": "water_activity", "value": 0.1}]
+    other["series"][0]["datapoint"] = [point]
+    doc["stateSpace"].append(space)
+    doc["dataset"].append(other)
+    assert "MID307" not in _codes(doc)
 
 
 def test_a_thermoml_document_is_valid_but_not_mides_complete():

@@ -373,7 +373,9 @@ def test_a_filled_mides_template_imports_without_a_missing_required_item(tmp_pat
         "mass(chcl) [g]": 13.962, "mass(gly) [g]": 18.4188,
     }])
     values = {"method.name": "Densimeter", "waterMethod.name": "Coulometric Karl Fischer",
-              "storage.container": "glass vial", "storage.atmosphere": "N2",
+              "practice.calibration": "water, 2026-03-02", "practice.controlSample": "water",
+              "practice.replicates": 1, "practice.replicateKind": "repeated readings",
+              "storage.container": "glass vial, capped", "storage.atmosphere": "N2",
               "storage.temperature [Cel]": 25, "storage.lightExposure": "dark",
               "storage.stabilityObservation": "clear liquid", "composition.uncertainty": 0.0005,
               "pressure [kPa]": 101.3}
@@ -388,6 +390,8 @@ def test_a_filled_mides_template_imports_without_a_missing_required_item(tmp_pat
     report = check_mides(doc)
     assert report.ok(), [str(i) for i in report.errors()]
     assert {s["sampleID"] for s in doc["sample"]} == {"b1"}
+    given = {p["name"]: p.get("value") for p in doc["method"][0]["parameter"]}
+    assert given == {"calibration": "water, 2026-03-02", "controlSample": "water", "replicates": "repeated readings"}
     water = next(c for c in doc["compound"] if c["compoundID"] == "water")
     assert water.get("lot", []) == []  # the pre-filled id alone is not a lot
 
@@ -507,3 +511,110 @@ def test_fragment_units_become_unit_definitions():
 
     assert _with_units({"duration": 2.0, "durationUnit": "d", "container": "vial"}) == {
         "duration": 2.0, "durationUnit": {"ucumCode": "d"}, "container": "vial"}
+
+
+# -- measured water in a eutectic solvent --------------------------------------
+
+WET = pd.DataFrame({
+    "ratio": ["1:2", "1:2"], "w": [0.2, 0.4], "u": [0.002, 0.004], "T": [298.15, 298.15],
+    "rho": [1.15, 1.10],
+})
+WET_SPEC = {
+    "compounds": {
+        "chcl": {"molecularFormula": "C5H14ClNO"}, "gly": {"molecularFormula": "C3H8O3"},
+        "water": {"molecularFormula": "H2O"},
+    },
+    "water_basis": "water_included",
+    "columns": {
+        "ratio": {"role": "composition_ratio", "components": ["chcl", "gly"]},
+        "w": {"role": "composition", "quantity": "mass_fraction", "compound": "water",
+              "uncertainty": "u", "uncertainty_type": "standard"},
+        "u": {"role": "uncertainty"},
+        "T": {"role": "input", "quantity": "temperature", "unit": "K"},
+        "rho": {"role": "output", "quantity": "density", "unit": "g/cm3"},
+    },
+}
+
+
+def test_the_uncertainty_of_the_water_reaches_every_mole_fraction():
+    doc = _doc(WET_SPEC, WET)
+    assert validate(doc).ok()
+    m_des = (139.62 + 2 * 92.09) / 3  # g per mol of solvent molecules, 1:2
+    for s, w, u in zip(doc["dataset"][0]["series"], WET["w"], WET["u"], strict=True):
+        entry = {e["compoundID"]: e for c in s["condition"] if "composition" in c
+                 for e in c["composition"]["entry"]}
+        nw, nd = w / 18.015, (1 - w) / m_des
+        assert entry["water"]["value"] == pytest.approx(nw / (nw + nd), rel=1e-3)
+        dx = 1 / (18.015 * m_des) / (nw + nd) ** 2  # dx(water)/dw
+        for compound, share in (("water", 1), ("chcl", 1 / 3), ("gly", 2 / 3)):
+            got = entry[compound]["uncertainty"]
+            assert got["value"] == pytest.approx(dx * u * share, rel=1e-3)
+            assert got["source"] == "propagated from the mass_fraction of water"
+
+
+def test_a_blank_water_content_is_refused_where_the_water_is_said_to_be_counted():
+    rows = WET.assign(w=[0.2, None])
+    with pytest.raises(TabularIngestError, match=r"'w' is blank in row\(s\) \[3\]"):
+        _doc(WET_SPEC, rows)
+    assert len(_doc(WET_SPEC, rows.fillna({"w": 0.0}))["dataset"]) >= 1
+
+
+def test_a_blank_storage_state_is_left_out_of_the_series_description():
+    _, (fresh, opened, *_rest) = _study()
+    assert "vessel" not in fresh["description"] and "vessel=open" in opened["description"]
+
+
+# -- the composition as mixed, next to the composition as measured ------------
+
+
+def _mixed(**nominal):
+    spec = copy.deepcopy(WET_SPEC)
+    spec["columns"]["batch"] = {"role": "sample"}
+    spec["samples"] = {"b1": {"preparation": {"nominalComposition": nominal}}}
+    return _doc(spec, WET.iloc[:1].assign(batch="b1", w=0.21))
+
+
+def test_a_sample_keeps_what_it_was_made_to_be_beside_what_it_was():
+    doc = _mixed(ratio={"chcl": 1, "gly": 2}, type="mass_fraction", entry={"water": 0.2})
+    assert validate(doc).ok()
+    nominal = doc["sample"][0]["preparation"]["nominalComposition"]
+    assert nominal["waterBasis"] == "nominal"
+    stated = {e["compoundID"]: (e["sourceBasis"], e["sourceValue"]) for e in nominal["entry"]}
+    assert stated == {"chcl": ("amount_ratio", 1), "gly": ("amount_ratio", 2), "water": ("mass_fraction", 0.2)}
+    assert sum(e["value"] for e in nominal["entry"]) == pytest.approx(1)
+    actual = next(c["composition"] for s in doc["dataset"][0]["series"] for c in s["condition"] if "composition" in c)
+    assert actual["waterBasis"] == "water_included"
+    assert next(e["sourceValue"] for e in actual["entry"] if e["compoundID"] == "water") == 0.21
+
+
+def test_a_neat_solvent_has_no_water_in_its_nominal_composition():
+    doc = _mixed(ratio={"chcl": 1, "gly": 2}, type="mass_fraction", entry={"water": 0})
+    assert validate(doc).ok()
+    entry = doc["sample"][0]["preparation"]["nominalComposition"]["entry"]
+    assert {e["compoundID"]: round(e["value"], 4) for e in entry} == {"chcl": 0.3333, "gly": 0.6667}
+
+
+@pytest.mark.parametrize("nominal, message", [
+    ({}, "needs a `ratio`"),
+    ({"ratio": {"chcl": 1, "urea": 2}}, "undeclared"),
+    ({"ratio": {"chcl": 1, "gly": -2}}, "zero or positive"),
+    ({"entry": {"chcl": 0.3, "gly": 0.6}}, "sum to 0.9"),
+    ({"ratio": {"chcl": 1, "water": 2}, "type": "mass_fraction", "entry": {"water": 0.2}}, "also given as a fraction"),
+])
+def test_a_nominal_composition_must_make_sense(nominal, message):
+    with pytest.raises((ValueError, TabularIngestError), match=message):
+        _mixed(**nominal)
+
+
+def test_the_validator_checks_the_nominal_composition():
+    doc = _mixed(ratio={"chcl": 1, "gly": 2})
+    nominal = doc["sample"][0]["preparation"]["nominalComposition"]
+    nominal["waterBasis"] = "water_included"
+    nominal["entry"][0]["compoundID"] = "elsewhere"
+    codes = {i.code for i in validate(doc).errors()}
+    assert {"CMP009", "CMP004"} <= codes
+
+
+def test_the_settings_of_the_table_wide_method_reach_the_document():
+    doc = _doc(_spec(method={"name": "Densimeter", "parameter": [{"name": "replicates", "value": "repeated readings", "numericValue": 3}]}))
+    assert doc["method"][0]["parameter"][0]["numericValue"] == 3

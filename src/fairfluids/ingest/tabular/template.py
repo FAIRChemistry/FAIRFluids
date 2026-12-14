@@ -91,11 +91,16 @@ SAMPLE_COLUMNS = [
 MIDES_METADATA_FIELDS: list[tuple[str, str, str]] = [
     ("waterMethod.name", "", "Water-content method (e.g. 'Coulometric Karl Fischer titration')."),
     ("waterMethod.description", "", "Instrument, sample size, check standard."),
-    ("storage.container", "", "Container and closure (e.g. 'glass vial, PTFE-lined cap')."),
+    ("storage.container", "", "Container and closure: open, capped or sealed (e.g. 'glass vial, PTFE-lined cap')."),
     ("storage.atmosphere", "", "Storage atmosphere (e.g. 'N2, in a desiccator')."),
     ("storage.temperature [Cel]", "", "Storage temperature in °C."),
     ("storage.lightExposure", "", "e.g. 'dark', 'amber vial'."),
-    ("storage.stabilityObservation", "", "What was seen in storage (crystals, colour, none)."),
+    ("storage.stabilityObservation", "", "What was seen in storage: clear, turbid, crystallized, "
+     "precipitated, phase separation, colour change or unchanged."),
+    ("practice.calibration", "", "Reference standard of the calibration (recommended)."),
+    ("practice.controlSample", "", "What was measured as a control in every session."),
+    ("practice.replicates", "", "How many readings stand behind a value (1, 2, 3 …)."),
+    ("practice.replicateKind", "", "'repeated readings' of one sample or 'separate samples'."),
     ("series.phase", "liquid", "Phase at use: liquid, solid, gel, biphasic_liquid …"),
     ("pressure [kPa]", "", "Pressure of all measurements, if not a column on 'data' (e.g. 101.3)."),
     ("composition.uncertainty", "", "Standard uncertainty of each mole fraction (e.g. 0.0005)."),
@@ -613,6 +618,20 @@ def _apply_mides(spec: TableSpec, book: dict, data: pd.DataFrame) -> None:
         spec.methods[water_method] = MethodSpec(
             name=meta["waterMethod.name"], description=meta.get("waterMethod.description")
         )
+
+    practice = {k.split(".", 1)[1]: v for k, v in meta.items() if k.startswith("practice.")}
+    if practice:
+        from .spec import KeyValueSpec
+
+        if spec.method is None:
+            spec.method = MethodSpec()
+        for key in ("calibration", "controlSample"):
+            if practice.get(key):
+                spec.method.parameter.append(KeyValueSpec(name=key, value=practice[key]))
+        number = _number(practice.get("replicates"), METADATA_SHEET)
+        if number is not None or practice.get("replicateKind"):
+            spec.method.parameter.append(KeyValueSpec(
+                name="replicates", value=practice.get("replicateKind"), numericValue=number))
 
     # -- lots ----------------------------------------------------------------
     lots = book.get(LOTS_SHEET)

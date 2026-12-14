@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -195,3 +196,67 @@ def test_cli_export_thermoml(base, tmp_path):
         args += ["--validate", "--xsd", str(_XSD)]
     assert main(args) == 0
     assert out.read_bytes() == to_thermoml(json.loads(doc.read_text()))[0]
+
+
+# --- water activity --------------------------------------------------------------
+
+
+def _with_water_activity(path) -> dict:
+    doc = _doc(path).model_dump(mode="json", by_alias=True, exclude_none=True)
+    space = doc["stateSpace"][0]
+    space["outputProperty"] = space["outputProperty"][:1]
+    dim = space["outputProperty"][0]
+    dim.update(quantity="water_activity", unit={"ucumCode": "1"})
+    dim.pop("appliesTo", None)
+    for series in doc["dataset"][0]["series"]:
+        for point in series["datapoint"]:
+            point["outputValue"] = [
+                {"dimensionID": dim["dimensionID"], "value": 0.42} for v in point["outputValue"][:1]
+            ]
+    doc["dataset"] = doc["dataset"][:1]
+    return doc
+
+
+def test_water_activity_is_the_activity_of_water(base, tmp_path):
+    doc = _with_water_activity(base)
+    xml, report = to_thermoml(doc)
+    ns = {"t": v4.NS}
+    root = ET.fromstring(xml)
+    prop = root.find("t:PureOrMixtureData/t:Property", ns)
+    assert prop.findtext(".//t:ePropName", namespaces=ns) == "(Relative) activity"
+    assert prop.findtext("t:eStandardState", namespaces=ns) == "Pure compound"
+    water = next(c for c in root.findall("t:Compound", ns)
+                 if c.findtext("t:sCommonName", namespaces=ns) == "water")
+    org = "t:RegNum/t:nOrgNum"
+    assert prop.findtext(f"t:Property-MethodID/{org}", namespaces=ns) == water.findtext(
+        org, namespaces=ns)
+    assert {v.text for v in root.iter(f"{{{v4.NS}}}nPropValue")} == {"0.42"}
+    assert not [k for k in report.skipped if "water_activity" in k[1]]
+
+    path = tmp_path / "aw.xml"
+    path.write_bytes(xml)
+    back = _doc(path).model_dump(mode="json", by_alias=True, exclude_none=True)
+    (dim,) = back["stateSpace"][0]["outputProperty"]
+    assert (dim["quantity"], dim["appliesTo"]) == ("activity", "water")
+
+
+@needs_xsd
+def test_water_activity_exports_valid(base):
+    doc = _with_water_activity(base)
+    for series in doc["dataset"][0]["series"]:  # with the uncertainty elements after it
+        for point in series["datapoint"]:
+            point["outputValue"][0]["uncertainty"] = {
+                "value": 0.003, "type": "combined_standard_uncertainty"}
+    xml, _ = to_thermoml(doc)
+    assert b"eStandardState" in xml and b"CombinedUncertainty" in xml
+    assert validate(xml, _XSD) == []
+
+
+def test_water_activity_needs_water_in_the_mixture(base):
+    doc = _with_water_activity(base)
+    for c in doc["compound"]:
+        if c["compoundID"] == "water":  # the same fluid, but nothing says it is water
+            for k in ("standardInChIKey", "standardInChI", "casNumber", "molecularFormula"):
+                c.pop(k, None)
+    _, report = to_thermoml(doc)
+    assert report.skipped[("outputDimension", "water_not_a_component")] == 1

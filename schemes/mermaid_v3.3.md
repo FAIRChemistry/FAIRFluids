@@ -254,6 +254,7 @@ classDiagram
         +purityControl?: string
         +sourceLot[0..*]: string
         +weighing[0..*]: Weighing
+        +nominalComposition?: Composition
         +waterContentMethodID?: string
         +externalReference[0..*]: ExternalReference
     }
@@ -638,6 +639,7 @@ classDiagram
         MOLAR_INTERNAL_ENERGY_OF_REACTION
         MOLAR_VOLUME
         MOLE_FRACTION
+        NILE_RED_POLARITY
         OSMOTIC_COEFFICIENT
         OSTWALD_COEFFICIENT
         PARTIAL_MOLAR_ENTHALPY
@@ -742,6 +744,7 @@ classDiagram
     Preparation "1" <|-- "1" UnitDefinition
     Preparation "1" <|-- "1" UnitDefinition
     Preparation "1" <|-- "*" Weighing
+    Preparation "1" <|-- "1" Composition
     Preparation "1" <|-- "*" ExternalReference
     Weighing "1" <|-- "1" UnitDefinition
     ChemicalLot "1" <|-- "1" LotSource

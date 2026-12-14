@@ -45,3 +45,21 @@ def test_a_unitless_et30_column_is_not_taken_as_dimensionless():
     assert spec.columns["et30"].role == "ignore"
     assert any("et30" in n and "no unit" in n for n in notes)
     assert spec.columns["refractive_index"].unit == "1"
+
+
+def test_the_nile_red_scale_is_an_energy_of_its_own():
+    """E_NR and ET(30) are both kcal/mol and run in opposite directions, so a
+    value must never move from one to the other."""
+    from fairfluids.core.lib import QuantityKind
+    from fairfluids.ingest.tabular import build_document
+
+    df = pd.DataFrame({"T": [298.15], "p": [49.29]})
+    doc = build_document(df, {
+        "compounds": {"chcl": {}, "gly": {}},
+        "composition": {"type": "mole_fraction", "entry": {"chcl": 0.33, "gly": 0.67}},
+        "columns": {"T": {"role": "input", "quantity": "temperature", "unit": "K"},
+                    "p": {"role": "output", "quantity": "nile_red_polarity", "unit": "kcal/mol"}},
+    })
+    out = doc.stateSpace[0].outputProperty[0]
+    assert out.quantity == QuantityKind.NILE_RED_POLARITY != QuantityKind.ET30
+    assert out.unit.ucumCode == "kcal/mol"

@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Iterator, Optional
 
-from fairfluids.core.lib import CompositionClosure, CompositionType
+from fairfluids.core.lib import CompositionClosure, CompositionType, WaterBasis
 from fairfluids.core.precision import rounding_budget
 from fairfluids.validation.index import Indexes
 from fairfluids.validation.model import Config, Issue, Severity, json_pointer
@@ -474,11 +474,29 @@ def cmp007_signature_coverage(doc: dict, idx: Indexes, cfg: Config) -> list[Issu
 
 @rule("CMP004", level=3, severity=Severity.ERROR)
 def cmp004_compound_in_system(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
-    """Each entry ``compoundID`` is a component of the Series' system (R2.5)."""
+    """Each entry ``compoundID`` is a component of the Series' system (R2.5).
+
+    The nominal composition of a Sample stands under no dataset: its compounds
+    are those of the systems the sample's series belong to. A sample no series
+    stands on has no system to check against.
+    """
     sev = cfg.severity_for("CMP004", Severity.ERROR)
     issues: list[Issue] = []
-    for path, comp, sysid in _iter_composition_objects(doc, idx):
-        components = idx.components_of(sysid)
+    of_sample: dict[str, set[str]] = defaultdict(set)
+    for ds in doc.get("dataset", []) or []:
+        for series in ds.get("series", []) or []:
+            if series.get("sampleID"):
+                of_sample[series["sampleID"]] |= idx.components_of(ds.get("systemID"))
+    for node in idx.nodes_of("Composition"):
+        path, comp = node.pointer, node.value
+        sample, dataset = node.nearest("Sample"), node.nearest("DataSet")
+        if sample is not None:
+            sysid, components = None, of_sample.get(sample.value.get("sampleID"))
+            if components is None:
+                continue
+        else:
+            sysid = dataset.value.get("systemID") if dataset else None
+            components = idx.components_of(sysid)
         for ei, entry in enumerate(comp.get("entry", []) or []):
             cpid = entry.get("compoundID")
             if cpid is not None and cpid not in components:
@@ -488,8 +506,32 @@ def cmp004_compound_in_system(doc: dict, idx: Indexes, cfg: Config) -> list[Issu
                         sev,
                         path + json_pointer("entry", ei, "compoundID"),
                         f"composition compound {cpid!r} is not a component of "
-                        f"system {sysid!r}",
+                        + (f"system {sysid!r}" if sample is None else "the system of its series"),
                         {"compoundID": cpid, "systemID": sysid},
                     )
                 )
     return issues
+
+
+# ---------------------------------------------------------------------------
+# CMP009 — the nominal composition is nominal
+# ---------------------------------------------------------------------------
+
+
+@rule("CMP009", level=3, severity=Severity.ERROR)
+def cmp009_nominal_is_nominal(doc: dict, idx: Indexes, cfg: Config) -> list[Issue]:
+    """``Preparation.nominalComposition`` states what was mixed, so it cannot
+    include water that was found by analysis."""
+    sev = cfg.severity_for("CMP009", Severity.ERROR)
+    return [
+        Issue(
+            "CMP009",
+            sev,
+            node.pointer + json_pointer("waterBasis"),
+            "nominalComposition is the composition as mixed; the composition with "
+            "the water as measured belongs to the series",
+        )
+        for node in idx.nodes_of("Composition")
+        if node.nearest("Sample") is not None
+        and node.value.get("waterBasis") == WaterBasis.WATER_INCLUDED.value
+    ]

@@ -433,6 +433,12 @@ unreviewable. A column that already reports its own uncertainty per row, by
 column or inline, **refuses** a footnote value on top: two uncertainties for one
 number, with nothing to say which was meant.
 
+A composition column takes `uncertainty: <column>` too. It reaches the mole
+fractions where the value is one already, or where a molar ratio and a single
+uncertain share make up the mixture — a eutectic solvent and the water measured
+in it. Then u(w) is propagated to every mole fraction (first order, the ratio
+taken as exact). Any other conversion drops it, as it would need covariances.
+
 One paper stating two different uncertainties for the same quantity — the
 article's tables saying u(ρ) = 0.05 g·cm⁻³ and the supporting information
 saying 0.01 — is reported by the `uncertainties` check at build time. Both are
@@ -510,12 +516,14 @@ samples:
       temperature: 80
       temperatureUnit: Cel
       weighing: {chcl: {mass: 13.962, unit: g, balanceResolution: 0.0001}, ...}
+      nominalComposition: {ratio: {chcl: 1, glycerol: 2}, type: mass_fraction, entry: {water: 0.2}}
       waterContentMethod: karl_fischer
   glyceline_b1_c1: {derivedFrom: glyceline_b1, reuseCycle: 1, recoveredFraction: 0.91, ...}
 storage: {container: "glass vial, PTFE cap", atmosphere: N2, temperature: 25,
           temperatureUnit: Cel, lightExposure: dark, waterContentMethod: karl_fischer,
           stabilityObservation: "clear liquid"}
-water_basis: water_included     # the mole fractions hold the water as measured
+water_basis: water_included     # the mole fractions hold the water as measured;
+                                # a blank water cell is then refused, not read as dry
 series: {phase: liquid}
 columns:
   batch: {role: sample}
@@ -524,6 +532,8 @@ columns:
   "eta / mPa s": {role: output, quantity: viscosity, unit: mPa.s, method: rheometer}
 ```
 
+- `nominalComposition` is what the batch was made to be (1:2, plus 20 wt% of
+  water); the composition columns say what it was when measured.
 - Rows on different batches are different series, as rows of different
   compositions are; several series may stand on one batch (measured at two
   ages, say) and then share one `Sample`.
