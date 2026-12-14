@@ -12,7 +12,7 @@ import re
 import xml.etree.ElementTree as ET
 
 import pytest
-from tests.fixtures_thermoml import Dataset, Term, write_thermoml
+from fixtures_thermoml import Dataset, Term, write_thermoml
 
 from fairfluids.core.version import (
     SCHEMA_VERSION,
