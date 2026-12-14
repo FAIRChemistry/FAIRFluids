@@ -14,9 +14,9 @@ Usage: $(basename "$0") [options] <xml-directory>
 Load all ThermoML .xml files from a directory into Neo4j via from_thermoml.
 
 Examples:
-  $(basename "$0") /home/sga/Schreibtisch/xml
-  $(basename "$0") --limit 10 /home/sga/Schreibtisch/xml
-  $(basename "$0") --report batch-report.json /home/sga/Schreibtisch/xml
+  $(basename "$0") /path/to/thermoml-xml
+  $(basename "$0") --limit 10 /path/to/thermoml-xml
+  $(basename "$0") --report batch-report.json /path/to/thermoml-xml
 
 Options are forwarded to:
   fairfluids-neo4j load-thermoml

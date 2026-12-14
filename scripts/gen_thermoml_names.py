@@ -26,7 +26,6 @@ from rich.console import Console
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "fairfluids" / "export" / "thermoml_names.py"
-DEFAULT_XSD = Path("/home/sga/Schreibtisch/Desktop/ThermoML.xsd")
 X = "{http://www.w3.org/2001/XMLSchema}"
 
 #: Rich directly, not ``fairfluids.console``: importing the package
@@ -129,10 +128,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--xsd",
         type=Path,
-        default=Path(os.environ.get("FAIRFLUIDS_THERMOML_XSD", DEFAULT_XSD)),
+        default=os.environ.get("FAIRFLUIDS_THERMOML_XSD"),
+        help="the ThermoML XSD (default: $FAIRFLUIDS_THERMOML_XSD); it is not shipped",
     )
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args(argv)
+    if args.xsd is None:
+        ap.error("pass --xsd or set FAIRFLUIDS_THERMOML_XSD")
     text = render(extract(args.xsd))
     if args.check:
         if OUT.read_text(encoding="utf-8") != text:

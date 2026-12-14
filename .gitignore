@@ -42,3 +42,7 @@ examples/*
 !examples/synthetic_*
 !examples/mides_reference_*
 .coverage
+
+# MCP client config: absolute paths of one machine (template in
+# docs/pdf-extraction.md)
+.mcp.json

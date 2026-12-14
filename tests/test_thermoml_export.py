@@ -21,11 +21,12 @@ from fairfluids.ingest.thermoml import ingest_thermoml
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = sorted((ROOT / "examples").glob("synthetic_*.xml"))
-_XSD = Path(os.environ.get("FAIRFLUIDS_THERMOML_XSD", "/home/sga/Schreibtisch/Desktop/ThermoML.xsd"))
+#: The ThermoML XSD is not shipped; point $FAIRFLUIDS_THERMOML_XSD at a copy.
+_XSD = Path(os.environ.get("FAIRFLUIDS_THERMOML_XSD") or "ThermoML.xsd")
 
 
 def _can_validate() -> bool:
-    if not _XSD.exists():
+    if not _XSD.is_file():
         return False
     try:
         import lxml  # noqa: F401

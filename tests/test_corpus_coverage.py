@@ -20,7 +20,7 @@ import pytest
 logging.disable(logging.CRITICAL)
 warnings.simplefilter("ignore")
 
-CORPUS = os.environ.get("FAIRFLUIDS_CORPUS", "/home/sga/Code/FAIRFluids")
+CORPUS = os.environ.get("FAIRFLUIDS_CORPUS", "")
 SUM_TOL = 5e-3
 COVERAGE_FLOOR = 0.80  # fraction of multi-component series with Σ(mole fraction)=1
 
@@ -35,7 +35,7 @@ def _unique_xml_files():
 
 
 FILES = _unique_xml_files()
-pytestmark = pytest.mark.skipif(not FILES, reason=f"ThermoML corpus not found at {CORPUS}")
+pytestmark = pytest.mark.skipif(not FILES, reason=f"ThermoML corpus not found at {CORPUS or '$FAIRFLUIDS_CORPUS (unset)'}")
 
 
 @pytest.fixture(scope="module")

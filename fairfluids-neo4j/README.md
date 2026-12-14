@@ -34,7 +34,7 @@ fairfluids-neo4j load-thermoml /path/to/thermoml-xml --report batch-report.json
 For a smoke test on the first files only:
 
 ```bash
-./scripts/load_thermoml_dir.sh --limit 10 /home/sga/Schreibtisch/xml
+./scripts/load_thermoml_dir.sh --limit 10 /path/to/thermoml-xml
 ```
 
 The wrapper installs FAIRFluids into the Neo4j venv on first run if needed

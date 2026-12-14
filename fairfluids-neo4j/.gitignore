@@ -11,3 +11,6 @@ logs/
 batch-runs/
 import/
 
+
+# Reports of local load runs: absolute paths of one machine
+*-report.json
