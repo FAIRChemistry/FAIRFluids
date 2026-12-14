@@ -3,7 +3,7 @@
 The ThermoML exporter has to write names the schema enumerates — property
 names per PropertyGroup, variable/constraint names per category element,
 phases, purposes — and it must do so without the XSD at hand at run time
-(the XSD is not shipped with the package; see Projects/14). This script
+(the XSD is not shipped with the package). This script
 reads the XSD once and writes those enumerations as plain Python data.
 
     python scripts/gen_thermoml_names.py [--xsd PATH]          # (re)write

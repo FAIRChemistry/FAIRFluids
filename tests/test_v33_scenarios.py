@@ -1,4 +1,4 @@
-"""Scenario gate for schema v3.3 (Projects/10-schema-v3.3-lossless.md).
+"""Scenario gate for the schema draft v3.3 (decisions D1 to D13).
 
 One constructed document per closed gap of the v3.2 audit. Three stages:
 

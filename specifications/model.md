@@ -2242,8 +2242,8 @@ the dilution limit of an enthalpy of solution.
 ## v3.2.1 → v3.3
 
 Closes the lossless gaps found by a 14-point audit of v3.2 against the
-validator, the ThermoML ingest, and the consumers
-(Projects/10-schema-v3.3-lossless.md).
+validator, the ThermoML ingest, and the consumers (decisions D1 to D13,
+cited in the code as "v3.3 D1" and so on).
 
 **Signature completeness.** Composition coordinates are always declared
 as input dimensions, also when fixed per series; `CompositionEntry`
