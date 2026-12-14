@@ -18,8 +18,9 @@ decision, and re-running them produces a large diff by nature).
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
+
+from fairfluids.console import err, out
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS = ROOT / "notebooks"
@@ -64,17 +65,17 @@ def main(argv: list[str] | None = None) -> int:
     failures = 0
     for path in paths:
         if not path.exists():
-            print(f"{path.name}: not found", file=sys.stderr)
+            err.print(f"{path.name}: not found", style="red")
             failures += 1
             continue
-        print(f"running {path.name} ...", flush=True)
+        out.print(f"running {path.name} ...", style="dim")
         try:
             run(path, write=not args.check)
         except Exception as exc:  # noqa: BLE001 — the name of the notebook is the point
-            print(f"{path.name}: FAILED — {type(exc).__name__}: {exc}", file=sys.stderr)
+            err.print(f"{path.name}: FAILED — {type(exc).__name__}: {exc}", style="red")
             failures += 1
             continue
-        print(f"{path.name}: ok{'' if args.check else ' (outputs stored)'}")
+        out.print(f"{path.name}: ok{'' if args.check else ' (outputs stored)'}", style="green")
     return 1 if failures else 0
 
 

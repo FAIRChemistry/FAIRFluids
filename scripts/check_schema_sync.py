@@ -25,9 +25,17 @@ import re
 import sys
 from pathlib import Path
 
+from rich.console import Console
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specifications" / "model3.3.md"
 TARGET = ROOT / "src" / "fairfluids" / "core" / "lib.py"
+
+#: Rich directly, not ``fairfluids.console``: importing the package
+#: would import the generated module this script repairs.
+_CONSOLE = {"markup": False, "emoji": False, "highlight": False, "soft_wrap": True}
+stdout = Console(**_CONSOLE)
+stderr = Console(stderr=True, **_CONSOLE)
 
 #: A plain ``"key": "value",`` entry of a JSON-LD ``@context`` dictionary.
 CONTEXT_ENTRY = re.compile(r'^\s*"[A-Za-z_][\w]*": "[^"]*",$')
@@ -84,13 +92,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.write:
         TARGET.write_text(expected, encoding="utf-8")
-        print(f"regenerated {TARGET.relative_to(ROOT)}")
+        stdout.print(f"regenerated {TARGET.relative_to(ROOT)}", style="green")
         return 0
 
     actual = TARGET.read_text(encoding="utf-8")
 
     if expected == actual:
-        print(f"ok: {TARGET.relative_to(ROOT)} matches {SPEC.relative_to(ROOT)}")
+        stdout.print(f"ok: {TARGET.relative_to(ROOT)} matches {SPEC.relative_to(ROOT)}", style="green")
         return 0
 
     diff = difflib.unified_diff(
@@ -100,11 +108,13 @@ def main(argv: list[str] | None = None) -> int:
         tofile="regenerated from spec",
         n=2,
     )
-    sys.stdout.writelines(diff)
-    print(
+    for line in diff:
+        colour = {"+": "green", "-": "red", "@": "cyan"}.get(line[0])
+        stdout.print(line, style=colour, end="")
+    stderr.print(
         f"\nerror: {TARGET.relative_to(ROOT)} is out of sync with {SPEC.relative_to(ROOT)}.\n"
         "Run: python scripts/check_schema_sync.py --write",
-        file=sys.stderr,
+        style="red",
     )
     return 1
 

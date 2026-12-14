@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
+from fairfluids.console import err, out
 from fairfluids.export.rocrate import (
     _DocIndex,
     _elabftw_metadata,
@@ -61,7 +62,7 @@ class ElabClient:
         self.base = base_url.rstrip("/") + "/api/v2"
         self.dry_run = dry_run
         self._fake_id = 0
-        self.log = logger or (lambda msg: print(msg, file=sys.stderr))
+        self.log = logger or err.print
         if session is not None:
             self.session = session
         else:
@@ -344,7 +345,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ids = import_document(doc, client, grain=args.grain, genre=args.genre,
                           category=args.category, source_files=args.source,
                           plots=args.plots, link_compounds=args.link_compounds)
-    print(f"created {len(ids)} {args.genre}(s): {ids}")
+    out.print(f"created {len(ids)} {args.genre}(s): {ids}")
     return 0
 
 

@@ -23,6 +23,10 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
+from rich.text import Text
+
+from fairfluids.console import data, err, error, issue_text, note, out, setup_logging, wrote
+
 EXIT_OK = 0
 EXIT_INVALID = 1
 EXIT_USAGE = 2
@@ -47,7 +51,7 @@ def _cmd_ingest_csv(args: argparse.Namespace) -> int:
     )
 
     if not args.input.exists():
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+        error(f"file not found: {args.input}")
         return EXIT_USAGE
 
     if args.scaffold:
@@ -55,36 +59,36 @@ def _cmd_ingest_csv(args: argparse.Namespace) -> int:
         text = dump_spec(spec)
         if args.out:
             args.out.write_text(text, encoding="utf-8")
-            print(f"wrote {args.out}")
+            wrote(args.out)
         else:
-            print(text)
-        for note in notes:
-            print(f"note: {note}", file=sys.stderr)
-        print(
+            data(text, json=False)
+        for text in notes:
+            note(text)
+        err.print(
             "\nReview the mapping before using it — every guess above is a guess.",
-            file=sys.stderr,
+            style="yellow",
         )
         return EXIT_OK
 
     try:
         doc, report = from_table(args.input, args.map, strict=not args.force)
     except TabularIngestError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(exc)
         return EXIT_INVALID
 
     payload = doc.model_dump_json(by_alias=True, exclude_none=True, indent=2)
     if args.out:
         args.out.write_text(payload, encoding="utf-8")
-        print(f"wrote {args.out}")
+        wrote(args.out)
     else:
-        print(payload)
+        data(payload)
 
     n_points = sum(len(s.datapoint) for ds in doc.dataset for s in ds.series)
     n_series = sum(len(ds.series) for ds in doc.dataset)
-    print(
+    err.print(
         f"{n_points} data point(s) in {n_series} series; "
         f"{len(report.errors())} error(s), {len(report.warnings())} warning(s)",
-        file=sys.stderr,
+        style="green" if report.ok() else "red",
     )
     return EXIT_OK if report.ok() else EXIT_INVALID
 
@@ -96,14 +100,14 @@ def _cmd_template(args: argparse.Namespace) -> int:
 
     if args.list_quantities:
         for q in sorted(q.value for q in QuantityKind):
-            print(q)
+            out.print(q)
         return EXIT_OK
 
     units = {}
     for item in args.unit:
         quantity, _, unit = item.partition("=")
         if not unit:
-            print(f"error: --unit expects quantity=ucum, got {item!r}", file=sys.stderr)
+            error(f"--unit expects quantity=ucum, got {item!r}")
             return EXIT_USAGE
         units[quantity.strip()] = unit.strip()
 
@@ -117,17 +121,16 @@ def _cmd_template(args: argparse.Namespace) -> int:
             document_id=args.document_id,
             mides=args.mides,
         )
-        out = write_template(spec, args.out, n_rows=args.rows)
+        written = write_template(spec, args.out, n_rows=args.rows)
     except TemplateError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(exc)
         return EXIT_USAGE
 
-    print(f"wrote {out}")
-    print(f"columns: {', '.join(spec.columns)}", file=sys.stderr)
-    print(
+    wrote(written)
+    err.print(f"columns: {', '.join(spec.columns)}")
+    err.print(
         "Fill it in, then: fairfluids ingest csv "
-        f"{out.name} -o document.json  (no mapping file needed)",
-        file=sys.stderr,
+        f"{written.name} -o document.json  (no mapping file needed)",
     )
     return EXIT_OK
 
@@ -136,7 +139,7 @@ def _cmd_ingest_thermoml(args: argparse.Namespace) -> int:
     from fairfluids.ingest.thermoml import ingest_thermoml
 
     if not args.input.exists():
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+        error(f"file not found: {args.input}")
         return EXIT_USAGE
 
     # Validated and accounted for: what was dropped (and why) goes to stderr,
@@ -150,13 +153,13 @@ def _cmd_ingest_thermoml(args: argparse.Namespace) -> int:
     )
     if args.out:
         args.out.write_text(payload, encoding="utf-8")
-        print(f"wrote {args.out}", file=sys.stderr)
+        wrote(args.out, console=err)
     else:
-        print(payload)
-    print(f"{args.input.name}: {report.summary()}", file=sys.stderr)
+        data(payload)
+    err.print(f"{args.input.name}: {report.summary()}")
     if not report.ok():
         for issue in report.validation.errors()[:20]:
-            print(f"  {issue}", file=sys.stderr)
+            err.print(Text("  ") + issue_text(issue))
         return EXIT_INVALID
     return EXIT_OK
 
@@ -170,7 +173,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     from fairfluids.validation import Config, Severity, validate
 
     if not args.input.exists():
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+        error(f"file not found: {args.input}")
         return EXIT_USAGE
 
     cfg = Config()
@@ -183,7 +186,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         report.extend(check_mides(json.loads(args.input.read_text(encoding="utf-8"))).issues)
 
     if args.format == "json":
-        print(json.dumps(report.to_json(), indent=2, ensure_ascii=False))
+        data(json.dumps(report.to_json(), indent=2, ensure_ascii=False))
     else:
         shown = [
             i
@@ -191,11 +194,14 @@ def _cmd_validate(args: argparse.Namespace) -> int:
             if i.severity >= (Severity.WARNING if args.quiet else Severity.INFO)
         ]
         for issue in shown:
-            print(issue)
+            out.print(issue_text(issue))
         counts = (len(report.errors()), len(report.warnings()), len(report.infos()))
-        print(
-            f"{args.input.name}: {counts[0]} error(s), {counts[1]} warning(s), "
-            f"{counts[2]} info — {'OK' if report.ok() else 'INVALID'}"
+        out.print(
+            Text.assemble(
+                f"{args.input.name}: {counts[0]} error(s), {counts[1]} warning(s), "
+                f"{counts[2]} info — ",
+                ("OK", "bold green") if report.ok() else ("INVALID", "bold red"),
+            )
         )
     return EXIT_OK if report.ok() else EXIT_INVALID
 
@@ -236,12 +242,12 @@ def _cmd_info(args: argparse.Namespace) -> int:
     from fairfluids.viz import summary
 
     if not args.input.exists():
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+        error(f"file not found: {args.input}")
         return EXIT_USAGE
 
     info = summary(args.input)
     if args.format == "json":
-        print(json.dumps(info, indent=2, ensure_ascii=False))
+        data(json.dumps(info, indent=2, ensure_ascii=False))
     else:
         width = max(len(k) for k in info)
         for key, value in info.items():
@@ -249,7 +255,7 @@ def _cmd_info(args: argparse.Namespace) -> int:
                 value = f"{len(value)}: {', '.join(map(str, value[:8]))}" + (
                     " …" if len(value) > 8 else ""
                 )
-            print(f"{key:<{width}}  {value}")
+            out.print(Text.assemble((f"{key:<{width}}", "cyan"), f"  {value}"))
     return EXIT_OK
 
 
@@ -268,18 +274,17 @@ def _cmd_graph_load(args: argparse.Namespace) -> int:
             raise  # the adapter is there but one of *its* imports is broken
         # fairfluids-neo4j is a sibling project, not a PyPI extra.
         repo = Path(__file__).resolve().parents[2] / "fairfluids-neo4j"
-        print(
-            "error: graph commands need the fairfluids-neo4j adapter in this "
-            f"environment:\n  pip install -e {repo}",
-            file=sys.stderr,
+        error(
+            "graph commands need the fairfluids-neo4j adapter in this "
+            f"environment:\n  pip install -e {repo}"
         )
         return EXIT_USAGE
 
     if args.directory is None and args.document is None:
-        print("error: graph load requires a document or --dir", file=sys.stderr)
+        error("graph load requires a document or --dir")
         return EXIT_USAGE
     if args.directory is not None and args.document is not None:
-        print("error: pass a document or --dir, not both", file=sys.stderr)
+        error("pass a document or --dir, not both")
         return EXIT_USAGE
 
     try:
@@ -290,22 +295,22 @@ def _cmd_graph_load(args: argparse.Namespace) -> int:
                     args.directory,
                     include_unreviewed=args.include_unreviewed,
                 )
-                print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+                data(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
                 return EXIT_INVALID if summary.failed else EXIT_OK
             summary = loader.load(
                 args.document,
                 include_unreviewed=args.include_unreviewed,
             )
-            print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+            data(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
             return EXIT_OK
     except ReviewGateError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(exc)
         return EXIT_INVALID
     except FileNotFoundError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(exc)
         return EXIT_USAGE
     except Exception as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        error(exc)
         return EXIT_INVALID
 
 
@@ -480,10 +485,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
-        format="%(levelname)s | %(name)s | %(message)s",
-    )
+    setup_logging(logging.INFO if args.verbose else logging.WARNING)
     return args.func(args)
 
 

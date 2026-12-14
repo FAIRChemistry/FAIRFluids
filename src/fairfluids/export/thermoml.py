@@ -1288,6 +1288,8 @@ def validate(xml: Union[bytes, str, Path], xsd: Union[str, Path, None] = None) -
 def main(argv: Optional[list[str]] = None) -> int:
     import argparse
 
+    from fairfluids.console import data, error, note, out, wrote
+
     ap = argparse.ArgumentParser(description="FAIRFluids JSON → ThermoML XML")
     ap.add_argument("input", type=Path, help="FAIRFluids document JSON")
     ap.add_argument("-o", "--out", type=Path, required=True, help="output .xml path")
@@ -1297,23 +1299,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--report", action="store_true", help="print the export report as JSON")
     args = ap.parse_args(argv)
     if not args.input.exists():
-        print(f"error: file not found: {args.input}", file=sys.stderr)
+        error(f"file not found: {args.input}")
         return 2
     xml, report = to_thermoml(args.input)
     args.out.write_bytes(xml)
-    print(f"wrote {args.out}")
+    wrote(args.out)
     if args.report:
-        print(json.dumps(report.to_dict(), indent=2))
+        data(json.dumps(report.to_dict(), indent=2))
     if report.placeholders:
-        print(f"note: {sum(report.placeholders.values())} XSD-required value(s) written as "
-              "placeholders (not in the document)", file=sys.stderr)
+        note(f"{sum(report.placeholders.values())} XSD-required value(s) written as "
+             "placeholders (not in the document)")
     if args.validate:
         errors = validate(xml, args.xsd)
         for e in errors[:50]:
-            print(f"invalid: {e}", file=sys.stderr)
+            error(e, label="invalid:")
         if errors:
             return 1
-        print("valid ThermoML")
+        out.print("valid ThermoML", style="green")
     return 0
 
 

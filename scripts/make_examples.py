@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))  # the ThermoML builder of the test suite
 
+from fairfluids.console import error, out, wrote  # noqa: E402
 from fixtures_thermoml import Dataset, Term, build_thermoml  # noqa: E402
 
 EXAMPLES = ROOT / "examples"
@@ -142,12 +143,12 @@ def main(argv: list[str] | None = None) -> int:
                 stale.append(name)
         else:
             path.write_text(content, encoding="utf-8")
-            print(f"wrote {path.relative_to(ROOT)}")
+            wrote(path.relative_to(ROOT))
     if stale:
-        print(f"stale: {stale} — run python scripts/make_examples.py", file=sys.stderr)
+        error(f"{stale} — run python scripts/make_examples.py", label="stale:")
         return 1
     if args.check:
-        print("examples/ is current")
+        out.print("examples/ is current", style="green")
     return 0
 
 

@@ -16,22 +16,21 @@ import logging
 import sys
 from pathlib import Path
 
+from fairfluids.console import data, out, setup_logging
+
 from . import convert
 
 
 def main() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(levelname)s | %(name)s | %(message)s",
-    )
+    setup_logging(logging.INFO)
 
     if len(sys.argv) < 2:
-        print("Usage: python -m fairfluids.ingest.thermoml.main <thermoml.xml> [output.json]")
+        out.print("Usage: python -m fairfluids.ingest.thermoml.main <thermoml.xml> [output.json]")
         sys.exit(1)
 
     xml_path = Path(sys.argv[1])
     if not xml_path.exists():
-        print(f"Error: file not found: {xml_path}")
+        out.print(f"Error: file not found: {xml_path}", style="bold red")
         sys.exit(1)
 
     result = convert(xml_path)
@@ -39,9 +38,9 @@ def main() -> None:
     if len(sys.argv) >= 3:
         out_path = Path(sys.argv[2])
         out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"Written to {out_path}")
+        out.print(f"Written to {out_path}", style="green")
     else:
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        data(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

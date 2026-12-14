@@ -21,11 +21,13 @@ import os
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from fairfluids.console import data, err, wrote  # noqa: E402
 from fairfluids.export.thermoml_diff import STRUCTURE_XPATHS, is_structural  # noqa: E402
 from fairfluids.export.thermoml_roundtrip import LOSS_CLASSES, roundtrip_file  # noqa: E402
 
@@ -62,7 +64,7 @@ def run(args: argparse.Namespace) -> int:
                 except (json.JSONDecodeError, KeyError):
                     continue  # a line cut by an interrupted run
     todo = [f for f in files if f not in done]
-    print(f"{len(files)} files, {len(done)} in journal, {len(todo)} to do", file=sys.stderr)
+    err.print(f"{len(files)} files, {len(done)} in journal, {len(todo)} to do")
     xsd = str(args.xsd) if args.xsd else os.environ.get("FAIRFLUIDS_THERMOML_XSD")
     with ProcessPoolExecutor(max_workers=args.jobs, initializer=_init, initargs=(xsd,)) as pool, \
             open(args.out, "a") as fh:
@@ -70,8 +72,8 @@ def run(args: argparse.Namespace) -> int:
             fh.write(json.dumps(rec, sort_keys=True) + "\n")
             fh.flush()
             if i % 250 == 0:
-                print(f"{i}/{len(todo)}", file=sys.stderr)
-    print(f"wrote {args.out}", file=sys.stderr)
+                err.print(f"{i}/{len(todo)}")
+    wrote(args.out, console=err)
     return 0
 
 
@@ -147,7 +149,7 @@ def report(args: argparse.Namespace) -> int:
         ingest_ds.update(r["ingest"].get("datasets_dropped", {}))
         ingest_series.update(r["ingest"].get("series_dropped", {}))
 
-    p = print
+    p = partial(data, json=False)  # Markdown, usually redirected to a file
     p(f"Journal: `{args.journal}` — {len(recs)} files, {len(ok)} round-tripped, "
       f"{len(errors)} failed before comparison.\n")
     p(f"XSD validation of T1: {len(valid)} valid, {len(invalid)} invalid"

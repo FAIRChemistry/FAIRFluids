@@ -33,6 +33,7 @@ from pathlib import Path
 
 from rdflib import RDF, Graph, Literal, URIRef
 
+from fairfluids.console import out
 from fairfluids.core import units as _units
 from fairfluids.core.lib import QuantityKind
 
@@ -78,7 +79,7 @@ def _ensure_vocab(vocab_dir: Path | None, refresh: bool) -> Path:
     for name, url in VOCAB_URLS.items():
         dest = _CACHE_DIR / name
         if refresh or not dest.exists() or dest.stat().st_size < 10_000:
-            print(f"downloading {url} ...")
+            out.print(f"downloading {url} ...")
             urllib.request.urlretrieve(url, dest)  # noqa: S310 (trusted QUDT host)
     return _CACHE_DIR
 
@@ -183,22 +184,22 @@ def main(argv: list[str] | None = None) -> int:
 
     n_units = len(_curated_units())
     n_qk = len(qudt._QUANTITYKIND_LOCAL)
-    print(f"\nUNITS       : {n_units - len(unit_problems)}/{n_units} verified")
-    print(f"QUANTITYKINDS: {n_qk - len(qk_problems)}/{n_qk} verified")
-    print(f"QUDT release : {QUDT_VERSION}")
+    out.print(f"\nUNITS       : {n_units - len(unit_problems)}/{n_units} verified")
+    out.print(f"QUANTITYKINDS: {n_qk - len(qk_problems)}/{n_qk} verified")
+    out.print(f"QUDT release : {QUDT_VERSION}")
 
     approx = sorted(qudt.APPROXIMATE)
     if approx:
-        print(f"\napproximate (verified but broader concept): {approx}")
+        out.print(f"\napproximate (verified but broader concept): {approx}")
 
     problems = unit_problems + qk_problems
     if problems:
-        print(f"\n{len(problems)} PROBLEM(S):")
+        out.print(f"\n{len(problems)} PROBLEM(S):", style="bold red")
         for p in problems:
-            print(f"  - {p}")
+            out.print(f"  - {p}", style="red")
         return 1
 
-    print("\nAll QUDT mappings verified.")
+    out.print("\nAll QUDT mappings verified.", style="green")
     return 0
 
 

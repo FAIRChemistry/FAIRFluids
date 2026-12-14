@@ -27,11 +27,18 @@ import argparse
 import hashlib
 import json
 import logging
-import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
+
+from rich.console import Console
+
+#: Rich directly, not ``fairfluids.console``: snapshots are also taken
+#: of older versions of the package, which have no such module.
+_CONSOLE = {"markup": False, "emoji": False, "highlight": False, "soft_wrap": True}
+stdout = Console(**_CONSOLE)
+stderr = Console(stderr=True, **_CONSOLE)
 
 _COMPOSITION_SCALARS = {
     "mole_fraction", "mass_fraction", "volume_fraction", "molality",
@@ -106,8 +113,8 @@ def snap(corpus: Path, out: Path, jobs: int) -> None:
         for i, row in enumerate(pool.map(_one, files, chunksize=16), 1):
             fh.write(json.dumps(row, sort_keys=True) + "\n")
             if i % 1000 == 0:
-                print(f"{i}/{len(files)}", file=sys.stderr)
-    print(f"wrote {out} ({len(files)} files)", file=sys.stderr)
+                stderr.print(f"{i}/{len(files)}")
+    stderr.print(f"wrote {out} ({len(files)} files)", style="green")
 
 
 def _load(path: Path) -> dict[str, dict]:
@@ -117,7 +124,7 @@ def _load(path: Path) -> dict[str, dict]:
 def diff(before: Path, after: Path, show: int) -> int:
     a, b = _load(before), _load(after)
     changed = [p for p in sorted(set(a) | set(b)) if a.get(p, {}).get("digest") != b.get(p, {}).get("digest")]
-    print(f"{len(a)} files before, {len(b)} after; {len(changed)} with a different document")
+    stdout.print(f"{len(a)} files before, {len(b)} after; {len(changed)} with a different document")
 
     kinds: Counter = Counter()
     examples: dict[str, list[str]] = {}
@@ -143,9 +150,9 @@ def diff(before: Path, after: Path, show: int) -> int:
             kinds["other document change (not composition)"] += 1
             examples.setdefault("other document change (not composition)", []).append(path)
     for kind, n in kinds.most_common():
-        print(f"{n:6d}  {kind}")
+        stdout.print(f"{n:6d}  {kind}")
         for ex in examples[kind][:show]:
-            print(f"          {ex}")
+            stdout.print(f"          {ex}", style="dim")
     notes_a: Counter = Counter()
     notes_b: Counter = Counter()
     for r in a.values():
@@ -153,7 +160,7 @@ def diff(before: Path, after: Path, show: int) -> int:
     for r in b.values():
         notes_b.update(dict(r.get("notes", [])))
     if notes_a or notes_b:
-        print(f"notes: {dict(notes_a)} -> {dict(notes_b)}")
+        stdout.print(f"notes: {dict(notes_a)} -> {dict(notes_b)}")
     return 1 if changed else 0
 
 

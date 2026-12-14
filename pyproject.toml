@@ -8,11 +8,13 @@ license = { text = "MIT" }
 authors = [{ name = "Sascha Gabriel", email = "sascha.michael.gabriel@gmail.com" }]
 keywords = ["thermophysical", "fluids", "thermoml", "fair", "json-ld", "qudt", "bayesian"]
 
-# Core runtime: schema + ThermoML ingest + tidy dataframes + unit conversion.
+# Core runtime: schema + ThermoML ingest + tidy dataframes + unit conversion,
+# and Rich for terminal output (fairfluids.console).
 dependencies = [
     "pydantic>=2.5",
     "pandas>=2.0",
     "numpy>=1.24",
+    "rich>=13.7",
 ]
 
 [project.optional-dependencies]

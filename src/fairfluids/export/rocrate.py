@@ -736,6 +736,8 @@ def write_eln(
 # ---------------------------------------------------------------------------
 
 def main(argv: Optional[list[str]] = None) -> int:
+    from fairfluids.console import wrote
+
     p = argparse.ArgumentParser(description="Export a FAIRFluids JSON document to an ELN RO-Crate.")
     p.add_argument("input", type=Path, help="FAIRFluids document JSON (e.g. ff2.json)")
     p.add_argument("-o", "--out", type=Path, required=True, help="output .eln path")
@@ -764,8 +766,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     crate, files = build_crate(doc, **kw)
     n_entries = sum(1 for n in crate["@graph"]
                     if n.get("@type") == "Dataset" and n["@id"] != "./")
-    print(f"wrote {out}  ({n_entries} entr{'y' if n_entries == 1 else 'ies'}, "
-          f"{len(files)} payload file(s))")
+    wrote(out, f"  ({n_entries} entr{'y' if n_entries == 1 else 'ies'}, "
+               f"{len(files)} payload file(s))")
     return 0
 
 

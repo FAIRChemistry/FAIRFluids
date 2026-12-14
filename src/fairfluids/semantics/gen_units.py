@@ -21,6 +21,8 @@ from pathlib import Path
 
 from rdflib import Graph, Literal, URIRef
 
+from fairfluids.console import wrote
+
 from .verify_qudt import QUDT_VERSION, _ensure_vocab  # reuse the download/cache logic
 
 QUDT = "http://qudt.org/schema/qudt/"
@@ -108,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(head, indent=1)[:-2] + ',\n "units": {\n' + body + "\n }\n}\n"
     json.loads(text)  # the hand-joined layout must still be JSON
     args.out.write_text(text, encoding="utf-8")
-    print(f"wrote {args.out}  ({len(units)} ucum codes, {args.out.stat().st_size:,} bytes)")
+    wrote(args.out, f"  ({len(units)} ucum codes, {args.out.stat().st_size:,} bytes)")
     return 0
 
 

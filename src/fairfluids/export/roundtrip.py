@@ -28,6 +28,7 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
+from fairfluids.console import data, err, wrote
 from fairfluids.core.document import layout, merge_documents
 from fairfluids.export.rocrate import ROOT_DOCUMENT_NAME
 
@@ -118,16 +119,16 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.validate:
         from fairfluids.core.lib import FAIRFluidsDocument
         FAIRFluidsDocument.model_validate(doc)
-        print("validated against FAIRFluidsDocument model", file=sys.stderr)
+        err.print("validated against FAIRFluidsDocument model", style="green")
 
     text = json.dumps(doc, indent=2, ensure_ascii=False)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
         n = len(doc.get("dataset", []))
-        print(f"wrote {args.out}  ({n} dataset(s), "
+        wrote(args.out, f"  ({n} dataset(s), "
               f"{sum(len(doc.get(f, [])) for f in layout().define_once)} define-once entities)")
     else:
-        print(text)
+        data(text)
     return 0
 
 

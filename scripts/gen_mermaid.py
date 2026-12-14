@@ -18,12 +18,19 @@ from __future__ import annotations
 
 import argparse
 import re
-import sys
 from pathlib import Path
+
+from rich.console import Console
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "specifications" / "model3.3.md"
 TARGET = ROOT / "schemes" / "mermaid_v3.3.md"
+
+#: Rich directly, not ``fairfluids.console``: this script needs no
+#: more than the spec.
+_CONSOLE = {"markup": False, "emoji": False, "highlight": False, "soft_wrap": True}
+stdout = Console(**_CONSOLE)
+stderr = Console(stderr=True, **_CONSOLE)
 
 #: md-models primitives; Identifier renders as string, like the hand diagram did.
 PRIMITIVES = {"string": "string", "float": "float", "integer": "integer",
@@ -129,12 +136,12 @@ def main() -> int:
     if args.check:
         current = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
         if current != generated:
-            sys.stderr.write(f"{TARGET} is stale — run scripts/gen_mermaid.py\n")
+            stderr.print(f"{TARGET} is stale — run scripts/gen_mermaid.py", style="red")
             return 1
-        print(f"{TARGET} is in sync with {SPEC.name}")
+        stdout.print(f"{TARGET} is in sync with {SPEC.name}", style="green")
         return 0
     TARGET.write_text(generated, encoding="utf-8")
-    print(f"wrote {TARGET}")
+    stdout.print(f"wrote {TARGET}", style="green")
     return 0
 
 

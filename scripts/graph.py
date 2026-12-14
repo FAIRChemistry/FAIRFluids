@@ -7,6 +7,7 @@ import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
+from fairfluids.console import wrote
 from fairfluids.core import units
 from fairfluids.core.lib import QuantityKind
 from fairfluids.semantics import qudt
@@ -280,5 +281,5 @@ svg_path = OUT_DIR / "qudt_crosswalk_overview.svg"
 fig.savefig(pdf_path, bbox_inches="tight", facecolor=fig.get_facecolor())
 fig.savefig(svg_path, bbox_inches="tight", facecolor=fig.get_facecolor())
 plt.close(fig)
-print("wrote", pdf_path, pdf_path.stat().st_size)
-print("wrote", svg_path, svg_path.stat().st_size)
+wrote(pdf_path, f" {pdf_path.stat().st_size}")
+wrote(svg_path, f" {svg_path.stat().st_size}")

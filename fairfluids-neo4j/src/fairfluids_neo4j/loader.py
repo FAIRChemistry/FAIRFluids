@@ -11,6 +11,7 @@ from typing import Any, Sequence
 
 from pydantic import BaseModel
 
+from .console import data, out, setup_logging
 from .cypher import (
     DELETE_DOCUMENT,
     DELETE_DOCUMENT_NODE,
@@ -291,11 +292,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
-        format="%(levelname)s %(name)s: %(message)s",
-    )
-    logging.getLogger("neo4j.notifications").setLevel(logging.WARNING)
+    setup_logging(verbose=args.verbose)
     try:
         if args.command == "load-thermoml":
             from .thermoml_batch import load_thermoml_directory
@@ -315,7 +312,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 progress_every=args.progress_every,
             )
             payload = summary.as_dict()
-            print(json.dumps(payload, indent=2, sort_keys=True))
+            data(json.dumps(payload, indent=2, sort_keys=True))
             if args.report is not None:
                 args.report.write_text(
                     json.dumps(payload, indent=2, sort_keys=True) + "\n",
@@ -330,13 +327,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         with Neo4jLoader(config) as loader:
             if args.command == "init-schema":
                 loader.init_schema()
-                print("Neo4j constraints and indexes are ready.")
+                out.print("Neo4j constraints and indexes are ready.", style="green")
             elif args.directory:
                 summary = loader.load_directory(
                     args.directory,
                     include_unreviewed=args.include_unreviewed,
                 )
-                print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+                data(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
                 return 1 if summary.failed else 0
             else:
                 if args.document is None:
@@ -345,7 +342,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     args.document,
                     include_unreviewed=args.include_unreviewed,
                 )
-                print(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
+                data(json.dumps(summary.as_dict(), indent=2, sort_keys=True))
         return 0
     except Exception as exc:
         LOGGER.error("%s", exc)

@@ -22,10 +22,18 @@ from pathlib import Path
 from pprint import pformat
 from xml.etree import ElementTree as ET
 
+from rich.console import Console
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "fairfluids" / "export" / "thermoml_names.py"
 DEFAULT_XSD = Path("/home/sga/Schreibtisch/Desktop/ThermoML.xsd")
 X = "{http://www.w3.org/2001/XMLSchema}"
+
+#: Rich directly, not ``fairfluids.console``: importing the package
+#: should not be needed to generate one of its modules.
+_CONSOLE = {"markup": False, "emoji": False, "highlight": False, "soft_wrap": True}
+stdout = Console(**_CONSOLE)
+stderr = Console(stderr=True, **_CONSOLE)
 
 
 def _enums(el: ET.Element) -> list[str]:
@@ -128,11 +136,11 @@ def main(argv: list[str] | None = None) -> int:
     text = render(extract(args.xsd))
     if args.check:
         if OUT.read_text(encoding="utf-8") != text:
-            print(f"{OUT} is stale; rerun scripts/gen_thermoml_names.py", file=sys.stderr)
+            stderr.print(f"{OUT} is stale; rerun scripts/gen_thermoml_names.py", style="red")
             return 1
         return 0
     OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT}")
+    stdout.print(f"wrote {OUT}", style="green")
     return 0
 
 

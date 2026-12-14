@@ -30,6 +30,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from fairfluids.console import error, out, wrote  # noqa: E402
 from fairfluids.core.identity import canonical_ids  # noqa: E402
 from fairfluids.ingest.tabular import build_document  # noqa: E402
 
@@ -254,12 +255,12 @@ def main(argv: list[str] | None = None) -> int:
     text = render()
     if args.check:
         if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
-            print(f"stale: {OUT.name} — run python scripts/make_mides_example.py", file=sys.stderr)
+            error(f"{OUT.name} — run python scripts/make_mides_example.py", label="stale:")
             return 1
-        print(f"{OUT.name} is current")
+        out.print(f"{OUT.name} is current", style="green")
         return 0
     OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+    wrote(OUT.relative_to(ROOT))
     return 0
 
 

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
+from .console import data, setup_logging
 from .driver import Neo4jConfig
 from .loader import LoadSummary, Neo4jLoader
 
@@ -165,11 +166,7 @@ def discover_xml_files(directory: Path, *, recursive: bool = True) -> list[Path]
 
 
 def configure_logging(*, verbose: bool) -> None:
-    logging.basicConfig(
-        level=logging.DEBUG if verbose else logging.INFO,
-        format="%(levelname)s %(name)s: %(message)s",
-    )
-    logging.getLogger("neo4j.notifications").setLevel(logging.WARNING)
+    setup_logging(verbose=verbose)
 
 
 def load_thermoml_directory(
@@ -401,7 +398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             resume=args.resume,
         )
         payload = summary.as_dict()
-        print(json.dumps(payload, indent=2, sort_keys=True))
+        data(json.dumps(payload, indent=2, sort_keys=True))
         if args.report is not None:
             args.report.write_text(
                 json.dumps(payload, indent=2, sort_keys=True) + "\n",
