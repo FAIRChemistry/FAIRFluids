@@ -186,6 +186,8 @@ SET d.docId = row.docId,
     d.dimensionId = row.dimensionId,
     d.quantity = row.quantity,
     d.appliesTo = row.appliesTo,
+    d.phase = row.phase,
+    d.phaseOf = row.phaseOf,
     d.referenceState = row.referenceState,
     d.molarBasis = row.molarBasis,
     d.direction = 'input'
@@ -204,6 +206,8 @@ SET d.docId = row.docId,
     d.dimensionId = row.dimensionId,
     d.quantity = row.quantity,
     d.appliesTo = row.appliesTo,
+    d.phase = row.phase,
+    d.phaseOf = row.phaseOf,
     d.referenceState = row.referenceState,
     d.molarBasis = row.molarBasis,
     d.direction = 'output'
@@ -590,7 +594,8 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 #: Bumped whenever what a load writes changes; stored on the Document.
-PROJECTION_VERSION = "4"
+#: 5 (2026-12-07): Dimension.phase / phaseOf.
+PROJECTION_VERSION = "5"
 
 #: Labels whose nodes belong to exactly one document, leaves first.
 OWNED_LABELS: tuple[str, ...] = (

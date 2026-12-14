@@ -7,6 +7,10 @@ viscosity in `Pa.s`, density in `kg/m3`, mole fraction in `1`, frequency in
 `MHz`, wavelength in `nm` (`canonicalize.CANONICAL_UNITS`). Queries target
 Neo4j 5.
 
+Since projection version 5, a `Dimension` carries `phase` (and `phaseOf`): the
+phase its column describes, e.g. `liquid` or `gas`. Filter on it before you
+compare values across papers; a vapour viscosity of water is 10⁻⁵ Pa·s.
+
 Since projection version 4:
 
 * every node a document owns carries `docId`; a `Document` has

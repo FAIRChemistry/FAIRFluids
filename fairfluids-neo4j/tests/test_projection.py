@@ -859,3 +859,18 @@ def test_roles_do_not_split_a_system_but_are_kept_per_document():
     assert project_document(without_roles).systems[0]["roles"] == []
     fluids = {row["fluidKey"] for row in project_document(with_roles).fluid_identities}
     assert all(f.startswith(f"fluid:{KEY_SCHEME}:") for f in fluids)
+
+
+def test_dimension_rows_carry_the_phase():
+    """A vapour and a liquid viscosity must not look alike in the graph."""
+
+    document = _composed_document("paper-a")
+    space = document["stateSpace"][0]
+    space["outputProperty"][0]["phase"] = "gas"
+    space["inputParameter"][0]["phase"] = "gas"
+    projection = project_document(document)
+    assert projection.output_dimensions[0]["phase"] == "gas"
+    assert projection.input_dimensions[0]["phase"] == "gas"
+
+    plain = project_document(_composed_document("paper-b"))
+    assert plain.output_dimensions[0]["phase"] is None

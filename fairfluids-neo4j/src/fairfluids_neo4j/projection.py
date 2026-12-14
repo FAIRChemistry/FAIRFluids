@@ -739,6 +739,10 @@ def _dimension_row(
         "quantity": canonical_quantity(dimension.quantity),
         "ucum": canonical_unit(dimension.quantity),
         "appliesTo": dimension.appliesTo,
+        # Which phase the column describes (ThermoML ePropPhase/eVarPhase).
+        # Without it a vapour viscosity and a liquid one look alike.
+        "phase": _enum_value(dimension.phase),
+        "phaseOf": dimension.phaseOf,
         "referenceState": (
             json.dumps(
                 dimension.referenceState,
