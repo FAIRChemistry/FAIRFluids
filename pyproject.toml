@@ -18,8 +18,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Plotting (viz.plot_property, analysis.bayesian.plots).
-viz = ["matplotlib>=3.7"]
+# Plotting: matplotlib (viz.plot_property, analysis.bayesian.plots, static
+# ternary) and plotly (interactive ternary in notebooks/mixture_gp.py).
+viz = ["matplotlib>=3.7", "plotly>=5.20"]
 # Ontology binding + QUDT crosswalk generation/verification.
 semantics = ["rdflib>=7.0"]
 # Frequentist analysis: symbolic models + least-squares fits.

@@ -331,6 +331,29 @@ def test_fluid_identity_and_property_table_across_two_documents():
                 loader.unload(document_id)
 
 
+def test_mixture_table_returns_full_compositions():
+    config = _config_or_skip()
+    with Neo4jConnection(config) as connection:
+        loader = Neo4jLoader(config, connection)
+        try:
+            loader.load(_composed_document("paper-a", 0.30))
+            table = GraphQuery(config, connection).mixture_table(
+                "viscosity", ["glycerol", "water"]
+            )
+            mine = table[table["documentID"] == "paper-a"]
+            assert len(mine) == 1
+            row = mine.iloc[0]
+            assert row["mole_fraction(water)"] == pytest.approx(0.30)
+            assert row["mole_fraction(glycerol)"] == pytest.approx(0.70)
+            assert row["viscosity [Pa.s]"] == pytest.approx(0.0015)
+            assert row["temperature [K]"] == pytest.approx(298.15)
+            assert table.attrs["components"] == [
+                "mole_fraction(glycerol)", "mole_fraction(water)"
+            ]
+        finally:
+            loader.unload("paper-a")
+
+
 def test_v33_document_loads_with_its_composition_and_derivation():
     """Smoke load of a v3.3 document: the declared-and-bound composition axes
     reach the graph as :AT edges, and the hoisted Derivation keeps one node
