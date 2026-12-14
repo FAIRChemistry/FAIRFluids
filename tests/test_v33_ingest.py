@@ -12,7 +12,6 @@ import re
 import xml.etree.ElementTree as ET
 
 import pytest
-from fixtures_thermoml import Dataset, Term, write_thermoml
 
 from fairfluids.core.version import (
     SCHEMA_VERSION,
@@ -24,6 +23,7 @@ from fairfluids.ingest.thermoml.builder import _uncertainty
 from fairfluids.ingest.thermoml.parser import _extract_prop_uncertainty, parse
 from fairfluids.validation import validate
 from fairfluids.viz import to_dataframe
+from fixtures_thermoml import Dataset, Term, write_thermoml
 
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_-]*$")
 
